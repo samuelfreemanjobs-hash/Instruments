@@ -41,9 +41,7 @@ if [[ ! -f "${ROOT}/vst/JUCE/CMakeLists.txt" ]]; then
 fi
 
 "${RUNNER}" run --rm -v "${ROOT}:/work:z" -w "/work/vst/${NAME}" "${IMAGE}" /bin/bash -ceu "
-  apt-get update -qq
-  apt-get install -y -qq cmake git libasound2-dev libfreetype6-dev \\
-    libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libgtk-3-dev
+  # Use dockcross toolchain + cmake only — do not apt-install cmake on top of the image.
   cmake -B build-aarch64 \\
     -DCMAKE_TOOLCHAIN_FILE=/dockcross/Toolchain.cmake \\
     -DCMAKE_BUILD_TYPE=Release \\

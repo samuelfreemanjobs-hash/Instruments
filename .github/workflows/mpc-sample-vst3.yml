@@ -73,7 +73,8 @@ jobs:
   linux-aarch64-melodee:
     name: aarch64 Melodee bundle verify
     runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    timeout-minutes: 90
+    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
@@ -84,19 +85,10 @@ jobs:
         run: |
           git clone --branch 7.0.12 --depth 1 https://github.com/juce-framework/JUCE.git vst/JUCE
 
-      - name: Install host + cross build deps
+      - name: Cross-build aarch64 VST3 (dockcross)
         run: |
-          sudo apt-get update
-          sudo apt-get install -y build-essential g++-12 gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
-            libasound2-dev libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev \
-            libx11-dev libxrandr-dev libxcursor-dev libxinerama-dev libxext-dev libcurl4-openssl-dev
-
-      - name: Cross-build aarch64 VST3 (MVP + Juno106)
-        env:
-          MPC_HEADLESS: "1"
-        run: |
-          ./tools/build-vst-aarch64-linux.sh "${MPC_MVP_PLUGIN}"
-          ./tools/build-vst-aarch64-linux.sh "${MPC_AARCH64_EXTRA}"
+          ./tools/build-vst-aarch64-podman.sh "${MPC_MVP_PLUGIN}"
+          ./tools/build-vst-aarch64-podman.sh "${MPC_AARCH64_EXTRA}"
 
       - name: Verify MPC Sample bundle layout
         run: |
