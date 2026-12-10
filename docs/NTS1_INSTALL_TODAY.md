@@ -7,11 +7,13 @@ This repo ships **14 genre bass/kick oscillators** for the Korg NTS-1. Build onc
 ```bash
 cd /path/to/Instruments   # branch cursor/nts1-finish-install-2cf4 or merged main
 
-# mkI only — mkII users should use GitHub Actions artifact (above)
+# One-time toolchain
 ./tools/mkii-automate.sh bootstrap
-# Linux: sudo apt install gcc-arm-none-eabi if Korg gcc download fails
+# If ARM gcc download fails: sudo apt install gcc-arm-none-eabi   (Linux)
 
 export LOGUE_SDK="$(pwd)/.deps/logue-sdk"
+
+# NTS-1 original (mkI) — full catalog
 ./tools/build-all-bass.sh
 ./tools/package-nts1.sh
 ```
@@ -42,6 +44,15 @@ You do **not** need WSL, MSVC, or the logue SDK on Windows for this path.
 Files: **`release/nts1-custom-oscillators/mkII-nts1mkiiunit/*.nts1mkiiunit`**
 
 Firmware **≥ 1.0.0** required for mkII SDK units.
+
+**Windows (Kontrol Editor):** after WSL build or CI zip — [quick ref](NTS1_MKII_WINDOWS_QUICKREF.md):
+
+```powershell
+cd C:\dev\Instruments
+.\scripts\windows\prepare-mkii-test.ps1
+```
+
+WSL build if needed: `bash ./scripts/windows/build-mkii-wsl.sh` · full guide: [NTS1_MKII_WINDOWS_TEST.md](NTS1_MKII_WINDOWS_TEST.md).
 
 ## On the hardware
 
