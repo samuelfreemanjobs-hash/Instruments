@@ -24,6 +24,7 @@ This monorepo hosts **JD Upgraded** and supporting **offline tools**. Agents sho
 | **META LLM charter** | [disklordz/agents/charter/ARCHITECTURE.md](disklordz/agents/charter/ARCHITECTURE.md) · [CLAUDE.md](CLAUDE.md) | `./scripts/sync-meta-llm-charter.sh` |
 | **Antigravity ↔ Cursor bridge** | [disklordz/antigravity/ARCHITECTURE.md](disklordz/antigravity/ARCHITECTURE.md) | `./scripts/antigravity-bridge/antigravity-bridge.sh` |
 | **WAVE-9090** (sampleless trap wavetable synth) | [Wave9090/ARCHITECTURE.md](Wave9090/ARCHITECTURE.md) | `Wave9090_VST3`, `Wave9090_Standalone`, `Wave9090Tests` |
+| **Plugg VA** (virtual-analog trap/plugg synth) | [PluggVA/ARCHITECTURE.md](PluggVA/ARCHITECTURE.md) | `PluggVA_VST3`, `PluggVA_Standalone`, `PluggVATests` |
 | **Prophet Rev2 Trap** (8-voice analog-style VST3) | [ProphetRev2Trap/ARCHITECTURE.md](ProphetRev2Trap/ARCHITECTURE.md) | `ProphetRev2Trap` |
 | **SP-1200 Drumulator** (standalone + VST3 sampler) | [SP1200/ARCHITECTURE.md](SP1200/ARCHITECTURE.md) · [docs/SP1200_HANDOFF.md](docs/SP1200_HANDOFF.md) | `SP1200_Standalone`, `SP1200_VST3`, `ctest -R SP1200` |
 | **Huckaby Pattern Engine** (polyrhythmic step sequencer + banks) | [HuckabyPatternEngine/ARCHITECTURE.md](HuckabyPatternEngine/ARCHITECTURE.md) | `HuckabyPatternEngine_Standalone`, `HuckabyPatternEngine_VST3`, `ctest -R HuckabyPatternEngine` |
@@ -32,6 +33,7 @@ This monorepo hosts **JD Upgraded** and supporting **offline tools**. Agents sho
 | **DiskLordz Phonk Box** (PC phonk engine) | [disklordz/phonk-box/ARCHITECTURE.md](disklordz/phonk-box/ARCHITECTURE.md) | `python phonk_engine.py --self-test` in `disklordz/phonk-box/engine/` |
 | **MPC Renaissance dedicated box** (pseudo-standalone host) | [renaissance-box/ARCHITECTURE.md](renaissance-box/ARCHITECTURE.md) · [docs/MPC_RENAISSANCE_DEDICATED_BOX.md](docs/MPC_RENAISSANCE_DEDICATED_BOX.md) | `pip install -e renaissance-box/host` · `python sidecar.py` |
 | **Songwriting engine** (MIDI composition + MPC500 export) | [songwriting-engine/README.md](songwriting-engine/README.md) | `python -m songwriting.cli check` in `songwriting-engine/` |
+| **DRUMSMITH** (kit agent + native C++20 renderer) | [claude/drumsmith/ARCHITECTURE.md](claude/drumsmith/ARCHITECTURE.md) | `python3 claude/drumsmith/scripts/self_test.py` · `cmake -S claude/drumsmith/native -B …` |
 
 ## Repository layout
 

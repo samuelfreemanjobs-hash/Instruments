@@ -19,13 +19,14 @@ jobs:
       - name: Install toolchain and JUCE deps
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++-12 gcc-12 python3-pip cmake ninja-build pkg-config \
-            libasound2-dev libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev \
+          sudo apt-get install -y build-essential g++-12 gcc-12 libstdc++-12-dev cmake ninja-build pkg-config \
+            libasound2-dev libjack-jackd2-dev ladspa-sdk \
+            libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev \
             libx11-dev libxrandr-dev libxcursor-dev libxinerama-dev libxext-dev \
-            libcurl4-openssl-dev
+            libfreetype-dev libcurl4-openssl-dev libgtk-3-dev
 
-      - name: Install audio QA Python deps
-        run: pip install --break-system-packages numpy
+      - name: Python deps
+        run: python3 -m pip install --user numpy
 
       - name: Audio QA tests
         run: python3 disklordz/trap-lord-synth/tests/test_trap_lord_audio_qa.py
