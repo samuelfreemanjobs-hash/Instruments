@@ -39,6 +39,8 @@ Company-wide index for **Instruments / Disklordz**. Every Cursor Cloud Agent, Cl
 | `.github/workflows/audio-plugin-weekly.yml` | audio-business-copilot, plugin-factory-liaison |
 | `.github/workflows/autonomous-coding-agent.yml` | autonomous-coding-agent |
 | `.github/workflows/antigravity-product-prep-sync.yml` | audio-business-copilot |
+| `.github/workflows/vst-preset-daily-batch.yml` | vst-preset-agent |
+| `.github/workflows/vst-preset-factory.yml` | vst-preset-agent |
 
 ## Regenerate (Workflow Automation + PM Agent)
 
@@ -87,5 +89,6 @@ Maintained by `scaffold_workflows.py` — do not hand-edit sections below the ma
 - `vst-factory-director` — **VST Factory Director** (`ci_scheduled`)
 - `linux-vst3-dsp-engineer` — **Linux VST3 DSP Engineer** (`ci_on_pr`)
 - `hardware-preset-designer` — **Hardware Preset Designer** (`ci_on_pr`)
+- `vst-preset-agent` — **VST Preset Agent** (`ci_scheduled`)
 
 <!-- FLEET_ROSTER_END -->

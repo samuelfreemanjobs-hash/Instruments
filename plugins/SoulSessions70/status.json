@@ -12,6 +12,7 @@
   "validation": {
     "architecture_defined": true,
     "creative_brief_exists": true,
+    "parameter_spec_exists": true,
     "design_complete": false,
     "code_complete": false
   }
