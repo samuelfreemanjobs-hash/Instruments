@@ -50,7 +50,7 @@ jobs:
           {
             echo "## Phonk Drum Factory"
             echo ""
-            echo "This PR ships **procedural drum kits only** — no VST3 target in \`disklordz/lofi12-phonk-factory\`."
+            echo "Python kit factory gate for \`disklordz/lofi12-phonk-factory\`. VST3 rack: **MemphisPhonkFactory** (\`.github/workflows/memphis-phonk-factory-vst.yml\`)."
             echo "- Unit tests: \`unittest discover -s tests\`"
             echo "- Sample QA: \`kit_output_qa.py\` (peaks ≤ -0.3 dBFS, no zero-byte WAVs)"
             echo "- Source log: \`products/SOURCE_LICENSE_LOG.md\`"

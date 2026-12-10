@@ -86,9 +86,8 @@ def _cassette(samples: list[float], amount: float, seed: int = 0) -> list[float]
         flutter = 1.0 + amount * 0.035 * math.sin(t * 6.3 + seed)
         flutter += amount * 0.012 * math.sin(t * 13.7)
         read_pos += flutter
-        idx = int(read_pos)
-        read_pos -= idx
-        s = samples[min(idx, len(samples) - 1)]
+        idx = min(int(read_pos), len(samples) - 1)
+        s = samples[idx]
         s = s * (1.0 - amount * 0.08) + noise(t, seed + i) * amount * 0.025
         out.append(s)
     out = _lowpass(out, max(0.15, 0.55 - amount * 0.35))
@@ -148,5 +147,8 @@ def fx_to_lofi12_cc(fx: LoopFxParams) -> dict[str, int]:
 
 def fx_dict(fx: LoopFxParams) -> dict:
     d = asdict(fx)
+    # Sequencer / API consumers use short keys (filter, reverb).
+    d["filter"] = fx.filter_cutoff
+    d["reverb"] = fx.reverb_send
     d["lofi12Cc"] = fx_to_lofi12_cc(fx)
     return d

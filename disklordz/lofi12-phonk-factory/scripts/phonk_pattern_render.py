@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from bank_layout import PHONK_BANK_A
 from phonk_loop_fx import LoopFxParams, apply_loop_fx, fx_dict, fx_from_prompt
 from phonk_loop_render import SRC_RATE
 from phonk_machine_engine import PROFILES, resolve_engine_id
@@ -18,19 +19,28 @@ TRACK_VOICES = (
 )
 
 
+_BANK_SLOT_VOICE = {spec.index: spec.key for spec in PHONK_BANK_A}
+
+
 def _voice_for_note(track_index: int, note: int) -> str:
     slot = max(1, min(16, note - 35))
-    slot_voice = {
-        1: "kick_808",
-        2: "kick_dist",
-        4: "snare_memphis",
-        5: "snare_rim",
-        6: "clap",
-        7: "hat_closed",
-        8: "hat_open",
-        10: "cowbell_low",
-    }
-    return slot_voice.get(slot, TRACK_VOICES[track_index])
+    return _BANK_SLOT_VOICE.get(slot, TRACK_VOICES[track_index])
+
+
+def _step_delay_samples(step_index: int, base_step: int, swing: float) -> int:
+    swing_r = max(0.0, min(1.0, (float(swing) - 50.0) / 12.0))
+    if swing_r <= 0.0:
+        return base_step
+    if step_index % 2 == 1:
+        return int(base_step * (1.0 + swing_r * 0.42))
+    return int(base_step * (1.0 - swing_r * 0.42))
+
+
+def _step_offset_samples(step_index: int, base_step: int, swing: float) -> int:
+    offset = 0
+    for si in range(step_index):
+        offset += _step_delay_samples(si, base_step, swing)
+    return offset
 
 
 def render_pattern_stem(
@@ -52,8 +62,10 @@ def render_pattern_stem(
     steps = tr.get("steps") or []
     steps_per_bar = 16
     total_steps = min(len(steps), steps_per_bar)
-    step_samples = int((60.0 / bpm) / 4 * SRC_RATE)
-    n = step_samples * steps_per_bar
+    base_step = int((60.0 / bpm) / 4 * SRC_RATE)
+    swing = float(pattern.get("swing", 50))
+    bar_samples = sum(_step_delay_samples(si, base_step, swing) for si in range(steps_per_bar))
+    n = max(bar_samples, base_step * steps_per_bar)
     out = [0.0] * n
 
     engine = resolve_engine_id(prompt, engine_id)
@@ -70,7 +82,7 @@ def render_pattern_stem(
         vel = max(0.05, min(1.0, int(cell.get("velocity", 100)) / 127.0))
         voice = _voice_for_note(track_index, note) if note else voice_default
         pcm = render_slot(voice, params, engine)
-        offset = si * step_samples
+        offset = _step_offset_samples(si, base_step, swing)
         for i, s in enumerate(pcm):
             idx = offset + i
             if idx >= len(out):

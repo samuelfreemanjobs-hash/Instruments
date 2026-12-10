@@ -31,6 +31,13 @@ class LoopFxTests(unittest.TestCase):
         )
         self.assertNotEqual(dry, wet)
 
+    def test_cassette_advances_through_recording(self) -> None:
+        dry = [0.0] * 1200
+        dry[500] = 1.0
+        silent_wet = apply_loop_fx(dry[:600], LoopFxParams(cassette=0.5), seed=3)
+        impulse_wet = apply_loop_fx(dry, LoopFxParams(cassette=0.5), seed=3)
+        self.assertNotEqual(silent_wet[-200:], impulse_wet[-200:])
+
 
 if __name__ == "__main__":
     unittest.main()
