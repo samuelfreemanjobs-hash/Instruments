@@ -132,7 +132,9 @@ target_include_directories (JunovaX PRIVATE Source)
 
 juce_generate_juce_header (JunovaX)
 
-clap_juce_extensions_plugin (TARGET JunovaX
-    CLAP_ID "com.smfr.junovax"
-    CLAP_FEATURES instrument synthesizer stereo
-)
+if (INSTRUMENTS_ENABLE_CLAP)
+    clap_juce_extensions_plugin (TARGET JunovaX
+        CLAP_ID "com.smfr.junovax"
+        CLAP_FEATURES instrument synthesizer stereo
+    )
+endif ()
