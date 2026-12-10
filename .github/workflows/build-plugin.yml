@@ -35,20 +35,18 @@ jobs:
             --discover build/MyFirstPlugin_artefacts/Release/VST3
 
   windows-vst3:
-    runs-on: windows-2022
+    runs-on: windows-latest
     defaults:
       run:
         working-directory: MyFirstPlugin
     steps:
       - uses: actions/checkout@v4
 
-      - name: Activate MSVC x64
-        uses: ilammy/msvc-dev-cmd@v1.13.0
-        with:
-          arch: x64
+      - name: Setup MSVC toolchain
+        uses: ilammy/msvc-dev-cmd@v1
 
-      - name: Configure and build (Ninja Release)
-        shell: cmd
+      - name: Configure and build (Ninja)
         run: |
-          cmake -B build -DCMAKE_BUILD_TYPE=Release -G Ninja
-          cmake --build build --target MyFirstPlugin_VST3 MyFirstSynth_VST3 -j
+          choco install ninja -y
+          cmake --preset windows-ninja-release
+          cmake --build --preset windows-ninja-release
