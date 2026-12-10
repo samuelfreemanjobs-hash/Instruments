@@ -79,6 +79,16 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Install cross toolchain and arm64 libs
+        run: |
+          sudo dpkg --add-architecture arm64
+          sudo apt-get update
+          sudo apt-get install -y \
+            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
+            libasound2-dev:arm64 libfreetype6-dev:arm64 libfontconfig1-dev:arm64 \
+            libx11-dev:arm64 libxrandr-dev:arm64 libxcursor-dev:arm64 \
+            libxinerama-dev:arm64 libxext-dev:arm64 libcurl4-openssl-dev:arm64
+
       - name: Fetch JUCE (MPC lane pin)
         if: ${{ !hashFiles('vst/JUCE/CMakeLists.txt') }}
         run: |
