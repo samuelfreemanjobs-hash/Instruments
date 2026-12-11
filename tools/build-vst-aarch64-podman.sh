@@ -88,26 +88,31 @@ fi
     libxext-dev:arm64 libfontconfig1-dev:arm64 libgl-dev:arm64
   gcc_cross=/usr/xcc/aarch64-unknown-linux-gnu/bin/aarch64-unknown-linux-gnu-gcc
   sysroot=\"\$(\"\${gcc_cross}\" -print-sysroot 2>/dev/null || true)\"
+  arm64_dev_pkgs='libasound2-dev:arm64 libfreetype6-dev:arm64 libx11-dev:arm64 libxrandr-dev:arm64 libxinerama-dev:arm64 libxcursor-dev:arm64 libxext-dev:arm64 libfontconfig1-dev:arm64 libgl-dev:arm64'
   if [[ -n \"\${sysroot}\" && -d \"\${sysroot}\" ]]; then
-    mkdir -p \"\${sysroot}/usr/include\" \"\${sysroot}/usr/lib\"
+    for pkg in \${arm64_dev_pkgs}; do
+      dpkg -L \"\${pkg}\" 2>/dev/null | while read -r f; do
+        case \"\${f}\" in
+          /usr/include/*|/usr/lib/aarch64-linux-gnu/*)
+            install -D \"\${f}\" \"\${sysroot}\${f}\"
+            ;;
+        esac
+      done
+    done
     if [[ -d /usr/aarch64-linux-gnu/include ]]; then
       cp -a /usr/aarch64-linux-gnu/include/. \"\${sysroot}/usr/include/\" 2>/dev/null || true
     fi
-    if [[ -f /usr/include/X11/Xlib.h ]]; then
-      mkdir -p \"\${sysroot}/usr/include/X11\"
-      cp -a /usr/include/X11/. \"\${sysroot}/usr/include/X11/\" 2>/dev/null || true
-    fi
-    if [[ -d /usr/lib/aarch64-linux-gnu ]]; then
-      cp -a /usr/lib/aarch64-linux-gnu/. \"\${sysroot}/usr/lib/\" 2>/dev/null || true
-    fi
   fi
   cross_cflags='-march=armv8-a'
-  for inc_root in /usr/aarch64-linux-gnu/include /usr/include; do
+  for inc_root in \"\${sysroot}/usr/include\" /usr/aarch64-linux-gnu/include /usr/include; do
     if [[ -f \"\${inc_root}/X11/Xlib.h\" ]]; then
       cross_cflags=\"\${cross_cflags} -isystem \${inc_root}\"
       break
     fi
   done
+  if [[ -f \"\${sysroot}/usr/include/alsa/asoundlib.h\" ]]; then
+    cross_cflags=\"\${cross_cflags} -isystem \${sysroot}/usr/include\"
+  fi
   cross_ldflags='-L/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/usr/lib/aarch64-linux-gnu'
   cmake -B build-aarch64 \\
     -DCMAKE_TOOLCHAIN_FILE=\"\${toolchain}\" \\
