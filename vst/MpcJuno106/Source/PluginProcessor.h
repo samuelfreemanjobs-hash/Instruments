@@ -34,7 +34,6 @@ private:
 
   juce::AudioProcessorValueTreeState apvts_;
   juce::Synthesiser synth_;
-  JunoSound sound_;
   int prog_ = 0;
   static constexpr int kVoices = 6;
   double sr_ = 44100.0;

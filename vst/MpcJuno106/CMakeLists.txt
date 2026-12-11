@@ -9,8 +9,7 @@ juce_add_plugin(MpcJuno106
     COMPANY_NAME "Instruments" BUNDLE_ID com.instruments.mpcjuno106
     PLUGIN_MANUFACTURER_CODE Inst PLUGIN_CODE Jn06
     FORMATS VST3 Standalone PRODUCT_NAME "MpcJuno106"
-    IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE COPY_PLUGIN_AFTER_BUILD FALSE
-    VST3_AUTO_MANIFEST FALSE)
+    IS_SYNTH TRUE NEEDS_MIDI_INPUT TRUE COPY_PLUGIN_AFTER_BUILD FALSE)
 target_sources(MpcJuno106 PRIVATE Source/PluginProcessor.cpp Source/JunoVoice.h
     Source/FactoryPrograms.h)
 target_link_libraries(MpcJuno106 PRIVATE juce::juce_audio_utils juce::juce_dsp

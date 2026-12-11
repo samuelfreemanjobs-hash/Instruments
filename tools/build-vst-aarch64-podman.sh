@@ -40,10 +40,26 @@ if [[ ! -f "${ROOT}/vst/JUCE/CMakeLists.txt" ]]; then
   exit 1
 fi
 
-"${RUNNER}" run --rm -v "${ROOT}:/work:z" -w "/work/vst/${NAME}" "${IMAGE}" /bin/bash -ceu "
-  # Use dockcross toolchain + cmake only — do not apt-install cmake on top of the image.
+# Let dockcross entrypoint set CC/CXX and CMAKE_TOOLCHAIN_FILE (under /xcc/... on current images).
+"${RUNNER}" run --rm -v "${ROOT}:/work:z" -w "/work/vst/${NAME}" "${IMAGE}" bash -ceu "
+  toolchain=\"\${CMAKE_TOOLCHAIN_FILE:-}\"
+  if [[ -z \"\${toolchain}\" || ! -f \"\${toolchain}\" ]]; then
+    for candidate in \\
+      /xcc/aarch64-unknown-linux-gnu/Toolchain.cmake \\
+      /buildroot/aarch64-buildroot-linux-gnu/Toolchain.cmake \\
+      /dockcross/Toolchain.cmake; do
+      if [[ -f \"\${candidate}\" ]]; then
+        toolchain=\"\${candidate}\"
+        break
+      fi
+    done
+  fi
+  if [[ -z \"\${toolchain}\" || ! -f \"\${toolchain}\" ]]; then
+    echo 'dockcross toolchain file not found (CMAKE_TOOLCHAIN_FILE unset and no default path)' >&2
+    exit 1
+  fi
   cmake -B build-aarch64 \\
-    -DCMAKE_TOOLCHAIN_FILE=/dockcross/Toolchain.cmake \\
+    -DCMAKE_TOOLCHAIN_FILE=\"\${toolchain}\" \\
     -DCMAKE_BUILD_TYPE=Release \\
     -DMPC_VST3_HEADLESS=ON \\
     -DCMAKE_CXX_FLAGS='-march=armv8-a' \\

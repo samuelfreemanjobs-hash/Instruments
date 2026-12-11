@@ -12,7 +12,7 @@ MpcJuno106AudioProcessor::MpcJuno106AudioProcessor()
       apvts_(*this, nullptr, "JUNO106", createParameterLayout()) {
   for (int i = 0; i < kVoices; ++i)
     synth_.addVoice(new JunoVoice());
-  synth_.addSound(&sound_);
+  synth_.addSound(new JunoSound());
   applyProgram(0);
 }
 

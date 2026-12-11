@@ -8,6 +8,7 @@ on:
       - "shared/dsp/**"
       - "tools/build-vst.sh"
       - "tools/build-vst-aarch64-linux.sh"
+      - "tools/build-vst-aarch64-podman.sh"
       - "scripts/vst/**"
       - "docs/MPC_SAMPLE_VST3.md"
       - ".github/workflows/mpc-sample-vst3.yml"
@@ -18,6 +19,7 @@ on:
       - "shared/dsp/**"
       - "tools/build-vst.sh"
       - "tools/build-vst-aarch64-linux.sh"
+      - "tools/build-vst-aarch64-podman.sh"
       - "scripts/vst/**"
       - "plugins/Mpc**"
       - "docs/MPC_SAMPLE_VST3.md"
@@ -74,7 +76,6 @@ jobs:
     name: aarch64 Melodee bundle verify
     runs-on: ubuntu-24.04
     timeout-minutes: 90
-    continue-on-error: true
     steps:
       - uses: actions/checkout@v4
         with:
