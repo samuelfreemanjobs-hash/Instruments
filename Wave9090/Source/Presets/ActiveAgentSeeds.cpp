@@ -16,109 +16,6 @@ SynthParams baseParams() { return SynthParams {}; }
 std::vector<FactoryPreset> getActiveAgentSeeds()
 {
     return {
-        { "Southside Sub (1202)", "TRAP", [] {
-              auto p = baseParams();
-              p.ampAttack = 0.002f;
-              p.ampDecay = 0.4792884741127146f;
-              p.ampRelease = 0.3219918249426986f;
-              p.ampSustain = 0.9689785201382691f;
-              p.crush = 0.18248978117837328f;
-              p.drive = 0.4191917242682333f;
-              p.filterCutoff = 0.2796380066566027f;
-              p.filterRes = 0.1289785201382692f;
-              p.glideMs = 95.20201670311106f;
-              p.subLevel = 0.9912231501728365f;
-              p.wtPosition = 0.5794885668600956f;
-              return p;
-          }() },
-        { "Metro Sub (1202)", "TRAP", [] {
-              auto p = baseParams();
-              p.ampAttack = 0.002f;
-              p.ampDecay = 0.47998862105374046f;
-              p.ampRelease = 0.3226714611723029f;
-              p.ampSustain = 0.9692024387932331f;
-              p.crush = 0.18333932646537857f;
-              p.drive = 0.4183206424321536f;
-              p.filterCutoff = 0.27909092078360714f;
-              p.filterRes = 0.12920243879323315f;
-              p.glideMs = 95.20705487284775f;
-              p.subLevel = 0.9915030484915415f;
-              p.wtPosition = 0.5790943576838238f;
-              return p;
-          }() },
-        { "Carti Bell Pluck (1202)", "TRAP", [] {
-              auto p = baseParams();
-              p.ampAttack = 0.001f;
-              p.ampDecay = 0.08601392646312206f;
-              p.ampRelease = 0.2636409278347833f;
-              p.ampSustain = 0.00944179689612678f;
-              p.filtEnvAmt = 0.841013926463122f;
-              p.filterCutoff = 0.6782024017928108f;
-              p.filterRes = 0.3894417968961268f;
-              p.glideMs = 34.21244043016285f;
-              p.stereoWidth = 0.22f;
-              p.wtPosition = 0.7186220330901872f;
-              return p;
-          }() },
-        { "Nardo Bell Pluck (1202)", "TRAP", [] {
-              auto p = baseParams();
-              p.ampAttack = 0.001f;
-              p.ampDecay = 0.08670748759304488f;
-              p.ampRelease = 0.2642790974995512f;
-              p.ampSustain = 0.009543240144842827f;
-              p.filtEnvAmt = 0.8417074875930448f;
-              p.filterCutoff = 0.677541714764841f;
-              p.filterRes = 0.3895432401448428f;
-              p.glideMs = 34.214722903258966f;
-              p.stereoWidth = 0.22f;
-              p.wtPosition = 0.7183742066425021f;
-              return p;
-          }() },
-        { "Slime Slide (1202)", "TRAP", [] {
-              auto p = baseParams();
-              p.ampDecay = 0.4223919535616703f;
-              p.ampSustain = 0.7295938500470851f;
-              p.detuneCents = -10.946181044862417f;
-              p.drive = 0.47539994774884226f;
-              p.filterCutoff = 0.4168408557833388f;
-              p.filterRes = 0.3595938500470851f;
-              p.subLevel = 0.5619923125588565f;
-              p.wtPosition = 0.7581883065398324f;
-              return p;
-          }() },
-        { "Travis Hook (1202)", "TRAP", [] {
-              auto p = baseParams();
-              p.ampSustain = 0.6895980407622736f;
-              p.filterCutoff = 0.586278308665907f;
-              p.glideMs = 105.21595591715115f;
-              p.stereoWidth = 0.38f;
-              p.tapeWobble = 0.12f;
-              p.wtPosition = 0.6980883031963576f;
-              p.wtScan = 0.18f;
-              return p;
-          }() },
-        { "Phonk Haze (1202)", "TRAP", [] {
-              auto p = baseParams();
-              p.crush = 0.4575548433865337f;
-              p.drive = 0.6338364690728591f;
-              p.filterCutoff = 0.38533374893237543f;
-              p.filterDestructive = true;
-              p.subLevel = 0.6319272046213092f;
-              p.tapeWobble = 0.22f;
-              p.wtPosition = 0.648005911123177f;
-              return p;
-          }() },
-        { "Drill Cut (1202)", "TRAP", [] {
-              auto p = baseParams();
-              p.ampDecay = 0.13506530111719275f;
-              p.ampSustain = 0.00925678538872581f;
-              p.drive = 0.4322932093586027f;
-              p.filtEnvAmt = 0.7250653011171927f;
-              p.filterCutoff = 0.5435759528069208f;
-              p.filterRes = 0.5292567853887258f;
-              p.wtPosition = 0.8280960536842992f;
-              return p;
-          }() },
         { "Southside Sub (1203)", "TRAP", [] {
               auto p = baseParams();
               p.ampAttack = 0.002f;
@@ -837,6 +734,109 @@ std::vector<FactoryPreset> getActiveAgentSeeds()
               p.filtEnvAmt = 0.7292567853887257f;
               p.filterCutoff = 0.5280960536842992f;
               p.filterRes = 0.5292567853887258f;
+              p.wtPosition = 0.8463316263964908f;
+              return p;
+          }() },
+        { "Southside Sub (1211)", "TRAP", [] {
+              auto p = baseParams();
+              p.ampAttack = 0.002f;
+              p.ampDecay = 0.4889785201382692f;
+              p.ampRelease = 0.3289785201382692f;
+              p.ampSustain = 0.9592884741127146f;
+              p.crush = 0.16944957260482857f;
+              p.drive = 0.43122315017283647f;
+              p.filterCutoff = 0.26919172426823335f;
+              p.filterRes = 0.12199182494269861f;
+              p.glideMs = 94.98399066753608f;
+              p.subLevel = 0.9896380066566026f;
+              p.wtPosition = 0.5891105926408932f;
+              return p;
+          }() },
+        { "Metro Sub (1211)", "TRAP", [] {
+              auto p = baseParams();
+              p.ampAttack = 0.002f;
+              p.ampDecay = 0.4892024387932331f;
+              p.ampRelease = 0.3292024387932332f;
+              p.ampSustain = 0.9599886210537404f;
+              p.crush = 0.16989467018704008f;
+              p.drive = 0.4315030484915414f;
+              p.filterCutoff = 0.26832064243215364f;
+              p.filterRes = 0.12267146117230286f;
+              p.glideMs = 94.99974397370916f;
+              p.subLevel = 0.9890909207836072f;
+              p.wtPosition = 0.5899857763171755f;
+              return p;
+          }() },
+        { "Carti Bell Pluck (1211)", "TRAP", [] {
+              auto p = baseParams();
+              p.ampAttack = 0.001f;
+              p.ampDecay = 0.09444179689612678f;
+              p.ampRelease = 0.2694417968961268f;
+              p.ampSustain = 0.0010139264631220583f;
+              p.filtEnvAmt = 0.8465619214342485f;
+              p.filterCutoff = 0.6670613070844668f;
+              p.filterRes = 0.3836409278347833f;
+              p.glideMs = 34.022813345420246f;
+              p.stereoWidth = 0.22f;
+              p.wtPosition = 0.7312674080789026f;
+              return p;
+          }() },
+        { "Nardo Bell Pluck (1211)", "TRAP", [] {
+              auto p = baseParams();
+              p.ampAttack = 0.001f;
+              p.ampDecay = 0.09454324014484283f;
+              p.ampRelease = 0.2695432401448428f;
+              p.ampSustain = 0.0017074875930448705f;
+              p.filtEnvAmt = 0.8460333718118728f;
+              p.filterCutoff = 0.6662205615742333f;
+              p.filterRes = 0.3842790974995512f;
+              p.glideMs = 34.03841847084351f;
+              p.stereoWidth = 0.22f;
+              p.wtPosition = 0.7321343594913061f;
+              return p;
+          }() },
+        { "Slime Slide (1211)", "TRAP", [] {
+              auto p = baseParams();
+              p.ampDecay = 0.4295938500470851f;
+              p.ampSustain = 0.7223919535616703f;
+              p.detuneCents = -11.082800940520839f;
+              p.drive = 0.4919923125588564f;
+              p.filterCutoff = 0.40539994774884225f;
+              p.filterRes = 0.3548944739785155f;
+              p.subLevel = 0.5568408557833389f;
+              p.wtPosition = 0.7729899419520879f;
+              return p;
+          }() },
+        { "Travis Hook (1211)", "TRAP", [] {
+              auto p = baseParams();
+              p.ampSustain = 0.6829085769756655f;
+              p.filterCutoff = 0.5747868183454411f;
+              p.glideMs = 105.06544298195247f;
+              p.stereoWidth = 0.38f;
+              p.tapeWobble = 0.12f;
+              p.wtPosition = 0.7136357212195819f;
+              p.wtScan = 0.18f;
+              return p;
+          }() },
+        { "Phonk Haze (1211)", "TRAP", [] {
+              auto p = baseParams();
+              p.crush = 0.44320266317327106f;
+              p.drive = 0.6519272046213093f;
+              p.filterCutoff = 0.37383646907285906f;
+              p.filterDestructive = true;
+              p.subLevel = 0.6253337489323754f;
+              p.tapeWobble = 0.22f;
+              p.wtPosition = 0.664648855354335f;
+              return p;
+          }() },
+        { "Drill Cut (1211)", "TRAP", [] {
+              auto p = baseParams();
+              p.ampDecay = 0.13925678538872582f;
+              p.ampSustain = 0.005065301117192738f;
+              p.drive = 0.45157098173590726f;
+              p.filtEnvAmt = 0.7228607622455366f;
+              p.filterCutoff = 0.5322932093586027f;
+              p.filterRes = 0.5271421627353734f;
               p.wtPosition = 0.8463316263964908f;
               return p;
           }() },
