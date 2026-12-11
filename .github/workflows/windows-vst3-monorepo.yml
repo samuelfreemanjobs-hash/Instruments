@@ -29,7 +29,7 @@ jobs:
 
       - name: Factory preset smoke tests
         run: |
-          cmake --build build --target PluggVATests Wave9090Tests
+          cmake --build build --target PluggVATests Wave9090Tests Wave9090PresetCountTests Wave9090PresetQualityTests
           ctest --test-dir build -R "PluggVA|Wave9090" --output-on-failure
 
       - uses: actions/setup-python@v5
