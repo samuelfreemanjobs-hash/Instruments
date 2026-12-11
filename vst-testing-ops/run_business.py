@@ -21,8 +21,16 @@ def main(argv: list[str] | None = None) -> int:
         "--profile",
         choices=list(PROFILES.keys()),
         default="ci",
-        help="ci=local full; ci-verify=tests only; factory=factory build+QA+ship; "
-        "release=monorepo ci + factory + ship; full=+ SaaS",
+        help=(
+            "ci=local full; ci-verify=tests only; factory=plugin-factory build+QA+ship; "
+            "factory-apc=single APC vst/ plugin; factory-audio=WAV analyze; "
+            "release=monorepo ci + factory + ship; full=+ SaaS"
+        ),
+    )
+    parser.add_argument(
+        "--plugin",
+        metavar="NAME",
+        help="PascalCase plugin under vst/ (required for factory-apc / factory-audio)",
     )
     parser.add_argument("--no-stop-on-fail", action="store_true")
     parser.add_argument("--with-saas", action="store_true", help="Include Disklordz npm build (full profile)")
@@ -31,6 +39,11 @@ def main(argv: list[str] | None = None) -> int:
     cfg = replace(PROFILES[args.profile])
     if args.with_saas:
         cfg = replace(cfg, disklordz_web=True)
+    if args.profile in ("factory-apc", "factory-audio"):
+        if not args.plugin:
+            print(f"{args.profile} profile requires --plugin <PascalCaseName>", file=sys.stderr)
+            return 2
+        cfg = replace(cfg, factory_plugin=args.plugin)
 
     run = run_pipeline(args.profile, cfg, stop_on_fail=not args.no_stop_on_fail)
     print(json.dumps(run.to_dict(), indent=2))

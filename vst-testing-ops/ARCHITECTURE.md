@@ -11,6 +11,7 @@ Run the whole product QA loop without manual DAW checks — configure/build, art
 | Path | Role |
 |------|------|
 | `business_pipeline.py` | Stage runners + profiles (`ci`, `release`, `factory`, `full`, …). |
+| `business_pipeline.py` | Stage runners + profiles (`ci`, `full`, `plugin-quick`, `dsp-only`, `factory`). |
 | `run_business.py` | CLI: `python3 vst-testing-ops/run_business.py --profile ci` |
 | `app.py` | Streamlit **Operations Command Center** (fleet status + full pipeline). |
 | `test_runner.py` | Single-VST pluginval + `error_log.txt` / `--watch`. |
@@ -42,7 +43,10 @@ python3 vst-testing-ops/run_business.py --profile release # ci + factory QA + sh
 python3 vst-testing-ops/run_business.py --profile factory # factory only
 python3 vst-testing-ops/run_business.py --profile full    # + SaaS + factory
 python3 vst-testing-ops/run_business.py --profile ci --with-saas
+python3 vst-testing-ops/run_business.py --profile factory --plugin MyPluginName
 ```
+
+Profile **`factory`**: build `vst/<Name>/` via `tools/build-vst.sh`, artefact gate, pluginval on that bundle only.
 
 **Dashboard:**
 

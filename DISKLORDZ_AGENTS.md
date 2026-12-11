@@ -17,7 +17,7 @@ Company-wide index for **Instruments / Disklordz**. Every Cursor Cloud Agent, Cl
 | **workflow-automation** | Scaffolds PM ADD + per-agent `automation.yaml` |
 | **pm-agent** | Repo-wide fleet governance + scheduled execution checks |
 
-**Fleet size:** 33 agents (includes orchestration).
+**Fleet size:** 38 agents (includes orchestration).
 
 ## Active CI (executing now)
 
@@ -33,6 +33,13 @@ Company-wide index for **Instruments / Disklordz**. Every Cursor Cloud Agent, Cl
 | `.github/workflows/airtable-antigravity-handoff.yml` | ship-velocity, airtable-wo-triage |
 | `.github/workflows/build.yml` | golden-wav-qa |
 | `.github/workflows/synth-forge.yml` | hardware-preset-designer |
+| `.github/workflows/audio-plugin-fleet.yml` | audio-business-copilot, plugin-factory-liaison, golden-wav-qa |
+| `.github/workflows/audio-coach-daily-nudge.yml` | audio-business-copilot |
+| `.github/workflows/audio-plugin-weekly.yml` | audio-business-copilot, plugin-factory-liaison |
+| `.github/workflows/autonomous-coding-agent.yml` | autonomous-coding-agent |
+| `.github/workflows/antigravity-product-prep-sync.yml` | audio-business-copilot |
+| `.github/workflows/vst-preset-daily-batch.yml` | vst-preset-agent |
+| `.github/workflows/vst-preset-factory.yml` | vst-preset-agent |
 
 ## Regenerate (Workflow Automation + PM Agent)
 
@@ -44,38 +51,43 @@ Maintained by `scaffold_workflows.py` — do not hand-edit sections below the ma
 
 <!-- FLEET_ROSTER_BEGIN -->
 
-- `workflow-automation` — **Workflow Automation** (`ci_on_push`)
-- `pm-agent` — **PM Agent (Fleet ADD)** (`ci_scheduled`)
-- `conversion-qa` — **Conversion QA** (`ci_manual`)
-- `billing-ops` — **Billing Ops** (`manual_stub`)
-- `ship-velocity` — **Ship Velocity** (`ci_event`)
-- `async-generation` — **Async Generation** (`runtime_inngest`)
-- `prompt-coach` — **Prompt Coach** (`ci_on_push`)
-- `product-factory` — **Product Factory** (`runtime_api`)
-- `spec-validator` — **Spec Validator** (`runtime_api`)
-- `lane-workflow` — **Lane Workflow** (`cli`)
-- `ops-schema` — **Ops Schema** (`ci_manual`)
-- `marketing-glue` — **Marketing Glue** (`manual_stub`)
-- `support-macro` — **Support Macro** (`runtime_api`)
-- `desktop-ops` — **Desktop Ops** (`manual_external`)
-- `factory-batch-gpu` — **Factory Batch GPU** (`manual_external`)
-- `engine-swap` — **Engine Swap** (`runtime_env`)
-- `integration-health` — **Integration Health** (`ci_scheduled`)
-- `churn-winback` — **Churn Win-back** (`manual_stub`)
-- `seo-kit-pages` — **SEO Kit Pages** (`runtime_build`)
-- `referral-affiliate` — **Referral & Affiliate** (`runtime_stripe`)
-- `fraud-abuse` — **Fraud & Abuse** (`runtime_api`)
-- `pricing-experiment` — **Pricing Experiment** (`manual_skill`)
-- `onboarding-concierge` — **Onboarding Concierge** (`runtime_inngest`)
-- `daw-inbox-copilot` — **DAW Inbox Copilot** (`cli_local`)
 - `airtable-wo-triage` — **Airtable WO Triage** (`ci_event`)
-- `golden-wav-qa` — **Golden WAV QA** (`ci_on_pr`)
-- `competitive-intel` — **Competitive Intel** (`manual_doc`)
-- `license-compliance` — **License & Compliance** (`manual_gate`)
-- `social-clip-factory` — **Social Clip Factory** (`cli_script`)
 - `analytics-interpreter` — **Analytics Interpreter** (`manual_stub`)
-- `release-notes` — **Release Notes** (`ci_script`)
-- `v-voyager-ui-designer` — **V Voyager UI Designer** (`manual`)
+- `async-generation` — **Async Generation** (`runtime_inngest`)
+- `audio-business-copilot` — **Audio Business Copilot** (`ci_scheduled`)
+- `autonomous-coding-agent` — **Autonomous Coding Agent (24/7)** (`ci_scheduled`)
+- `billing-ops` — **Billing Ops** (`manual_stub`)
+- `churn-winback` — **Churn Win-back** (`manual_stub`)
+- `competitive-intel` — **Competitive Intel** (`manual_doc`)
+- `conversion-qa` — **Conversion QA** (`ci_manual`)
+- `daw-inbox-copilot` — **DAW Inbox Copilot** (`cli_local`)
+- `desktop-ops` — **Desktop Ops** (`manual_external`)
+- `engine-swap` — **Engine Swap** (`runtime_env`)
+- `factory-batch-gpu` — **Factory Batch GPU** (`manual_external`)
+- `fraud-abuse` — **Fraud & Abuse** (`runtime_api`)
+- `golden-wav-qa` — **Golden WAV QA** (`ci_on_pr`)
 - `hardware-preset-designer` — **Hardware Preset Designer** (`ci_on_pr`)
+- `integration-health` — **Integration Health** (`ci_scheduled`)
+- `lane-workflow` — **Lane Workflow** (`cli`)
+- `license-compliance` — **License & Compliance** (`manual_gate`)
+- `marketing-glue` — **Marketing Glue** (`manual_stub`)
+- `onboarding-concierge` — **Onboarding Concierge** (`runtime_inngest`)
+- `ops-schema` — **Ops Schema** (`ci_manual`)
+- `plugin-factory-liaison` — **Plugin Factory Liaison** (`ci_scheduled`)
+- `pm-agent` — **PM Agent (Fleet ADD)** (`ci_scheduled`)
+- `pricing-experiment` — **Pricing Experiment** (`manual_skill`)
+- `product-factory` — **Product Factory** (`runtime_api`)
+- `prompt-coach` — **Prompt Coach** (`ci_on_push`)
+- `referral-affiliate` — **Referral & Affiliate** (`runtime_stripe`)
+- `release-notes` — **Release Notes** (`ci_script`)
+- `seo-kit-pages` — **SEO Kit Pages** (`runtime_build`)
+- `ship-velocity` — **Ship Velocity** (`ci_event`)
+- `social-clip-factory` — **Social Clip Factory** (`cli_script`)
+- `spec-validator` — **Spec Validator** (`runtime_api`)
+- `support-macro` — **Support Macro** (`runtime_api`)
+- `v-voyager-ui-designer` — **V Voyager UI Designer** (`manual`)
+- `vst-factory-director` — **VST Factory Director** (`manual`)
+- `vst-preset-agent` — **VST Preset Agent** (`ci_scheduled`)
+- `workflow-automation` — **Workflow Automation** (`ci_on_push`)
 
 <!-- FLEET_ROSTER_END -->

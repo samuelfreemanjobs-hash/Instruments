@@ -1,6 +1,6 @@
 ---
 name: disklordz-hardware-preset-designer
-description: SynthForge workstation + V Voyager factory bank (300 programs, generate_factory_presets.py, stack/pink tags).
+description: SynthForge workstation: batch preset generation, prompt-to-patch, WAV cloning, SQLite lineage, safety-clamped SysEx/binary export for supported hardware synths.
 when_to_use: Profit lever — Hardware preset velocity — cross-sell Instruments + producer kits. Invoke for Disklordz Hardware Preset Designer tasks.
 disable-model-invocation: false
 context: fork
@@ -14,7 +14,7 @@ paths:
 
 ## When to use
 
-SynthForge workstation + V Voyager factory bank (300 programs, generate_factory_presets.py, stack/pink tags).
+SynthForge workstation: batch preset generation, prompt-to-patch, WAV cloning, SQLite lineage, safety-clamped SysEx/binary export for supported hardware synths.
 
 ## Prerequisites
 

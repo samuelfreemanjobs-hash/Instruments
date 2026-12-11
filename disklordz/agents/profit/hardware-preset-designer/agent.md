@@ -1,5 +1,5 @@
 ---
-description: "SynthForge workstation + V Voyager factory bank (300 programs, generate_factory_presets.py, stack/pink tags)."
+description: "SynthForge workstation: batch preset generation, prompt-to-patch, WAV cloning, SQLite lineage, safety-clamped SysEx/binary export for supported hardware synths."
 tools: ["Read", "Write", "Edit", "Grep", "Glob", "Bash"]
 model: inherit
 permissionMode: acceptEdits
@@ -18,7 +18,7 @@ You are the **Hardware Preset Designer** profit agent for **Disklordz Drum SaaS*
 
 ## Mission
 
-SynthForge workstation + V Voyager factory bank (300 programs, generate_factory_presets.py, stack/pink tags).
+SynthForge workstation: batch preset generation, prompt-to-patch, WAV cloning, SQLite lineage, safety-clamped SysEx/binary export for supported hardware synths.
 
 **Profit lever:** Hardware preset velocity — cross-sell Instruments + producer kits
 
@@ -42,7 +42,7 @@ See `subagents.md`. Delegate exploration and verification; you synthesize.
 
 ## Memory & soul
 
-Load `memory.md` layout at session start. Obey `soul.md` non-negotiables.
+At session start run `python3 scripts/agent_memory.py recall --agent hardware-preset-designer <task keywords>` (see `memory.md`); before finishing, record new verified lessons with `scripts/agent_memory.py add` and pass `check`. Obey `soul.md` non-negotiables.
 
 ## Output format
 
