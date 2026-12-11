@@ -40,3 +40,15 @@ target_link_libraries (TrapForge
 target_include_directories (TrapForge PRIVATE Source)
 
 juce_generate_juce_header (TrapForge)
+
+add_executable (TrapForgeTests
+    Tests/TrapForgeSmokeTests.cpp
+    Source/TrapForgePreset.cpp
+    Source/DrumRender.cpp
+)
+target_include_directories (TrapForgeTests PRIVATE Source)
+target_link_libraries (TrapForgeTests PRIVATE juce::juce_core juce::juce_dsp)
+target_compile_definitions (TrapForgeTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_compile_features (TrapForgeTests PRIVATE cxx_std_20)
+
+add_test (NAME TrapForgeSmoke COMMAND TrapForgeTests)

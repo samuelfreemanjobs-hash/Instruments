@@ -53,6 +53,19 @@ void TrapForgeAudioProcessor::refreshActivePreset()
     activePreset_ = factoryPresets_.getReference (currentProgram_);
 }
 
+void TrapForgeAudioProcessor::rebuildPresetWaveforms()
+{
+    presetWaveforms_.clear();
+    presetWaveforms_.ensureStorageAllocated (factoryPresets_.size());
+
+    for (const auto& preset : factoryPresets_)
+    {
+        CachedWaveform cache;
+        cache.mono = trapforge::renderDrumMono (preset, sampleRate_, 1.0f);
+        presetWaveforms_.add (std::move (cache));
+    }
+}
+
 void TrapForgeAudioProcessor::setCurrentProgram (int index)
 {
     if (index < 0 || index >= factoryPresets_.size())
@@ -77,13 +90,12 @@ void TrapForgeAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBl
 {
     juce::ignoreUnused (samplesPerBlock);
     sampleRate_ = sampleRate;
-    const juce::ScopedLock lock (voiceLock_);
     voices_.clear();
+    rebuildPresetWaveforms();
 }
 
 void TrapForgeAudioProcessor::releaseResources()
 {
-    const juce::ScopedLock lock (voiceLock_);
     voices_.clear();
 }
 
@@ -95,13 +107,18 @@ bool TrapForgeAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts
 
 void TrapForgeAudioProcessor::triggerVoice (float velocity)
 {
-    Voice voice;
-    voice.mono = trapforge::renderDrumMono (activePreset_, sampleRate_, velocity);
-    if (voice.mono.empty())
+    if (currentProgram_ < 0 || currentProgram_ >= presetWaveforms_.size())
         return;
 
-    const juce::ScopedLock lock (voiceLock_);
-    voices_.add (std::move (voice));
+    const auto& cache = presetWaveforms_.getReference (currentProgram_);
+    if (cache.mono.empty())
+        return;
+
+    Voice voice;
+    voice.data = cache.mono.data();
+    voice.length = cache.mono.size();
+    voice.velocity = velocity;
+    voices_.add (voice);
 }
 
 void TrapForgeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
@@ -119,30 +136,28 @@ void TrapForgeAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, ju
 
     const int numChannels = buffer.getNumChannels();
     const int numSamples = buffer.getNumSamples();
+    const float ceilingDb = activePreset_.outputCeilingDb;
 
+    for (int sample = 0; sample < numSamples; ++sample)
     {
-        const juce::ScopedLock lock (voiceLock_);
-        for (int sample = 0; sample < numSamples; ++sample)
+        float mix = 0.0f;
+        for (auto& voice : voices_)
         {
-            float mix = 0.0f;
-            for (auto& voice : voices_)
+            if (voice.position < voice.length)
             {
-                if (voice.position < voice.mono.size())
-                {
-                    mix += applyOutputCeiling (voice.mono[voice.position], activePreset_.outputCeilingDb);
-                    ++voice.position;
-                }
+                mix += applyOutputCeiling (voice.data[voice.position] * voice.velocity, ceilingDb);
+                ++voice.position;
             }
-
-            for (int ch = 0; ch < numChannels; ++ch)
-                buffer.setSample (ch, sample, mix);
         }
 
-        for (int i = voices_.size(); --i >= 0;)
-        {
-            if (voices_.getReference (i).position >= voices_.getReference (i).mono.size())
-                voices_.remove (i);
-        }
+        for (int ch = 0; ch < numChannels; ++ch)
+            buffer.setSample (ch, sample, mix);
+    }
+
+    for (int i = voices_.size(); --i >= 0;)
+    {
+        if (voices_.getReference (i).position >= voices_.getReference (i).length)
+            voices_.remove (i);
     }
 
     midi.clear();

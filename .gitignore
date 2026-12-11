@@ -1,11 +1,34 @@
+/test-evidence-*.webp
+
 node_modules/
 
+.deps/
+_deps/
 build/
 compile_commands.json
-_deps/
+build-factory-gui/
+build-factory-gui-*/
 cmake-build-*/
+
+**/*.ntkdigunit
+**/*.nts1mkiiunit
+src/**/build/
+src/**/tpl
+apc.config.json
+release/
+plugins/*/build/
+vst/*/build/
 MyFirstPlugin/build/
 MyFirstPlugin/build-ninja/
 *.user
 .vs/
 .idea/
+
+disklordz/agents/workflows/fleet-activity.jsonl
+__pycache__/
+
+# run-gemini-cli (https://github.com/google-github-actions/run-gemini-cli)
+.gemini/
+gha-creds-*.json
+vst/JUCE
+.playwright-mcp/

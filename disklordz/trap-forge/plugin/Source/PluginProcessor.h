@@ -2,6 +2,8 @@
 
 #include <JuceHeader.h>
 
+#include <vector>
+
 #include "DrumRender.h"
 #include "TrapForgePreset.h"
 
@@ -37,20 +39,28 @@ public:
     const trapforge::TrapForgePreset& getActivePreset() const { return activePreset_; }
 
 private:
-    struct Voice
+    struct CachedWaveform
     {
         std::vector<float> mono;
+    };
+
+    struct Voice
+    {
+        const float* data = nullptr;
+        std::size_t length = 0;
         std::size_t position = 0;
+        float velocity = 1.0f;
     };
 
     void triggerVoice (float velocity);
     void refreshActivePreset();
+    void rebuildPresetWaveforms();
 
     juce::Array<trapforge::TrapForgePreset> factoryPresets_;
+    juce::Array<CachedWaveform> presetWaveforms_;
     trapforge::TrapForgePreset activePreset_;
     int currentProgram_ = 0;
     double sampleRate_ = 44100.0;
-    juce::CriticalSection voiceLock_;
     juce::Array<Voice> voices_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TrapForgeAudioProcessor)

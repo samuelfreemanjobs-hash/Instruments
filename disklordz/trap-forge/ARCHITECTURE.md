@@ -13,7 +13,8 @@ From monorepo root (after JUCE fetch):
 ```bash
 cmake -B build -DCMAKE_BUILD_TYPE=Release \
   -DCMAKE_CXX_COMPILER=g++-12 -DCMAKE_C_COMPILER=gcc-12
-cmake --build build -j --target TrapForge_VST3 TrapForge_Standalone
+cmake --build build -j --target TrapForge_VST3 TrapForge_Standalone TrapForgeTests
+ctest --test-dir build -R TrapForge --output-on-failure
 ./scripts/sync-compile-commands.sh   # clangd at repo root
 ```
 
