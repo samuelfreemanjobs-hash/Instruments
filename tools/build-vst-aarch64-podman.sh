@@ -88,19 +88,18 @@ fi
     libxext-dev:arm64 libfontconfig1-dev:arm64 libgl-dev:arm64
   gcc_cross=/usr/xcc/aarch64-unknown-linux-gnu/bin/aarch64-unknown-linux-gnu-gcc
   sysroot=\"\$(\"\${gcc_cross}\" -print-sysroot 2>/dev/null || true)\"
-  arm64_dev_pkgs='libasound2-dev:arm64 libfreetype6-dev:arm64 libx11-dev:arm64 libxrandr-dev:arm64 libxinerama-dev:arm64 libxcursor-dev:arm64 libxext-dev:arm64 libfontconfig1-dev:arm64 libgl-dev:arm64'
   if [[ -n \"\${sysroot}\" && -d \"\${sysroot}\" ]]; then
-    for pkg in \${arm64_dev_pkgs}; do
-      dpkg -L \"\${pkg}\" 2>/dev/null | while read -r f; do
-        case \"\${f}\" in
-          /usr/include/*|/usr/lib/aarch64-linux-gnu/*)
-            install -D \"\${f}\" \"\${sysroot}\${f}\"
-            ;;
-        esac
-      done
+    mkdir -p \"\${sysroot}/usr/include\" \"\${sysroot}/usr/lib/aarch64-linux-gnu\"
+    for d in alsa X11 freetype2 fontconfig GL; do
+      if [[ -d \"/usr/include/\${d}\" ]]; then
+        cp -a \"/usr/include/\${d}\" \"\${sysroot}/usr/include/\"
+      fi
     done
     if [[ -d /usr/aarch64-linux-gnu/include ]]; then
-      cp -a /usr/aarch64-linux-gnu/include/. \"\${sysroot}/usr/include/\" 2>/dev/null || true
+      cp -a /usr/aarch64-linux-gnu/include/. \"\${sysroot}/usr/include/\"
+    fi
+    if [[ -d /usr/lib/aarch64-linux-gnu ]]; then
+      cp -a /usr/lib/aarch64-linux-gnu/. \"\${sysroot}/usr/lib/aarch64-linux-gnu/\"
     fi
   fi
   cross_cflags='-march=armv8-a'
