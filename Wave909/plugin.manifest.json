@@ -31,11 +31,10 @@
   },
   "cmakeTarget": "Wave909",
   "repoPath": "Wave909",
-  "releaseStatus": "rc",
+  "releaseStatus": "mvp",
   "releaseBlockers": [
-    "DAW smoke not documented in VALIDATION_REPORT",
-    "pluginval not run in CI",
-    "Factory preset count 8 < betaMin 24",
-    "userContent import_p1 not implemented"
+    "Factory preset count 8 < betaMin 24 (P1 expansion)",
+    "userContent import_p1 not implemented",
+    "Windows/macOS DAW matrix smoke not in VALIDATION_REPORT (Linux CI + pluginval only)"
   ]
 }

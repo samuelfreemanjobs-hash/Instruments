@@ -6,17 +6,20 @@
 
 **Three-product rule:** [TR808_JUNOVA_PRODUCT_MATRIX.md](TR808_JUNOVA_PRODUCT_MATRIX.md) — **Junova-X**, **NovaDrum**, and **TR-808 PWA** are separate products, **branches**, and PRs.
 
+**DiskLordz Audio (CHORD ENGINE / DPF):** Commercial plugin line — [DISKLORDZ_MASTER_PLAN.md](DISKLORDZ_MASTER_PLAN.md) · operator agent **`audio-business-copilot`** · VST implementation stays on **Cursor factory** track.
+
 ## Tracks on `main` today
 
-| Track | Product | Path | Stack | Owner agent |
-|-------|---------|------|-------|-------------|
-| **C** | **JD Upgraded** | `Source/` | JUCE VST3 + CLAP | Cursor |
-| **D** | **HISE sketch** | [hise-sketch/](../hise-sketch/) | HISE → VST3 (local) | Antigravity |
-| **E** | **SP-1200 VST** | [SP1200/](../SP1200/) | JUCE (in progress) | **Claude Code** |
-| **F** | **Pluggnb Vital preset pack** (1st preset SKU) | [disklordz/packs/vital/](../disklordz/packs/vital/) | Vital `.vital` / `.vitalbank` | **Claude Code** |
-| **G** | **WAVE-909** | [Wave909/](../Wave909/) | JUCE VST3 + CLAP + Standalone | Cursor |
+| Track | Product | Path | Stack | Notes |
+|-------|---------|------|-------|-------|
+| **C** | **JD Upgraded** | `Source/` | JUCE VST3 + CLAP | Maintenance + CI |
+| **C2** | **SP-1200 Drumulator** | [SP1200/](../SP1200/) | JUCE Standalone + VST3 | [SP1200_STANDALONE_SPEC.md](SP1200_STANDALONE_SPEC.md) |
+| **C3** | **WAVE-9090** | [Wave9090/](../Wave9090/) | JUCE VST3 + Standalone | Active trap wavetable ship lane |
+| **D** | **HISE sketch** (rompler / sampler SKUs) | [hise-sketch/](../hise-sketch/) | HISE → VST3 (local) | Antigravity; does not consume Cursor WIP unless port WO |
+| **E** | **Pluggnb Vital preset pack** (1st preset SKU) | [disklordz/packs/vital/](../disklordz/packs/vital/) | Vital `.vital` / `.vitalbank` | **Claude Code** |
+| **G** | **WAVE-909** | [Wave909/](../Wave909/) | JUCE VST3 + CLAP + Standalone | Plugin Factory **reference** v0.1.0 — branch `cursor/aftrdark-wave909-029a` (PR #42); distinct SKU from **WAVE-9090** |
 
-**G** is the Plugin Factory **reference** implementation ([PLUGIN_FACTORY_OS.md](PLUGIN_FACTORY_OS.md)); new JUCE SKUs copy its manifest/CI pattern.
+**G** is the Plugin Factory **reference** implementation ([PLUGIN_FACTORY_OS.md](PLUGIN_FACTORY_OS.md)); new JUCE SKUs copy its manifest/CI pattern. **C3 (WAVE-9090)** is the ongoing product; **G (WAVE-909)** remains the frozen factory reference unless explicitly merged/retired.
 
 ## WIP tracks (merge pending — one branch each)
 

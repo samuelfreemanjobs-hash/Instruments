@@ -2,7 +2,7 @@
 
 Manifest: [plugin.manifest.json](../plugin.manifest.json) · Factory gates template: [docs/plugin-factory/GATES.md](../../docs/plugin-factory/GATES.md)
 
-**releaseStatus:** `rc`  
+**releaseStatus:** `mvp`  
 **releaseBlockers:** see manifest `releaseBlockers`
 
 ## Gate 1 — Product
@@ -36,14 +36,15 @@ Manifest: [plugin.manifest.json](../plugin.manifest.json) · Factory gates templ
 
 - [x] ctest Wave909*
 - [x] golden suite (3 WAVs)
-- [x] CI in build.yml
+- [x] CI in build.yml + windows-vst3-monorepo.yml
+- [x] pluginval strictness 5 (Linux CI + local)
 
 ## Gate 7 — Release
 
 - [x] CHANGELOG, USER_MANUAL, VALIDATION_REPORT
 - [x] package_release.sh
-- [!] DAW, pluginval, CPU — NOT VERIFIED
+- [x] pluginval strictness 5 VERIFIED (no DAW matrix)
 
 ## Release decision
 
-**RC** — yes (Gates 1–6). **Beta** — blocked until betaMin presets + DAW smoke. **Retail** — blocked.
+**MVP** — yes (Gates 1–6 + pluginval). **Beta** — blocked until betaMin presets + documented DAW smoke. **Retail** — blocked.

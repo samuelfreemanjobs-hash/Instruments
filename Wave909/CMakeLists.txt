@@ -43,10 +43,12 @@ target_include_directories (Wave909 PRIVATE Source)
 
 juce_generate_juce_header (Wave909)
 
-clap_juce_extensions_plugin (TARGET Wave909
-    CLAP_ID "com.instruments.wave909"
-    CLAP_FEATURES instrument synthesizer stereo
-)
+if(INSTRUMENTS_ENABLE_CLAP)
+    clap_juce_extensions_plugin(TARGET Wave909
+        CLAP_ID "com.instruments.wave909"
+        CLAP_FEATURES instrument synthesizer stereo
+    )
+endif()
 
 add_executable (Wave909OfflineRender tools/OfflineRender.cpp)
 target_link_libraries (Wave909OfflineRender

@@ -40,7 +40,7 @@ Control-rate envelopes advance every `kControlRateDivisor` (32) samples inside e
 ## Parameters & programs
 
 - **APVTS** created in `createParameterLayout()` — levels, waves, multisamples, mutes, global/per-tone ADSR, per-tone TVF, filter link, coupling choice, Group A/B macros.
-- **128 factory programs** — `FactoryPatchLibrary`; `currentProgram_` persisted in plugin state.
+- **256 factory programs** — `FactoryPatchLibrary`; `currentProgram_` persisted in plugin state.
 - **User ROM** — `RomLoader` + optional `JDUPGRADED_ROM_PATH` ([USER_ROM.md](USER_ROM.md)).
 
 ## Preset import
@@ -72,6 +72,7 @@ Control-rate envelopes advance every `kControlRateDivisor` (32) samples inside e
 
 - **Determinism:** two `OfflineRender` runs must match (`SpectralDiff`).
 - **Golden WAVs:** `tests/golden/manifest.tsv` (6 programs) — `verify_golden.sh` in CI ([AB_HARNESS.md](AB_HARNESS.md)).
+- **VST3 host conformance:** `python3 scripts/vst/run_pluginval.py` (pluginval strictness 5) in CI after build — see [tools/ARCHITECTURE.md](../tools/ARCHITECTURE.md#headless-vst3-validation-pluginval).
 
 ## Extension points
 
