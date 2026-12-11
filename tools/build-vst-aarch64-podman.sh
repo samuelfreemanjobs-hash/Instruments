@@ -112,17 +112,25 @@ fi
   if [[ -f \"\${sysroot}/usr/include/alsa/asoundlib.h\" ]]; then
     cross_cflags=\"\${cross_cflags} -isystem \${sysroot}/usr/include\"
   fi
-  cross_ldflags='-L/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/usr/lib/aarch64-linux-gnu'
+  cross_ldflags=\"-L\${sysroot}/usr/lib/aarch64-linux-gnu -L/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,\${sysroot}/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/usr/lib/aarch64-linux-gnu\"
+  find_root=\"\${sysroot};/usr/aarch64-linux-gnu\"
   cmake -B build-aarch64 \\
     -DCMAKE_TOOLCHAIN_FILE=\"\${toolchain}\" \\
     -DCMAKE_BUILD_TYPE=Release \\
     -DMPC_VST3_HEADLESS=ON \\
-    -DCMAKE_FIND_ROOT_PATH=\"/usr/aarch64-linux-gnu\" \\
+    -DCMAKE_FIND_ROOT_PATH=\"\${find_root}\" \\
+    -DCMAKE_FIND_ROOT_PATH_MODE_PROGRAM=NEVER \\
+    -DCMAKE_FIND_ROOT_PATH_MODE_LIBRARY=ONLY \\
+    -DCMAKE_FIND_ROOT_PATH_MODE_INCLUDE=ONLY \\
+    -DCMAKE_FIND_ROOT_PATH_MODE_PACKAGE=ONLY \\
+    -DCMAKE_IGNORE_PATH=/usr/lib/x86_64-linux-gnu \\
     -DCMAKE_CXX_FLAGS=\"\${cross_cflags}\" \\
     -DCMAKE_C_FLAGS=\"\${cross_cflags}\" \\
     -DCMAKE_SHARED_LINKER_FLAGS=\"\${cross_ldflags}\" \\
     -DCMAKE_MODULE_LINKER_FLAGS=\"\${cross_ldflags}\" \\
     -DCOPY_PLUGIN_AFTER_BUILD=FALSE
+  export PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig
+  export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig
   cmake --build build-aarch64 --config Release -j\"\$(nproc)\" --target ${NAME}_VST3
 "
 
