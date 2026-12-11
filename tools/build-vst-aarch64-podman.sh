@@ -42,6 +42,13 @@ fi
 
 # Let dockcross entrypoint set CC/CXX and CMAKE_TOOLCHAIN_FILE (under /xcc/... on current images).
 "${RUNNER}" run --rm -v "${ROOT}:/work:z" -w "/work/vst/${NAME}" "${IMAGE}" bash -ceu "
+  # juceaide (host binary inside the container) needs X11/ALSA/freetype headers even for headless plugins.
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -qq
+  apt-get install -y -qq --no-install-recommends \\
+    libasound2-dev libfreetype6-dev \\
+    libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev \\
+    libgtk-3-dev
   toolchain=\"\${CMAKE_TOOLCHAIN_FILE:-}\"
   if [[ -z \"\${toolchain}\" || ! -f \"\${toolchain}\" ]]; then
     for candidate in \\
