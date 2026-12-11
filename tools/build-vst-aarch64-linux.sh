@@ -58,14 +58,23 @@ ensure_cross_compiler() {
 ensure_host_cxx_for_juceaide() {
   # JUCE bootstraps juceaide with the host `c++` (not the cross toolchain). Fail early with a clear message.
   local probe="/tmp/juce_host_cxx_probe"
+  local host_cxx="${HOST_CXX:-}"
+  if [[ -z "${host_cxx}" ]]; then
+    for candidate in g++-12 g++-13 g++; do
+      if command -v "${candidate}" >/dev/null 2>&1; then
+        host_cxx="${candidate}"
+        break
+      fi
+    done
+  fi
+  if [[ -n "${host_cxx}" ]] && "${host_cxx}" -x c++ - -o "${probe}" 2>/dev/null <<< 'int main() { return 0; }'; then
+    rm -f "${probe}"
+    return 0
+  fi
   if ! /usr/bin/c++ -x c++ - -o "${probe}" 2>/dev/null <<< 'int main() { return 0; }'; then
-    if command -v g++-13 >/dev/null 2>&1; then
-      echo "Host /usr/bin/c++ cannot link C++ (often clang++ without libstdc++)." >&2
-      echo "Fix: sudo update-alternatives --set c++ /usr/bin/g++" >&2
-      echo "     or export HOST_CXX=g++-13 and ensure 'c++' invokes a working GNU g++." >&2
-      exit 1
-    fi
-    echo "Host C++ toolchain cannot link a test program; install build-essential / g++." >&2
+    echo "Host C++ toolchain cannot link a test program (tried: ${host_cxx:-/usr/bin/c++})." >&2
+    echo "Fix: sudo update-alternatives --set c++ /usr/bin/g++-12" >&2
+    echo "     or export HOST_CXX=g++-12 before running this script." >&2
     exit 1
   fi
   rm -f "${probe}"

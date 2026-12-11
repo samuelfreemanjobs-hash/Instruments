@@ -65,6 +65,9 @@ fi
     echo 'dockcross toolchain file not found (CMAKE_TOOLCHAIN_FILE unset and no default path)' >&2
     exit 1
   fi
+  # JUCE runs a nested native CMake configure for juceaide. Dockcross exports CMAKE_TOOLCHAIN_FILE
+  # (and cross CC/CXX) in the environment; if inherited, juceaide is built for aarch64 without headers.
+  unset CMAKE_TOOLCHAIN_FILE CC CXX CPP AR LD STRIP RANLIB PKG_CONFIG_SYSROOT_DIR
   cmake -B build-aarch64 \\
     -DCMAKE_TOOLCHAIN_FILE=\"\${toolchain}\" \\
     -DCMAKE_BUILD_TYPE=Release \\
