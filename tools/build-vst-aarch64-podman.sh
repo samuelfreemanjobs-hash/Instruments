@@ -143,6 +143,10 @@ fi
     -DCOPY_PLUGIN_AFTER_BUILD=FALSE
   export PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig
   export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig
+  if [[ -d build-aarch64/CMakeFiles ]]; then
+    find build-aarch64/CMakeFiles \\( -name 'link.txt' -o -name 'flags.make' \\) -print0 | \\
+      xargs -0 -r sed -i 's|/usr/lib/x86_64-linux-gnu|/usr/lib/aarch64-linux-gnu|g'
+  fi
   cmake --build build-aarch64 --config Release -j\"\$(nproc)\" --target ${NAME}_VST3
 "
 
