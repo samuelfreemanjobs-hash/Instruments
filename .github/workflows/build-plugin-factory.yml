@@ -57,16 +57,19 @@ jobs:
         with:
           arch: x64
 
+      - name: Install Ninja
+        run: choco install ninja -y
+
       - name: Configure and build V Voyager VST3
         shell: pwsh
         run: |
-          cmake --preset factory-windows-vs
-          cmake --build --preset factory-windows-vs --target MoogVoyager_VST3 VoyagerPresetTests
+          cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+          cmake --build build --target MoogVoyager_VST3 VoyagerPresetTests
 
       - name: Run Voyager preset tests (ctest)
         shell: pwsh
         run: |
-          ctest --test-dir build -R VoyagerPresetBank -C Release --output-on-failure
+          ctest --test-dir build -R VoyagerPresetBank --output-on-failure
 
       - uses: actions/setup-python@v5
         with:

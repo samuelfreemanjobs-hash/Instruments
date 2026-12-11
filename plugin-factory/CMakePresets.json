@@ -12,13 +12,12 @@
       }
     },
     {
-      "name": "factory-windows-vs",
-      "displayName": "Windows VS2022 Release",
-      "generator": "Visual Studio 17 2022",
-      "architecture": "x64",
+      "name": "factory-windows-ninja",
+      "displayName": "Windows Ninja Release (GitHub Actions / MSVC)",
+      "generator": "Ninja",
       "binaryDir": "${sourceDir}/build",
       "cacheVariables": {
-        "CMAKE_CONFIGURATION_TYPES": "Release;Debug"
+        "CMAKE_BUILD_TYPE": "Release"
       }
     }
   ],
@@ -28,9 +27,8 @@
       "configurePreset": "factory-linux-release"
     },
     {
-      "name": "factory-windows-vs",
-      "configurePreset": "factory-windows-vs",
-      "configuration": "Release"
+      "name": "factory-windows-ninja",
+      "configurePreset": "factory-windows-ninja"
     }
   ]
 }

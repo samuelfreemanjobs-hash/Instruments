@@ -7,8 +7,8 @@ if (-not (Get-Command cmake -ErrorAction SilentlyContinue)) {
     Write-Error "cmake not found on PATH."
 }
 
-cmake --preset factory-windows-vs
-cmake --build --preset factory-windows-vs
+cmake --preset factory-windows-ninja
+cmake --build --preset factory-windows-ninja
 
 Write-Host ""
 Write-Host "Artifacts: $Root\build\*_artefacts\Release\VST3\"
