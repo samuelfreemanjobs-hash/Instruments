@@ -1,3 +1,4 @@
+#include "Presets/ActiveAgentSeeds.h"
 #include "Presets/FactoryPresets.h"
 
 #include <algorithm>
@@ -362,6 +363,15 @@ const PresetStore& presetStore()
             result.presets[i].category = result.categories[i];
             result.presets[i].params = params;
         }
+
+        const auto agentSeeds = getActiveAgentSeeds();
+        for (std::size_t s = 0; s < agentSeeds.size() && s < kFactoryPresetCount; ++s)
+        {
+            result.presets[s] = agentSeeds[s];
+            result.names[s] = agentSeeds[s].name;
+            result.categories[s] = agentSeeds[s].category;
+        }
+
         deduplicatePresetStore (result);
         return result;
     }();

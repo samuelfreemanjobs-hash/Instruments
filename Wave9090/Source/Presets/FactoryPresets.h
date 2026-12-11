@@ -3,6 +3,7 @@
 #include "Engine/SynthParams.h"
 
 #include <cstddef>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -13,8 +14,8 @@ inline constexpr std::size_t kFactoryPresetCount = 500;
 
 struct FactoryPreset
 {
-    std::string_view name;
-    std::string_view category;
+    std::string name;
+    std::string category;
     SynthParams params;
 };
 

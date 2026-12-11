@@ -20,11 +20,13 @@ target_sources (Wave9090
         Source/PluginProcessor.cpp
         Source/PluginEditor.cpp
         Source/Presets/FactoryPresets.cpp
+        Source/Presets/ActiveAgentSeeds.cpp
         "${CMAKE_CURRENT_SOURCE_DIR}/../Source/UI/PresetBrowserComponent.cpp"
 )
 
 target_include_directories (Wave9090
     PRIVATE
+        Source
         "${CMAKE_CURRENT_SOURCE_DIR}/../Source"
 )
 
@@ -44,13 +46,14 @@ target_link_libraries (Wave9090
         juce::juce_recommended_warning_flags
 )
 
-target_include_directories (Wave9090 PRIVATE Source)
-
 juce_generate_juce_header (Wave9090)
 
 add_executable (Wave9090Tests
     Tests/DSP/WavetableBankTests.cpp
+    Source/Presets/FactoryPresets.cpp
+    Source/Presets/ActiveAgentSeeds.cpp
 )
+# ActiveAgentSeeds.cpp linked on all preset test binaries (factory bank overlay)
 
 target_include_directories (Wave9090Tests PRIVATE Source)
 target_compile_features (Wave9090Tests PRIVATE cxx_std_20)
@@ -60,6 +63,7 @@ add_test (NAME Wave9090Wavetable COMMAND Wave9090Tests)
 add_executable (Wave9090PresetCountTests
     Tests/PresetCountTests.cpp
     Source/Presets/FactoryPresets.cpp
+    Source/Presets/ActiveAgentSeeds.cpp
 )
 target_include_directories (Wave9090PresetCountTests PRIVATE Source)
 target_compile_features (Wave9090PresetCountTests PRIVATE cxx_std_20)
@@ -68,6 +72,7 @@ add_test (NAME Wave9090PresetCount COMMAND Wave9090PresetCountTests)
 add_executable (Wave9090PresetQualityTests
     Tests/PresetQualityTests.cpp
     Source/Presets/FactoryPresets.cpp
+    Source/Presets/ActiveAgentSeeds.cpp
 )
 target_include_directories (Wave9090PresetQualityTests PRIVATE Source)
 target_compile_features (Wave9090PresetQualityTests PRIVATE cxx_std_20)
