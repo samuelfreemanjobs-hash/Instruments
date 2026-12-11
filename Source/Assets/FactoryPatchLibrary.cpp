@@ -190,6 +190,7 @@ FactoryPatch buildPatch (std::size_t index, std::string& nameStorage)
     const auto category = categoryForIndex (index);
     const std::size_t variant = index - categoryRangeStart (category);
     const float v = static_cast<float> (variant);
+    char nameBuf[56];
 
     if (category == PresetCategory::vaporwave && index >= 64 && index < 80)
     {
@@ -252,7 +253,6 @@ FactoryPatch buildPatch (std::size_t index, std::string& nameStorage)
     }
     else
     {
-        char nameBuf[56];
         std::snprintf (nameBuf,
                        sizeof (nameBuf),
                        "%s %02zu · P%03zu",

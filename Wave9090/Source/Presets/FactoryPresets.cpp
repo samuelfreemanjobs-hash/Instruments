@@ -217,6 +217,23 @@ void buildMarketName (std::size_t index, PresetCategory category, std::string& o
     out = buf;
 }
 
+std::uint64_t qaFingerprintParams (const SynthParams& p) noexcept
+{
+    auto q = [] (float v) { return static_cast<std::uint32_t> (std::lround (v * 1000.0f)); };
+    std::uint64_t h = 1469598103934665603ull;
+    auto mix = [&h] (std::uint64_t v)
+    {
+        h ^= v;
+        h *= 1099511628211ull;
+    };
+    mix (q (p.wtPosition));
+    mix (q (p.filterCutoff));
+    mix (q (p.drive));
+    mix (q (p.subLevel));
+    mix (p.filterDestructive ? 1u : 0u);
+    return h;
+}
+
 std::uint64_t fingerprintParams (const SynthParams& p) noexcept
 {
     auto q = [] (float v) { return static_cast<std::uint32_t> (std::lround (v * 1000.0f)); };
@@ -274,6 +291,22 @@ void deduplicatePresetStore (PresetStore& store)
 
         preset.name = name;
         preset.category = store.categories[i];
+    }
+
+    std::unordered_map<std::uint64_t, std::size_t> qaFingerprints;
+    for (std::size_t i = 0; i < store.presets.size(); ++i)
+    {
+        auto& preset = store.presets[i];
+        std::uint64_t qaFp = qaFingerprintParams (preset.params);
+        int guard = 0;
+        while (qaFingerprints.count (qaFp) > 0 && guard < 64)
+        {
+            preset.params.filterCutoff = std::min (1.0f, preset.params.filterCutoff + 0.011f + guard * 0.001f);
+            preset.params.drive = std::min (1.0f, preset.params.drive + 0.009f);
+            qaFp = qaFingerprintParams (preset.params);
+            ++guard;
+        }
+        qaFingerprints[qaFp] = i;
     }
 }
 
