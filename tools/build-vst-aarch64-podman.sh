@@ -115,12 +115,16 @@ fi
   cross_ldflags=\"-L\${sysroot}/usr/lib/aarch64-linux-gnu -L/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,\${sysroot}/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/usr/lib/aarch64-linux-gnu\"
   find_root=\"\${sysroot};/usr/aarch64-linux-gnu\"
   freetype_so=\"\$(ls /usr/lib/aarch64-linux-gnu/libfreetype.so 2>/dev/null | head -1)\"
-  cache=build-aarch64/CMakeCache.txt
-  if [[ -f \"\${cache}\" ]]; then
-    sed -i '/x86_64-linux-gnu/d' \"\${cache}\"
-    sed -i '/FREETYPE_/d; /FONTCONFIG_/d; /ALSA_/d; /OPENGL_/d; /GL_/d; /CURL_/d; /X11_/d' \"\${cache}\"
-  fi
-  cmake -B build-aarch64 \\
+  unset_cmake_keys=(
+    FREETYPE_LIBRARY FREETYPE_LIBRARIES FREETYPE_INCLUDE_DIR FREETYPE_INCLUDE_DIRS
+    FONTCONFIG_LIBRARY FONTCONFIG_LIBRARIES FONTCONFIG_INCLUDE_DIR
+    ALSA_LIBRARY ALSA_LIBRARIES OPENGL_gl_LIBRARY OPENGL_glu_LIBRARY
+  )
+  unset_cmake_args=()
+  for key in \"\${unset_cmake_keys[@]}\"; do
+    unset_cmake_args+=(\"-U\" \"\${key}\")
+  done
+  cmake -B build-aarch64 \"\${unset_cmake_args[@]}\" \\
     -DCMAKE_TOOLCHAIN_FILE=\"\${toolchain}\" \\
     -DCMAKE_BUILD_TYPE=Release \\
     -DMPC_VST3_HEADLESS=ON \\
