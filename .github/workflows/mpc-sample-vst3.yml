@@ -86,21 +86,15 @@ jobs:
         run: |
           git clone --branch 7.0.12 --depth 1 https://github.com/juce-framework/JUCE.git vst/JUCE
 
-      - name: Install aarch64 cross toolchain (Ubuntu multiarch)
+      - name: Install podman
         run: |
-          sudo dpkg --add-architecture arm64
           sudo apt-get update
-          sudo apt-get install -y build-essential cmake g++-12 \
-            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
-            libasound2-dev:arm64 libfreetype6-dev:arm64 \
-            libx11-dev:arm64 libxrandr-dev:arm64 libxinerama-dev:arm64 \
-            libxcursor-dev:arm64 libxext-dev:arm64 libfontconfig1-dev:arm64 \
-            libgl-dev:arm64
+          sudo apt-get install -y podman
 
-      - name: Cross-build aarch64 VST3 (host toolchain)
+      - name: Cross-build aarch64 VST3 (dockcross)
         run: |
-          MPC_HEADLESS=1 ./tools/build-vst-aarch64-linux.sh "${MPC_MVP_PLUGIN}"
-          MPC_HEADLESS=1 ./tools/build-vst-aarch64-linux.sh "${MPC_AARCH64_EXTRA}"
+          ./tools/build-vst-aarch64-podman.sh "${MPC_MVP_PLUGIN}"
+          ./tools/build-vst-aarch64-podman.sh "${MPC_AARCH64_EXTRA}"
 
       - name: Verify MPC Sample bundle layout
         run: |
