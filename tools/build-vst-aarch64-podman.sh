@@ -114,6 +114,12 @@ fi
   fi
   cross_ldflags=\"-L\${sysroot}/usr/lib/aarch64-linux-gnu -L/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,\${sysroot}/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/usr/lib/aarch64-linux-gnu\"
   find_root=\"\${sysroot};/usr/aarch64-linux-gnu\"
+  freetype_so=\"\$(ls /usr/lib/aarch64-linux-gnu/libfreetype.so 2>/dev/null | head -1)\"
+  cache=build-aarch64/CMakeCache.txt
+  if [[ -f \"\${cache}\" ]]; then
+    sed -i '/x86_64-linux-gnu/d' \"\${cache}\"
+    sed -i '/FREETYPE_/d; /FONTCONFIG_/d; /ALSA_/d; /OPENGL_/d; /GL_/d; /CURL_/d; /X11_/d' \"\${cache}\"
+  fi
   cmake -B build-aarch64 \\
     -DCMAKE_TOOLCHAIN_FILE=\"\${toolchain}\" \\
     -DCMAKE_BUILD_TYPE=Release \\
@@ -128,6 +134,8 @@ fi
     -DCMAKE_C_FLAGS=\"\${cross_cflags}\" \\
     -DCMAKE_SHARED_LINKER_FLAGS=\"\${cross_ldflags}\" \\
     -DCMAKE_MODULE_LINKER_FLAGS=\"\${cross_ldflags}\" \\
+    -DFREETYPE_INCLUDE_DIRS=/usr/include/freetype2 \\
+    -DFREETYPE_LIBRARIES=\"\${freetype_so}\" \\
     -DCOPY_PLUGIN_AFTER_BUILD=FALSE
   export PKG_CONFIG_PATH=/usr/lib/aarch64-linux-gnu/pkgconfig
   export PKG_CONFIG_LIBDIR=/usr/lib/aarch64-linux-gnu/pkgconfig
