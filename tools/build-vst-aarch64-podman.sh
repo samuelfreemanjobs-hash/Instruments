@@ -45,19 +45,12 @@ fi
   # juceaide (host binary inside the container) needs X11/ALSA/freetype headers even for headless plugins.
   export DEBIAN_FRONTEND=noninteractive
   apt-get update -qq
+  # Host (amd64) libs only for native juceaide — arm64 :arm64 packages must come later or
+  # the native juceaide link picks up /usr/lib/aarch64-linux-gnu/*.so (wrong ELF format).
   apt-get install -y -qq --no-install-recommends \\
     libasound2-dev libfreetype6-dev \\
     libx11-dev libxrandr-dev libxinerama-dev libxcursor-dev libxext-dev \\
     libgtk-3-dev
-  # Target (aarch64) headers for cross-compiling JUCE modules linked into the .so.
-  if ! dpkg --print-foreign-architectures | grep -q '^arm64$'; then
-    dpkg --add-architecture arm64
-    apt-get update -qq
-  fi
-  apt-get install -y -qq --no-install-recommends \\
-    libasound2-dev:arm64 libfreetype6-dev:arm64 \\
-    libx11-dev:arm64 libxrandr-dev:arm64 libxinerama-dev:arm64 libxcursor-dev:arm64 \\
-    libxext-dev:arm64 libfontconfig1-dev:arm64 libgl-dev:arm64
   toolchain=\"\${CMAKE_TOOLCHAIN_FILE:-}\"
   if [[ -z \"\${toolchain}\" || ! -f \"\${toolchain}\" ]]; then
     for candidate in \\
@@ -85,6 +78,15 @@ fi
     -DCMAKE_CXX_FLAGS='-march=armv8-a' \\
     -DCMAKE_C_FLAGS='-march=armv8-a' \\
     -DCOPY_PLUGIN_AFTER_BUILD=FALSE
+  # Target (aarch64) headers/libs for cross-compiling JUCE into the plugin .so.
+  if ! dpkg --print-foreign-architectures | grep -q '^arm64$'; then
+    dpkg --add-architecture arm64
+    apt-get update -qq
+  fi
+  apt-get install -y -qq --no-install-recommends \\
+    libasound2-dev:arm64 libfreetype6-dev:arm64 \\
+    libx11-dev:arm64 libxrandr-dev:arm64 libxinerama-dev:arm64 libxcursor-dev:arm64 \\
+    libxext-dev:arm64 libfontconfig1-dev:arm64 libgl-dev:arm64
   cmake --build build-aarch64 --config Release -j\"\$(nproc)\" --target ${NAME}_VST3
 "
 
