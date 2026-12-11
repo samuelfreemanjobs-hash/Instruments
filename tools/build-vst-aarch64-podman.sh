@@ -74,7 +74,6 @@ fi
     -DCMAKE_TOOLCHAIN_FILE=\"\${toolchain}\" \\
     -DCMAKE_BUILD_TYPE=Release \\
     -DMPC_VST3_HEADLESS=ON \\
-    -DCMAKE_FIND_ROOT_PATH=\"/usr/aarch64-linux-gnu\" \\
     -DCMAKE_CXX_FLAGS='-march=armv8-a' \\
     -DCMAKE_C_FLAGS='-march=armv8-a' \\
     -DCOPY_PLUGIN_AFTER_BUILD=FALSE
@@ -87,6 +86,39 @@ fi
     libasound2-dev:arm64 libfreetype6-dev:arm64 \\
     libx11-dev:arm64 libxrandr-dev:arm64 libxinerama-dev:arm64 libxcursor-dev:arm64 \\
     libxext-dev:arm64 libfontconfig1-dev:arm64 libgl-dev:arm64
+  gcc_cross=/usr/xcc/aarch64-unknown-linux-gnu/bin/aarch64-unknown-linux-gnu-gcc
+  sysroot=\"\$(\"\${gcc_cross}\" -print-sysroot 2>/dev/null || true)\"
+  if [[ -n \"\${sysroot}\" && -d \"\${sysroot}\" ]]; then
+    mkdir -p \"\${sysroot}/usr/include\" \"\${sysroot}/usr/lib\"
+    if [[ -d /usr/aarch64-linux-gnu/include ]]; then
+      cp -a /usr/aarch64-linux-gnu/include/. \"\${sysroot}/usr/include/\" 2>/dev/null || true
+    fi
+    if [[ -f /usr/include/X11/Xlib.h ]]; then
+      mkdir -p \"\${sysroot}/usr/include/X11\"
+      cp -a /usr/include/X11/. \"\${sysroot}/usr/include/X11/\" 2>/dev/null || true
+    fi
+    if [[ -d /usr/lib/aarch64-linux-gnu ]]; then
+      cp -a /usr/lib/aarch64-linux-gnu/. \"\${sysroot}/usr/lib/\" 2>/dev/null || true
+    fi
+  fi
+  cross_cflags='-march=armv8-a'
+  for inc_root in /usr/aarch64-linux-gnu/include /usr/include; do
+    if [[ -f \"\${inc_root}/X11/Xlib.h\" ]]; then
+      cross_cflags=\"\${cross_cflags} -isystem \${inc_root}\"
+      break
+    fi
+  done
+  cross_ldflags='-L/usr/lib/aarch64-linux-gnu -Wl,-rpath-link,/usr/lib/aarch64-linux-gnu'
+  cmake -B build-aarch64 \\
+    -DCMAKE_TOOLCHAIN_FILE=\"\${toolchain}\" \\
+    -DCMAKE_BUILD_TYPE=Release \\
+    -DMPC_VST3_HEADLESS=ON \\
+    -DCMAKE_FIND_ROOT_PATH=\"/usr/aarch64-linux-gnu\" \\
+    -DCMAKE_CXX_FLAGS=\"\${cross_cflags}\" \\
+    -DCMAKE_C_FLAGS=\"\${cross_cflags}\" \\
+    -DCMAKE_SHARED_LINKER_FLAGS=\"\${cross_ldflags}\" \\
+    -DCMAKE_MODULE_LINKER_FLAGS=\"\${cross_ldflags}\" \\
+    -DCOPY_PLUGIN_AFTER_BUILD=FALSE
   cmake --build build-aarch64 --config Release -j\"\$(nproc)\" --target ${NAME}_VST3
 "
 
