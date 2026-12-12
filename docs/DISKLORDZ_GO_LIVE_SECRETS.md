@@ -9,6 +9,7 @@ Add these under **GitHub → Settings → Secrets and variables → Actions → 
 | `SUPABASE_ACCESS_TOKEN` | `supabase db push` |
 | `SUPABASE_PROJECT_REF` | Supabase project id (subdomain) |
 | `DISKLORDZ_URL` | Production site URL, no trailing slash (e.g. `https://disklordz.vercel.app`) |
+| `DISKLORDZ_VERIFY_BASE_URL` | Same URL as `DISKLORDZ_URL` if unset — **unlocks** agent-fleet MVP motion / health / execute prod smoke |
 | `VERCEL_DEPLOY_HOOK_URL` | Vercel → Project → Settings → Git → Deploy Hooks → Production hook URL |
 
 ## Required to sync env vars to Vercel (workflow step)
@@ -30,6 +31,12 @@ Add these under **GitHub → Settings → Secrets and variables → Actions → 
 |--------|---------|
 | `SAAS_DAILY_GEN_LIMIT` | `20` |
 | `VERCEL_TEAM_ID` | Only if project is under a team |
+| `OPENAI_API_KEY` | RAG embed + AI prompt polish |
+| `INNGEST_EVENT_KEY` | Async `/api/generate/async` |
+| `INNGEST_SIGNING_KEY` | Inngest webhook verification |
+| `DISKLORDZ_ENGINE` | `parametric` or `remote` |
+| `DISKLORDZ_AUDIOCRAFT_ENGINE_URL` | Remote engine worker |
+| `DISKLORDZ_STABLE_AUDIO_ENGINE_URL` | Remote engine worker |
 
 ## Stripe webhook secret (first time)
 
@@ -48,4 +55,12 @@ Copy the printed `whsec_...` into GitHub secret `STRIPE_WEBHOOK_SECRET` and Verc
 
 **Actions → Disklordz go-live → Run workflow**
 
-Local equivalent: `cd disklordz/website && bash scripts/go-live.sh`
+**Actions → Activate Disklordz integrations** — migrations + RAG embed + Vercel integration env + verify
+
+Local equivalent:
+
+```bash
+cd disklordz/website && bash scripts/go-live.sh --sync-vercel --integrations
+# or full integration pass:
+bash disklordz/integrations/scripts/activate-integrations.sh --all
+```

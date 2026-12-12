@@ -6,13 +6,16 @@
 
 **HISE sketch lane:** [HISE_ANTIGRAVITY_LANE.md](HISE_ANTIGRAVITY_LANE.md) (handoff) · [HISE_SKETCH_LANE.md](HISE_SKETCH_LANE.md) (full) — **Business Planner + Marketing** gate every customer-facing SKU.
 
-## Active plugin products
+**DiskLordz Audio (CHORD ENGINE / DPF):** Commercial plugin line — [DISKLORDZ_MASTER_PLAN.md](DISKLORDZ_MASTER_PLAN.md) · operator agent **`audio-business-copilot`** · VST implementation stays on **Cursor factory** track.
+
+## Tracks on `main` today
 
 | Track | Product | Path | Stack | Priority |
 |-------|---------|------|-------|----------|
 | **A** | **Junova-X** | [Junova-X/](../Junova-X/REPO_HANDOFF.md) | **JUCE** VST3 + CLAP | **P0** — MVP shipped; **Phase 2** DSP/arp (WO 004+) |
 | **B** | **NovaDrum** (TR-808 class) | [vst-tr808/](../vst-tr808/) | iPlug2 + VST3 | **P1** — Spec/DSP parallel; code after A |
 | **C** | **JD Upgraded** | `Source/` | JUCE VST3 + CLAP | Maintenance + CI |
+| **C2** | **SP-1200 Drumulator** | [SP1200/](../SP1200/) | JUCE Standalone + VST3 | Disklordz grit / screw lane; spec [SP1200_STANDALONE_SPEC.md](SP1200_STANDALONE_SPEC.md) |
 | **D** | **HISE sketch** (rompler / sampler SKUs) | [hise-sketch/](../hise-sketch/) | HISE → VST3 (local) | **P3** — Antigravity; does not consume Cursor WIP unless port WO |
 
 ## Priority rule (solo + two Grok teams)

@@ -20,13 +20,14 @@ FetchContent_MakeAvailable(JUCE)
 option(INSTRUMENTS_ENABLE_CLAP "Fetch CLAP extensions and build CLAP plugin targets" ON)
 
 # Track clap-juce-extensions main (pinned SHA); repin when CI fetch fails.
+# Use a full (non-shallow) fetch for commit SHAs — shallow+orphan SHA fails checkout.
 if(INSTRUMENTS_ENABLE_CLAP)
-    set(JDUPGRADED_CLAP_JUCE_EXTENSIONS_GIT_TAG 6bde108329ff9fc24404b79b8b397261a75cf6a8)
+    set(JDUPGRADED_CLAP_JUCE_EXTENSIONS_GIT_TAG 3837f4a6ed2ab0ba46aba69ae5b7041c7c64ce74)
     FetchContent_Declare(
         clap_juce_extensions
         GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
         GIT_TAG ${JDUPGRADED_CLAP_JUCE_EXTENSIONS_GIT_TAG}
-        GIT_SHALLOW TRUE
+        GIT_SHALLOW FALSE
         GIT_SUBMODULES_RECURSE TRUE
     )
     FetchContent_MakeAvailable(clap_juce_extensions)
@@ -125,10 +126,12 @@ target_include_directories(JDUpgraded
         "${CMAKE_BINARY_DIR}/juce_binarydata_JDUpgradedRomData/JuceLibraryCode"
 )
 
-clap_juce_extensions_plugin(TARGET JDUpgraded
-    CLAP_ID "com.instruments.jdupgraded"
-    CLAP_FEATURES instrument synthesizer stereo
-)
+if(INSTRUMENTS_ENABLE_CLAP)
+    clap_juce_extensions_plugin(TARGET JDUpgraded
+        CLAP_ID "com.instruments.jdupgraded"
+        CLAP_FEATURES instrument synthesizer stereo
+    )
+endif()
 
 add_executable(OfflineRender tools/OfflineRender.cpp)
 target_link_libraries(OfflineRender
@@ -183,5 +186,9 @@ target_compile_definitions(SpectralDiff
         JUCE_USE_CURL=0
 )
 
-add_subdirectory(Wave909)
+add_subdirectory(Wave9090)
+add_subdirectory(PluggVA)
+add_subdirectory(SP1200)
+add_subdirectory(AutoSampler)
+add_subdirectory(ProphetRev2Trap)
 add_subdirectory(Junova-X)
