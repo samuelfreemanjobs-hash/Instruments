@@ -71,14 +71,12 @@ private:
     static float triangle (float p);
     static float ladderStep (float in, float& z1, float& z2, float& z3, float& z4, float g);
     static float dcBlockSample (float x, float& zIn, float& zOut);
-    static float wavetableMorph (double phase, double step, float morph);
     float saturateDrive (float x);
 
     juce::ADSR env;
     juce::dsp::StateVariableTPTFilter<float> svf;
     int filterTypeApplied = 0;
     float ladderZ1 = 0.f, ladderZ2 = 0.f, ladderZ3 = 0.f, ladderZ4 = 0.f;
-    float ladderPrevIn = 0.f;
     float combBuf[4096]{};
     int combWrite = 0;
     std::array<juce::dsp::StateVariableTPTFilter<float>, 3> formants;
