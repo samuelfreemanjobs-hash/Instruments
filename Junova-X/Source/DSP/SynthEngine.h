@@ -2,6 +2,10 @@
 
 #include "BbdChorus.h"
 #include "DiagTone.h"
+#include "ExpAdsr.h"
+#include "OctaveMipSawBank.h"
+#include "VoiceAnalogDrift.h"
+#include "ZdfMoogLadder.h"
 
 #include <JuceHeader.h>
 #include <array>
@@ -60,6 +64,8 @@ struct RuntimeParams
     float detune = 6.0f;
     float width = 100.0f;
 
+    int oversampleMode = 1;
+
     bool arpEnabled = false;
     int arpDirection = 0;
     float arpRange = 2.0f;
@@ -70,6 +76,13 @@ struct RuntimeParams
 
     bool diagTestTone = false;
     float diagToneFreqHz = 440.0f;
+
+    bool measurementLegacyOsc = false;
+    bool measurementBypassFilter = false;
+    int measurementOsFactor = 0;
+    /** When true, use oldest-voice hard steal without de-click (elite A/B only). */
+    bool measurementLegacyVoiceSteal = false;
+    bool measurementDisableAdaptiveFilterOs = false;
 };
 
 class SynthEngine
@@ -82,6 +95,7 @@ public:
     void panic() noexcept;
 
     void setParams (const RuntimeParams& p) noexcept;
+    const RuntimeParams& getParams() const noexcept { return params_; }
 
     void render (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept;
     float readAndResetPeak() noexcept;
@@ -93,30 +107,47 @@ private:
         int note = -1;
         bool keyDown = false;
         float frequency = 440.0f;
-        float phase = 0.0f;
-        float subPhase = 0.0f;
+        double phase = 0.0;
+        double subPhase = 0.0;
         float detuneCents = 0.0f;
-        juce::ADSR ampEnv;
-        juce::ADSR filtEnv;
-        juce::dsp::StateVariableTPTFilter<float> filter;
+        float lastOscSample = 0.0f;
+        float noiseLp = 0.0f;
+        std::uint32_t voiceAge = 0;
+        ExpAdsr ampEnv;
+        ExpAdsr filtEnv;
+        ZdfMoogLadder ladder1x;
+        ZdfMoogLadder ladder2x;
+        ZdfMoogLadder ladder4x;
+        VoiceAnalogDrift analogDrift;
     };
 
     void updateEnvelopes() noexcept;
+    void initParamSmoothers() noexcept;
     void handleMidi (const juce::MidiBuffer& midi) noexcept;
     int findFreeVoice() noexcept;
     int findVoiceForNote (int note) noexcept;
     void startVoice (Voice& v, int note, float velocity, bool retrigger) noexcept;
     void releaseVoice (Voice& v) noexcept;
-    float cutoffHzForVoice (const Voice& v, float filtEnvLevel, float lfo) const noexcept;
-    float renderVoiceSample (Voice& v, float lfo) noexcept;
+    float cutoffHzForVoice (const Voice& v, float filtEnvLevel, float lfo, float smCutoff) const noexcept;
+    float synthesizeOsc (const Voice& v, double phase, double subPhase, float blepInc, float subBlepInc, float pwm, double mipPhaseInc) const noexcept;
+    float renderVoiceSample (Voice& v, float lfo, float smCutoff, float smRes, float smPwm) noexcept;
     float advanceLfo() noexcept;
     float polyBlep (float phase, float inc) const noexcept;
+    float blepPulse (float phase, float inc, float pw) const noexcept;
     float lfoValueAtPhase (float phase) const noexcept;
     int maxPolyVoices() const noexcept;
+    int filterOversampleFactor() const noexcept;
 
     RuntimeParams params_{};
+    OctaveMipSawBank mipOsc_;
     DiagTone diagTone_;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> masterGain_;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smFilterCutoff_;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smFilterRes_;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smPwm_;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smSubLvl_;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smNoise_;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smVcfDrive_;
     std::array<Voice, kMaxVoices> voices_{};
     juce::Random rng_;
     float lfoRandHold_ = 0.0f;
@@ -126,6 +157,7 @@ private:
     float lfoDelaySamples_ = 0.0f;
     float monoGlideFreq_ = 440.0f;
     int monoActiveNote_ = -1;
+    std::uint32_t nextVoiceAge_ = 0;
 
     juce::dsp::IIR::Filter<float> hpfL_;
     juce::dsp::IIR::Filter<float> hpfR_;

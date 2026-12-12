@@ -1,0 +1,27 @@
+{
+  "before": {
+    "fund_hz": 2093.0,
+    "fund_db": -35.44994202448703,
+    "worst_inharmonic_hz": 1946.063232421875,
+    "worst_inharmonic_db": -58.85486442022999,
+    "worst_below_fund_db": 23.404922395742958,
+    "peak_dbfs": -19.17089331800645,
+    "sample_rate": 44100,
+    "fft_size": 65536,
+    "path": "Junova-X/docs/elite-pass/pass-20261212/pwm-c7-before.wav",
+    "expected_hz": 2093.0
+  },
+  "after": {
+    "fund_hz": 2093.0,
+    "fund_db": -34.501621069785116,
+    "worst_inharmonic_hz": 1933.9508056640625,
+    "worst_inharmonic_db": -144.28700915658487,
+    "worst_below_fund_db": 109.78538808679976,
+    "peak_dbfs": -14.554123266218625,
+    "sample_rate": 44100,
+    "fft_size": 65536,
+    "path": "Junova-X/docs/elite-pass/pass-20261212/pwm-c7-after.wav",
+    "expected_hz": 2093.0
+  },
+  "margin_improvement_db": 86.3804656910568
+}
