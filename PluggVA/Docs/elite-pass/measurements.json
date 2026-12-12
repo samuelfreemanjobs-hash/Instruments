@@ -1,0 +1,13 @@
+{
+  "drive_stress_note": 76,
+  "drive_norm": 0.88,
+  "harmonic_alias_ratio_db_legacy": 24.380803636120234,
+  "harmonic_alias_ratio_db_oversampled": 25.046854696493284,
+  "inharmonic_suppression_db_legacy": -2.20024,
+  "inharmonic_suppression_db_oversampled": -2.19659,
+  "cpu_us_per_sample_16v_3s": 3.18243,
+  "note_on_max_jump_db": 6.25012,
+  "filter_self_osc_freq_error_pct": 83.3497,
+  "filter_env_hf_lf_margin_db_unsmoothed": -19.9558,
+  "filter_env_hf_lf_margin_db_smoothed": -19.9075
+}

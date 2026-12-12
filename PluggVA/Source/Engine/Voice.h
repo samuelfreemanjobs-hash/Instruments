@@ -4,6 +4,7 @@
 #include "DSP/AdsrEnvelope.h"
 #include "DSP/PolyBlepOscillator.h"
 #include "DSP/ZdfLowpass.h"
+#include "DSP/OversampledDrive.h"
 
 #include <array>
 #include <cmath>
@@ -20,6 +21,7 @@ public:
     {
         sampleRate_ = sampleRate;
         filter_.prepare (sampleRate);
+        driveStage_.reset();
         for (auto& o : osc1Stack_)
             o.prepare (sampleRate);
         osc2_.prepare (sampleRate);
@@ -32,6 +34,7 @@ public:
         active_ = false;
         note_ = 0;
         filter_.reset();
+        driveStage_.reset();
         for (auto& o : osc1Stack_)
             o.reset();
         osc2_.reset();
@@ -55,12 +58,9 @@ public:
         driftSeed_ = static_cast<float> ((midiNote * 7919) % 1000) * 0.001f;
         subPhase_ = 0.0;
 
+        driveStage_.reset();
         for (auto& o : osc1Stack_)
-        {
-            o.reset();
             o.setFrequency (currentFreq_);
-        }
-        osc2_.reset();
         osc2_.setFrequency (osc2Frequency (currentFreq_, p));
 
         applyParams (p);
@@ -130,13 +130,10 @@ public:
 
         const float filtEnv = filtEnv_.process();
         const float cutoff = std::clamp (params_.filterCutoff + filtEnv * params_.filtEnvAmt, 0.0f, 1.0f);
+        filter_.setCoefficientSlew (params_.smoothFilterCutoff);
         sample = filter_.process (sample, cutoff, params_.filterRes);
 
-        if (params_.drive > 0.0f)
-        {
-            const float driveGain = 1.0f + params_.drive * 6.0f;
-            sample = std::tanh (sample * driveGain) / std::tanh (driveGain);
-        }
+        sample = driveStage_.process (sample, params_.drive);
 
         if (params_.crush > 0.01f)
         {
@@ -199,11 +196,11 @@ private:
     float driftSeed_ = 0.0f;
     double driftPhase_ = 0.0;
     double subPhase_ = 0.0;
-
     std::size_t unisonCount_ = 1;
     std::array<dsp::PolyBlepOscillator, 5> osc1Stack_{};
     dsp::PolyBlepOscillator osc2_{};
     dsp::ZdfLowpass filter_{};
+    dsp::OversampledDrive driveStage_{};
     dsp::AdsrEnvelope ampEnv_{};
     dsp::AdsrEnvelope filtEnv_{};
 };
