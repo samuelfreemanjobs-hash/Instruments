@@ -15,7 +15,7 @@ int main()
     if (wave9090::presets::getFactoryPresets().size()
         != wave9090::presets::agent::kFactoryPresetCount)
     {
-        std::cerr << "expected 512 factory presets, got "
+        std::cerr << "expected 500 factory presets, got "
                   << wave9090::presets::getFactoryPresets().size() << '\n';
         return EXIT_FAILURE;
     }
