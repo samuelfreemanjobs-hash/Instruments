@@ -21,6 +21,7 @@ target_sources (Wave9090
         Source/PluginEditor.cpp
         Source/Presets/FactoryPresets.cpp
         Source/Presets/ActiveAgentSeeds.cpp
+        Source/DSP/WavetableBank.cpp
 )
 
 target_compile_definitions (Wave9090
@@ -47,9 +48,19 @@ add_executable (Wave9090Tests
     Tests/DSP/WavetableBankTests.cpp
     Source/Presets/FactoryPresets.cpp
     Source/Presets/ActiveAgentSeeds.cpp
+    Source/DSP/WavetableBank.cpp
 )
 
 target_include_directories (Wave9090Tests PRIVATE Source)
 target_compile_features (Wave9090Tests PRIVATE cxx_std_20)
 
 add_test (NAME Wave9090Wavetable COMMAND Wave9090Tests)
+
+add_executable (Wave9090EliteMeasurements
+    Tests/EliteMeasurements.cpp
+    Source/Presets/FactoryPresets.cpp
+    Source/Presets/ActiveAgentSeeds.cpp
+    Source/DSP/WavetableBank.cpp
+)
+target_include_directories (Wave9090EliteMeasurements PRIVATE Source)
+target_compile_features (Wave9090EliteMeasurements PRIVATE cxx_std_20)

@@ -1,0 +1,29 @@
+# WAVE-9090 elite sound pass evidence
+
+Continuous improvement pass focused on **oscillator aliasing** (weakest measured area vs filter, envelope, and CPU on `main` @ `601dabc`).
+
+## How to reproduce
+
+```bash
+cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-12 -DCMAKE_C_COMPILER=gcc-12
+cmake --build build --target Wave9090EliteMeasurements
+./build/Wave9090/Wave9090EliteMeasurements   # run from repo root
+python3 Wave9090/Tests/plot_elite_measurements.py
+```
+
+## Artifacts in this folder
+
+| File | Description |
+|------|-------------|
+| `wave9090-aliasing-report.txt` | Blackman–Harris FFT inharmonic suppression (measured offline) |
+| `wave9090-aliasing-spectrum.png` | C8 morph spectrum before vs after |
+| `wave9090-cpu-bench.txt` | 16-voice chord CPU (offline `VoiceManager`) |
+| `audio/c8-morph-before.wav` | Legacy full-band morph @ C8, peak −0.5 dBFS |
+| `audio/c8-morph-after.wav` | FFT mip morph @ C8, peak −0.5 dBFS |
+| `audio/c2-unison-phonk-after.wav` | Engine render, detuned unison @ C2, peak −0.5 dBFS |
+
+## Ported from stale PR #157 (not merged)
+
+- FFT per-octave wavetable mips + legacy comparison path
+- Block `VoiceManager` render, click-reduced ADSR, ZDF multimode + parameter smoothers
+- `Wave9090EliteMeasurements` harness (DSP-only; no GUI from #157)
