@@ -5,10 +5,13 @@
  *
  *   DRY ─────────────────────────────────────────┐
  *                                                 ├── MIX → OUTPUT trim → ceiling
- *   WET  → mid emphasis → drive (tanh) → bit crush → sample-hold decimation
+ *   WET  → mid emphasis → 4× OS tanh drive → bit crush → sample-hold decimation
  */
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
+
+#include <memory>
+#include <vector>
 
 #include "parameter_smoothing.h"
 
@@ -18,6 +21,8 @@ public:
 
   void prepare(double sampleRate, int maxBlockSize, int numChannels);
   void reset();
+
+  int getLatencySamples() const noexcept;
 
   void setDrive(float norm01) noexcept { driveTarget_ = norm01; }
   void setLofi(float norm01) noexcept { lofiTarget_ = norm01; }
@@ -33,10 +38,14 @@ private:
   static int holdInterval(float lofiNorm) noexcept;
   static float applyMidGrit(float x, float midNorm) noexcept;
 
-  void processChannel(float* samples, int numSamples, float drive, float lofi, float mid,
-                      int channel) noexcept;
+  void runLinearFrontEnd(float* samples, int numSamples, float mid, int channel) noexcept;
+  void runPostDecimation(float* samples, int numSamples, float lofi, int channel) noexcept;
+  static void applyDriveAtOversampled(juce::dsp::AudioBlock<float>& block, float drive) noexcept;
 
   juce::AudioBuffer<float> dryBuffer_;
+  juce::AudioBuffer<float> wetBuffer_;
+
+  std::unique_ptr<juce::dsp::Oversampling<float>> oversampling_;
 
   DspParamSmooth driveSmooth_;
   DspParamSmooth lofiSmooth_;
