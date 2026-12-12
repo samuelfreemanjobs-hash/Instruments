@@ -25,7 +25,7 @@ jobs:
       - name: Build VST3 plugins
         run: >
           cmake --build build --parallel
-          --target PluggVA_VST3 Wave9090_VST3 SP1200_VST3 JDUpgraded_VST3
+          --target PluggVA_VST3 Wave9090_VST3 SP1200_VST3 JDUpgraded_VST3 TrapForge_VST3
 
       - name: Factory preset smoke tests
         run: |
@@ -57,6 +57,7 @@ jobs:
           --discover build/Wave9090/Wave9090_artefacts/Release/VST3
           --discover build/SP1200/SP1200_artefacts/Release/VST3
           --discover build/JDUpgraded_artefacts/Release/VST3
+          --discover build/disklordz/trap-forge/plugin/TrapForge_artefacts/Release/VST3
 
       - name: Stage Plugg VA VST3 for download
         shell: pwsh
@@ -77,6 +78,25 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      - name: Stage TrapForge VST3 for download
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifact/trap-forge-vst3 | Out-Null
+          $trap = Get-ChildItem -Path build -Recurse -Directory -Filter "TRAP-FORGE.vst3" | Select-Object -First 1
+          if (-not $trap) {
+            Write-Error "TRAP-FORGE.vst3 bundle not found under build/"
+          }
+          Copy-Item -Recurse -Force $trap.FullName (Join-Path artifact/trap-forge-vst3 $trap.Name)
+          Get-ChildItem artifact/trap-forge-vst3
+
+      - name: Upload TrapForge Windows x64 VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: trap-forge-vst3-windows-x64
+          path: artifact/trap-forge-vst3/
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Stage VST3 bundles for upload
         shell: pwsh
         run: |
@@ -85,7 +105,8 @@ jobs:
             'Plugg VA.vst3',
             'WAVE-9090.vst3',
             'SP-1200 Drumulator.vst3',
-            'JD Upgraded.vst3'
+            'JD Upgraded.vst3',
+            'TRAP-FORGE.vst3'
           )
           $bundles = Get-ChildItem -Path build -Recurse -Directory |
             Where-Object { $builtNames -contains $_.Name }

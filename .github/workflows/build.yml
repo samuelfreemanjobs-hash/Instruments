@@ -36,6 +36,9 @@ jobs:
       - name: Plugg VA unit tests
         run: ctest --test-dir build -R PluggVA --output-on-failure
 
+      - name: TrapForge unit tests
+        run: ctest --test-dir build -R TrapForge --output-on-failure
+
       - name: Cache pluginval binary
         run: python3 scripts/vst/run_pluginval.py --install-only
 
