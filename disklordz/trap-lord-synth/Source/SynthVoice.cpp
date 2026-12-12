@@ -8,22 +8,6 @@ float hashNoise (double& seed)
     return float (std::fmod (std::abs (std::sin (seed)), 1.)) * 2.f - 1.f;
 }
 
-float wavetableMorph (double phase, float morph)
-{
-    const float m = juce::jlimit (0.f, 1.f, morph);
-    const float sine = std::sin (float (juce::MathConstants<double>::twoPi * phase));
-    const float saw = float (2. * phase - 1.);
-    const float tri = 1.f - 4.f * std::abs (float (phase) - 0.5f);
-    const float sq = phase < 0.5 ? 1.f : -1.f;
-    const float a = juce::jmap (m, 0.f, 0.33f, sine, saw);
-    const float b = juce::jmap (m, 0.33f, 0.66f, saw, tri);
-    const float c = juce::jmap (m, 0.66f, 1.f, tri, sq);
-    if (m < 0.33f)
-        return a;
-    if (m < 0.66f)
-        return b;
-    return c;
-}
 } // namespace
 
 void TrapVoice::prepare (double sr)
@@ -141,6 +125,8 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
     pitchEnv = patch.pitchEnvSemi > 0.01f ? 1.f : 0.f;
     activeSample.reset();
     noiseSeed = note * 13.17 + vel * 991.0;
+    driveOsPrev = 0.f;
+    ladderPrevIn = 0.f;
     pitchWheelMoved (wheel);
     env.noteOn();
 }
@@ -216,6 +202,37 @@ float TrapVoice::blepPulse (double ph, double dt, float width)
     return out;
 }
 
+float TrapVoice::wavetableMorph (double phase, double step, float morph)
+{
+    const float m = juce::jlimit (0.f, 1.f, morph);
+    const float sine = std::sin (float (juce::MathConstants<double>::twoPi * phase));
+    const float saw = blepSaw (phase, step);
+    const float tri = 1.f - 4.f * std::abs (float (phase) - 0.5f);
+    const float sq = blepPulse (phase, step, 0.5f);
+    const float a = juce::jmap (m, 0.f, 0.33f, sine, saw);
+    const float b = juce::jmap (m, 0.33f, 0.66f, saw, tri);
+    const float c = juce::jmap (m, 0.66f, 1.f, tri, sq);
+    if (m < 0.33f)
+        return a;
+    if (m < 0.66f)
+        return b;
+    return c;
+}
+
+float TrapVoice::saturateDrive (float x)
+{
+    const float d = juce::jmax (0.01f, patch.drive);
+    const float norm = std::max (.001f, std::tanh (d));
+    if (d < 3.0f)
+        return std::tanh (x * d) / norm;
+
+    const auto sat = [&] (float s) { return std::tanh (s * d) / norm; };
+    const float mid = 0.5f * (driveOsPrev + x);
+    const float y = 0.5f * (sat (mid) + sat (x));
+    driveOsPrev = x;
+    return y;
+}
+
 float TrapVoice::ladderStep (float in, float& z1, float& z2, float& z3, float& z4, float g)
 {
     const float fb = juce::jlimit (0.f, 3.8f, g);
@@ -270,7 +287,7 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
             return blepSaw (carrierPhase, step) * syncGate;
         }
         case 7: // wavetable morph (synth only)
-            return wavetableMorph (ph, morph);
+            return wavetableMorph (ph, step, morph);
         case 8:
         {
             const float pw = juce::jlimit (0.12f, 0.88f, morph);
@@ -289,7 +306,7 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
             return car * mod * (0.2f + patch.ringModDepth);
         }
         case 12: // noise pad body
-            return wavetableMorph (ph, morph) * (1.f - patch.noiseMix) + hashNoise (noiseSeed) * patch.noiseMix;
+            return wavetableMorph (ph, step, morph) * (1.f - patch.noiseMix) + hashNoise (noiseSeed) * patch.noiseMix;
         case 13: // 4-op FM shimmer
         {
             const double m1 = std::sin (tau * ph * 1.0);
@@ -306,13 +323,13 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
         case 17: // soft PWM keys
             return 0.5f * blepPulse (ph, step, morph) + 0.35f * std::sin (tau * ph);
         case 18: // digital wave keys
-            return wavetableMorph (wrap (ph * 1.003), juce::jlimit (0.15f, 0.85f, morph * 1.1f));
+            return wavetableMorph (wrap (ph * 1.003), step, juce::jlimit (0.15f, 0.85f, morph * 1.1f));
         case 19: // bowed noise
             return 0.35f * hashNoise (noiseSeed) + 0.45f * blepSaw (ph, step) + 0.2f * std::sin (tau * ph);
         case 20: // swell bed (low fundamentals + drift)
             return 0.5f * std::sin (tau * ph * 0.5) + 0.3f * std::sin (tau * ph) + 0.2f * triangle (float (ph * 0.25));
         case 21: // pluck keys
-            return 0.55f * std::sin (tau * ph + patch.fmIndex * std::sin (tau * ph * 5.)) + 0.35f * wavetableMorph (ph, morph);
+            return 0.55f * std::sin (tau * ph + patch.fmIndex * std::sin (tau * ph * 5.)) + 0.35f * wavetableMorph (ph, step, morph);
         case 22: // distorted 808
             return 0.9f * std::sin (tau * ph) + 0.08f * hashNoise (noiseSeed) + 0.02f * blepPulse (ph, step, 0.12f);
         case 23: // impact noise burst
@@ -336,10 +353,23 @@ float TrapVoice::applyFilter (float x, float cutoffHz, float res)
             svf.setCutoffFrequency (cutoffHz);
             svf.setResonance (q);
             return svf.processSample (0, x);
-        case 3: // ladder
+        case 3: // ladder; bass engines use SVF on low cutoffs (less sub-grit alias than tanh ladder)
         {
+            if ((patch.engine == 4 || patch.engine == 22) && cutoffHz < 1200.f)
+            {
+                svf.setType (juce::dsp::StateVariableTPTFilterType::lowpass);
+                svf.setCutoffFrequency (cutoffHz);
+                svf.setResonance (q);
+                return svf.processSample (0, x);
+            }
             const float g = juce::jlimit (0.01f, 0.85f, cutoffHz / (sr * 0.5f));
-            return ladderStep (x, ladderZ1, ladderZ2, ladderZ3, ladderZ4, g * (1.f + res));
+            const float gEff = g * (1.f + res);
+            if (res < 0.62f)
+                return ladderStep (x, ladderZ1, ladderZ2, ladderZ3, ladderZ4, gEff);
+            const float mid = 0.5f * (ladderPrevIn + x);
+            ladderPrevIn = x;
+            return 0.5f * (ladderStep (mid, ladderZ1, ladderZ2, ladderZ3, ladderZ4, gEff)
+                           + ladderStep (x, ladderZ1, ladderZ2, ladderZ3, ladderZ4, gEff));
         }
         case 4: // comb
         {
@@ -427,10 +457,9 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         noiseSeed += 17.31;
 
         const float filtered = applyFilter (std::isfinite (x) ? x : 0.f, dynamicCutoff, patch.resonance);
-        const float normDrive = std::max (.001f, std::tanh (juce::jmax (0.01f, patch.drive)));
         const float envAmp = env.getNextSample();
         const float swellGain = 1.f + swellAmt * (0.35f + 0.55f * envAmp);
-        float y = (std::tanh (filtered * patch.drive) / normDrive) * envAmp * velocity * patch.gain * swellGain;
+        float y = saturateDrive (filtered) * envAmp * velocity * patch.gain * swellGain;
         if (! std::isfinite (y))
             y = 0.f;
 
