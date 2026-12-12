@@ -11,6 +11,16 @@ namespace
 constexpr int kExitOk = 0;
 constexpr int kExitFail = 1;
 
+void normalizePeakDbfs (juce::AudioBuffer<float>& buffer, float ceilingDbfs)
+{
+    const float ceiling = juce::Decibels::decibelsToGain (ceilingDbfs);
+    float peak = 0.f;
+    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+        peak = juce::jmax (peak, buffer.getMagnitude (ch, 0, buffer.getNumSamples()));
+    if (peak > 1.e-8f)
+        buffer.applyGain (ceiling / peak);
+}
+
 bool writeWavFile (const juce::File& file,
                  const juce::AudioBuffer<float>& buffer,
                  double sampleRate,
@@ -79,6 +89,8 @@ void printUsage()
         << "  preset-probe <index> <wav>          factory preset middle-C probe\n"
         << "  category-probe <index> <wav>        category phrase + chord probe\n"
         << "  category-probe-json <preset.json> <wav>  probe without bank index\n"
+        << "  elite-note <preset.json> <midi> <hold_sec> <wav>  held-note elite probe\n"
+        << "  cpu-benchmark [num_blocks]  RT processBlock wall time\n"
         << "  mpc <preset_index> <parent_dir> [layers]  MPC keygroup export\n";
 }
 
@@ -257,6 +269,43 @@ int runSingleAudition (int presetIndex, const juce::File& wavFile)
     return writeWavFile (wavFile, audio, OfflineAudition::kSampleRate, 24) ? kExitOk : kExitFail;
 }
 
+int runEliteNote (const juce::File& jsonFile, int midiNote, float holdSeconds, const juce::File& wavFile)
+{
+    juce::ScopedJuceInitialiser_GUI juceInit;
+    TrapLordSynthAudioProcessor proc;
+    if (! proc.applyParamsFromJsonFile (jsonFile))
+        return kExitFail;
+    const double sr = OfflineAudition::kSampleRate;
+    const int samples = juce::jmax (1, int (std::round (holdSeconds * sr)));
+    juce::AudioBuffer<float> audio (2, samples);
+    if (! proc.renderNoteOffline (midiNote, 110, audio, sr, holdSeconds))
+        return kExitFail;
+    normalizePeakDbfs (audio, -0.5f);
+    return writeWavFile (wavFile, audio, sr, 24) ? kExitOk : kExitFail;
+}
+
+int runCpuBenchmark (int numBlocks)
+{
+    juce::ScopedJuceInitialiser_GUI juceInit;
+    TrapLordSynthAudioProcessor proc;
+    const juce::File probe = juce::File (__FILE__)
+                                 .getParentDirectory()
+                                 .getParentDirectory()
+                                 .getChildFile ("docs/elite-pass/probes/worst_case_16voice.json");
+    if (probe.existsAsFile())
+        proc.applyParamsFromJsonFile (probe);
+    else
+        proc.loadDiagnosticPatch (0);
+    if (auto* dirt = proc.state.getParameter ("macroDirt"))
+        dirt->setValueNotifyingHost (0.85f);
+    if (auto* drive = proc.state.getParameter ("drive"))
+        drive->setValueNotifyingHost (drive->convertTo0to1 (4.5f));
+    const double seconds = proc.benchmarkProcessBlockSeconds (numBlocks);
+    const double msPerBlock = seconds * 1000.0 / double (juce::jmax (1, numBlocks));
+    std::cout << "cpu_seconds=" << seconds << "\ncpu_ms_per_block=" << msPerBlock << "\n";
+    return kExitOk;
+}
+
 int runMpcExport (int presetIndex, const juce::File& parentDir, int velocityLayers)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
@@ -352,6 +401,20 @@ int main (int argc, char* argv[])
         if (argc < 3)
             return kExitFail;
         return runDiagnose (juce::File (argv[2]));
+    }
+
+    if (command == "elite-note")
+    {
+        if (argc < 6)
+            return kExitFail;
+        return runEliteNote (juce::File (argv[2]), std::atoi (argv[3]), float (std::atof (argv[4])),
+                             juce::File (argv[5]));
+    }
+
+    if (command == "cpu-benchmark")
+    {
+        const int blocks = argc >= 3 ? std::atoi (argv[2]) : 4000;
+        return runCpuBenchmark (blocks);
     }
 
     printUsage();
