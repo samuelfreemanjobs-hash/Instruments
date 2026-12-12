@@ -1,0 +1,4 @@
+latency_samples=0
+CPU: 33.99 us/block (512 samples @ 48000 Hz) = 0.319% realtime
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/baseline/phonk-stress-before.wav (192000 samples, peak 0.6684 linear)
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/baseline/drive-1k-before.wav (192000 samples, peak 0.6680 linear)
