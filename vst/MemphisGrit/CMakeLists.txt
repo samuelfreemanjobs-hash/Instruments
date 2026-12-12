@@ -68,3 +68,22 @@ target_link_libraries(MemphisGritProcessorTests
         MemphisGrit
         juce::juce_audio_utils)
 add_test(NAME MemphisGritProcessorContracts COMMAND MemphisGritProcessorTests)
+
+juce_add_console_app(MemphisGritElitePassBench PRODUCT_NAME "MemphisGritElitePassBench")
+target_sources(MemphisGritElitePassBench PRIVATE tools/ElitePassBench.cpp)
+target_include_directories(MemphisGritElitePassBench PRIVATE
+    ${SHARED_DSP_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+target_compile_definitions(MemphisGritElitePassBench
+    PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+        JUCE_DISPLAY_SPLASH_SCREEN=0)
+foreach(_flag IN ITEMS INTERPROCEDURAL_OPTIMIZATION INTERPROCEDURAL_OPTIMIZATION_RELEASE)
+  set_target_properties(MemphisGritElitePassBench PROPERTIES ${_flag} FALSE)
+endforeach()
+target_link_libraries(MemphisGritElitePassBench
+    PRIVATE
+        MemphisGrit
+        juce::juce_audio_utils
+        juce::juce_audio_formats)

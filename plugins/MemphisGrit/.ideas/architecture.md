@@ -21,7 +21,7 @@ per block:
   4. NaN/Inf → 0 at output
 ```
 
-Stereo linked processing (same coefficients L/R). Latency 0. No oversampling in V1.
+Stereo linked processing (same coefficients L/R). Elite pass: 4× OS on tanh drive (reported latency); bit-crush at base rate.
 
 ## 3. Real-time constraints
 

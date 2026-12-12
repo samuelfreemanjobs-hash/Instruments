@@ -1,0 +1,25 @@
+{
+  "sample_rate_hz": 48000,
+  "hf_10_22_before_dbfs": -63.47827176181633,
+  "hf_10_22_after_dbfs": -63.48805376348022,
+  "alias_8_16k_proxy_before_dbfs": -120.0,
+  "alias_8_16k_proxy_after_dbfs": -120.0,
+  "fundamentals_hz": [
+    55.0,
+    540.0,
+    800.0
+  ],
+  "hf_10_22_delta_db": -0.00978200166388632,
+  "alias_8_16k_proxy_delta_db": 0.0,
+  "drive_tone_hz": 3500.0,
+  "drive_hf_residual_before_dbfs": -51.66090962869088,
+  "drive_hf_residual_after_dbfs": -52.68561598541102,
+  "drive_hf_residual_before_dbfs_legacy_key": -51.66090962869088,
+  "drive_1k_residual_before_dbfs": -51.66090962869088,
+  "drive_1k_residual_after_dbfs": -52.68561598541102,
+  "drive_hf_residual_delta_db": -1.024706356720138,
+  "drive_folded_alias_peak_before_dbfs": -50.933844198196695,
+  "drive_folded_alias_peak_after_dbfs": -61.23909830059938,
+  "drive_folded_alias_peak_delta_db": -10.305254102402685,
+  "drive_1k_residual_delta_db": -1.024706356720138
+}

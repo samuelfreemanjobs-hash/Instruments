@@ -31,6 +31,7 @@ void MemphisGritAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
   dsp_.prepare(sampleRate, samplesPerBlock,
                juce::jmax(getMainBusNumInputChannels(), getMainBusNumOutputChannels()));
   syncDspFromParameters();
+  setLatencySamples(dsp_.getLatencySamples());
 }
 
 void MemphisGritAudioProcessor::releaseResources() { dsp_.reset(); }
