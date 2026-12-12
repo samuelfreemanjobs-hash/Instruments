@@ -25,12 +25,12 @@ jobs:
       - name: Build VST3 plugins
         run: >
           cmake --build build --parallel
-          --target PluggVA_VST3 Wave9090_VST3 SP1200_VST3 JDUpgraded_VST3
+          --target PluggVA_VST3 Wave9090_VST3 Wave909_VST3 SP1200_VST3 JDUpgraded_VST3
 
       - name: Factory preset smoke tests
         run: |
-          cmake --build build --target PluggVATests Wave9090Tests
-          ctest --test-dir build -R "PluggVA|Wave9090" --output-on-failure
+          cmake --build build --target PluggVATests Wave9090Tests Wave909Tests Wave909StateTests
+          ctest --test-dir build -R "PluggVA|Wave9090|Wave909" --output-on-failure
 
       - uses: actions/setup-python@v5
         with:
@@ -55,6 +55,7 @@ jobs:
           python scripts/vst/run_pluginval.py
           --discover build/PluggVA/PluggVA_artefacts/Release/VST3
           --discover build/Wave9090/Wave9090_artefacts/Release/VST3
+          --discover build/Wave909/Wave909_artefacts/Release/VST3
           --discover build/SP1200/SP1200_artefacts/Release/VST3
           --discover build/JDUpgraded_artefacts/Release/VST3
 
@@ -77,6 +78,25 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      - name: Stage WAVE-909 VST3 for download
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path artifact/wave909-vst3 | Out-Null
+          $wave909 = Get-ChildItem -Path build -Recurse -Directory -Filter "WAVE-909.vst3" | Select-Object -First 1
+          if (-not $wave909) {
+            Write-Error "WAVE-909.vst3 bundle not found under build/"
+          }
+          Copy-Item -Recurse -Force $wave909.FullName (Join-Path artifact/wave909-vst3 $wave909.Name)
+          Get-ChildItem artifact/wave909-vst3
+
+      - name: Upload WAVE-909 Windows x64 VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: wave909-vst3-windows-x64
+          path: artifact/wave909-vst3/
+          retention-days: 14
+          if-no-files-found: error
+
       - name: Stage VST3 bundles for upload
         shell: pwsh
         run: |
@@ -84,6 +104,7 @@ jobs:
           $builtNames = @(
             'Plugg VA.vst3',
             'WAVE-9090.vst3',
+            'WAVE-909.vst3',
             'SP-1200 Drumulator.vst3',
             'JD Upgraded.vst3'
           )

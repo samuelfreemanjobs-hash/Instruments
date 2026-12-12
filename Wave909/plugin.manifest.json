@@ -1,0 +1,40 @@
+{
+  "projectId": "wave909",
+  "pluginName": "WAVE-909",
+  "codename": "Analog/Digital Hybrid Engine",
+  "version": "0.1.0",
+  "type": "instrument",
+  "category": "synthesizer",
+  "sampleless": true,
+  "userContent": "import_p1",
+  "formats": ["VST3", "CLAP", "Standalone"],
+  "platforms": ["Linux", "Windows", "macOS"],
+  "sonicIdentity": "Dark trap and drift phonk: morphing digital wavetables, warm ZDF lowpass, destructive saturation, tape wobble macro",
+  "p0Features": [
+    "64-slot algorithmic wavetable scan",
+    "Dual filter circuit (pristine / destructive)",
+    "Tape wobble macro",
+    "16-voice polyphony",
+    "Factory preset bank",
+    "APVTS state persistence"
+  ],
+  "p1Features": [
+    "User wavetable import",
+    "Preset bank expansion to betaMin",
+    "pluginval and DAW matrix",
+    "CPU profiling report"
+  ],
+  "presetPolicy": {
+    "rcMin": 8,
+    "betaMin": 24,
+    "retailMin": 48
+  },
+  "cmakeTarget": "Wave909",
+  "repoPath": "Wave909",
+  "releaseStatus": "mvp",
+  "releaseBlockers": [
+    "Factory preset count 8 < betaMin 24 (P1 expansion)",
+    "userContent import_p1 not implemented",
+    "Windows/macOS DAW matrix smoke not in VALIDATION_REPORT (Linux CI + pluginval only)"
+  ]
+}

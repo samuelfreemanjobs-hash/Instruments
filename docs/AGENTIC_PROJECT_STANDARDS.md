@@ -21,7 +21,7 @@ Optional: copy [CURSOR_AGENT_PLAYBOOK.md](CURSOR_AGENT_PLAYBOOK.md) or link from
 
 ## Branch and PR policy
 
-- Feature branches: `cursor/<description>-<suffix>` (Cloud Agent convention) or team standard  
+- Feature branches: `cursor/<description>-<suffix>` (Cloud Agent convention), `claude/<description>-<suffix>` (Claude Code), or team `agent/*` standard  
 - One logical commit per change when possible  
 - Draft PR + artifacts before merge  
 - No force-push / no prod deploy unless explicit  
@@ -71,6 +71,7 @@ globs: "**/*.{ts,tsx}"
 - [ ] `ARCHITECTURE.md` updated if structure changed  
 - [ ] No debug logging left in production paths  
 - [ ] `.env.example` updated for new configuration  
+- [ ] **JUCE products:** manifest + `Docs/GATES.md` + [PLUGIN_FACTORY_OS.md](PLUGIN_FACTORY_OS.md) release status honest (VERIFIED / NOT VERIFIED)
 
 ---
 

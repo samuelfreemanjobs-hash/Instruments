@@ -1,0 +1,186 @@
+{
+  "$schema": "note: informal registry — update when agent ownership changes",
+  "updated": "2026-09-18",
+  "rules": {
+    "oneActiveAgentPerRepoPath": true,
+    "branchPrefixes": ["cursor/", "claude/", "agent/"],
+    "handoffArtifact": "GitHub PR description + product Docs/GATES.md + plugin.manifest.json if applicable"
+  },
+  "products": [
+    {
+      "id": "jd-upgraded",
+      "name": "JD Upgraded",
+      "repoPath": "Source/",
+      "lane": "juce-factory",
+      "primaryAgent": "cursor",
+      "claudeAllowed": true,
+      "notes": "Coordinate via PR; touches root CMake and golden harness"
+    },
+    {
+      "id": "wave909",
+      "name": "WAVE-909",
+      "repoPath": "Wave909/",
+      "lane": "juce-factory",
+      "primaryAgent": "cursor",
+      "claudeAllowed": true,
+      "manifest": "Wave909/plugin.manifest.json",
+      "track": "G",
+      "notes": "Plugin Factory reference; manifest pluginName locked"
+    },
+    {
+      "id": "junova-x",
+      "name": "Junova-X",
+      "repoPath": "Junova-X/",
+      "lane": "juce-factory",
+      "primaryAgent": "cursor",
+      "claudeAllowed": false,
+      "wipBranch": "cursor/junova-x-handoff-029a",
+      "legacyBranchDeprecated": "cursor/junova-tr808-handoff-94ae",
+      "relatedPaths": ["vst-juno106/"],
+      "notes": "Poly synth + legacy iPlug2 import vst-juno106 on same branch. Not NovaDrum or PWA."
+    },
+    {
+      "id": "novadrum-vst",
+      "name": "NovaDrum",
+      "repoPath": "vst-tr808/",
+      "lane": "juce-factory",
+      "primaryAgent": "cursor",
+      "claudeAllowed": false,
+      "wipBranch": "cursor/novadrum-juce-handoff-029a",
+      "legacyBranchDeprecated": "cursor/junova-tr808-handoff-94ae",
+      "notes": "TR-808 circuit-class JUCE plugin; folder vst-tr808/. Not disklordz/tr808-pwa/"
+    },
+    {
+      "id": "tr808-pwa",
+      "name": "TR-808 PWA",
+      "repoPath": "disklordz/tr808-pwa/",
+      "lane": "tr808-pwa",
+      "primaryAgent": "cursor",
+      "claudeAllowed": true,
+      "wipBranch": "cursor/tr808-pwa-app-94ae",
+      "woPrefix": "[TR808-PWA]",
+      "notes": "Standalone PWA lane; not Disklordz SaaS website; not NovaDrum plugin"
+    },
+    {
+      "id": "sp1200-vst",
+      "name": "SP-1200 VST",
+      "repoPath": "SP1200/",
+      "lane": "juce-factory",
+      "primaryAgent": "claude",
+      "claudeAllowed": true,
+      "manifest": "SP1200/plugin.manifest.json",
+      "branchExample": "claude/sp1200-vst-<suffix>",
+      "notes": "Claude Code primary; sample-based drum instrument"
+    },
+    {
+      "id": "pluggnb-vital-pack",
+      "name": "Pluggnb Vital Preset Pack",
+      "repoPath": "disklordz/packs/vital/",
+      "lane": "content-vital",
+      "primaryAgent": "claude",
+      "claudeAllowed": true,
+      "manifest": "disklordz/packs/vital/pack.manifest.json",
+      "branchExample": "claude/pluggnb-vital-<suffix>",
+      "notes": "First Instruments preset SKU; Vital synth only; genre Pluggnb"
+    },
+    {
+      "id": "disklordz-website",
+      "name": "Disklordz SaaS",
+      "repoPath": "disklordz/website/",
+      "lane": "disklordz",
+      "primaryAgent": "cursor",
+      "claudeAllowed": true,
+      "notes": "No production deploy without owner; read DEPLOY.md"
+    },
+    {
+      "id": "disklordz-rag",
+      "name": "Disklordz RAG",
+      "repoPath": "disklordz/rag/",
+      "lane": "disklordz",
+      "primaryAgent": "either",
+      "claudeAllowed": true
+    },
+    {
+      "id": "myfirstplugin",
+      "name": "MyFirstPlugin template",
+      "repoPath": "MyFirstPlugin/",
+      "lane": "juce-template",
+      "primaryAgent": "either",
+      "claudeAllowed": true
+    },
+    {
+      "id": "hise-sketch",
+      "name": "HISE sketch lane",
+      "repoPath": "hise-sketch/",
+      "lane": "hise",
+      "primaryAgent": "antigravity",
+      "claudeAllowed": false,
+      "notes": "Windows + HISE; use antigravity bridge, not Claude on Linux for export"
+    }
+  ],
+  "businessAgents": {
+    "description": "Company teammates — Cursor/Claude execute roles; CLI scaffold+validate only (no API keys)",
+    "cli": "scripts/business-agents/business_agent.py",
+    "docs": "docs/business-agents/ARCHITECTURE.md",
+    "teamRoles": "docs/business-agents/TEAM_ROLES.md",
+    "cursorRule": ".cursor/rules/business-agents-team.mdc",
+    "execution": "teammate",
+    "agents": [
+      {
+        "id": "business-sku-research",
+        "pattern": "market-research-5-9",
+        "primaryAgent": "cursor",
+        "claudeAllowed": true,
+        "claudeAgentPath": ".claude/agents/business-sku-research/AGENT.md",
+        "outputDir": "business-agents/sku-briefs/",
+        "ownerHuman": "Business Planner"
+      },
+      {
+        "id": "business-content",
+        "pattern": "content-2",
+        "primaryAgent": "cursor",
+        "claudeAllowed": true,
+        "claudeAgentPath": ".claude/agents/business-content/AGENT.md",
+        "outputDir": "business-agents/content-drafts/",
+        "ownerHuman": "Marketing (owner publishes)"
+      },
+      {
+        "id": "business-ship-eval",
+        "pattern": "evaluator-8",
+        "primaryAgent": "cursor",
+        "claudeAllowed": true,
+        "claudeAgentPath": ".claude/agents/business-ship-eval/AGENT.md",
+        "outputDir": "business-agents/ship-evaluations/",
+        "ownerHuman": "Owner / release"
+      },
+      {
+        "id": "marketing-director",
+        "pattern": "hierarchical-supervisor",
+        "primaryAgent": "cursor",
+        "claudeAllowed": true,
+        "claudeAgentPath": ".claude/agents/marketing-director/AGENT.md",
+        "outputDir": "business-agents/marketing-director/runs/",
+        "tooling": "tools/marketing-director/",
+        "ownerHuman": "Marketing (owner publishes)"
+      }
+    ]
+  },
+  "claudeActiveProducts": [
+    {
+      "id": "sp1200-vst",
+      "name": "SP-1200 VST",
+      "repoPath": "SP1200/",
+      "branch": "claude/sp1200-vst-TBD",
+      "githubIssueOrPr": "TBD — paste PR URL when pushed",
+      "ownerHuman": "owner"
+    },
+    {
+      "id": "pluggnb-vital-pack",
+      "name": "Pluggnb Vital Preset Pack",
+      "repoPath": "disklordz/packs/vital/",
+      "branch": "claude/pluggnb-vital-TBD",
+      "githubIssueOrPr": "TBD — paste PR URL when pushed",
+      "ownerHuman": "owner"
+    }
+  ]
+}
