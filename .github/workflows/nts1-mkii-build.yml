@@ -42,6 +42,8 @@ jobs:
           sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi make python3 git
 
       - name: Bootstrap logue-sdk
+        env:
+          MKII_SKIP_GCC: "1"
         run: |
           chmod +x tools/mkii-automate.sh
           ./tools/mkii-automate.sh bootstrap
@@ -49,9 +51,8 @@ jobs:
       - name: Build all mkII oscillators
         env:
           LOGUE_SDK: ${{ github.workspace }}/.deps/logue-sdk
-          GCC_BIN_PATH: /usr/bin
         run: |
-          ./tools/build-all-bass-mkii.sh
+          ./tools/build-all-bass-mkii.sh --no-scaffold --bass-only
           chmod +x tools/package-mkii-end-product.sh
           ./tools/package-mkii-end-product.sh
 
