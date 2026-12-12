@@ -41,6 +41,7 @@ struct SynthParams
     float filtSustain = 0.3f;
     float filtRelease = 0.5f;
     float stereoWidth = 0.2f;
+    bool smoothFilterCutoff = true;
 };
 
 } // namespace pluggva
