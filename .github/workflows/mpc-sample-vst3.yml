@@ -1,0 +1,182 @@
+name: MPC Sample VST3
+
+on:
+  push:
+    branches: [main, "cursor/mpc-sample-vst3-**"]
+    paths:
+      - "vst/Mpc**"
+      - "shared/dsp/**"
+      - "tools/build-vst.sh"
+      - "tools/build-vst-aarch64-linux.sh"
+      - "tools/build-vst-aarch64-podman.sh"
+      - "scripts/vst/**"
+      - "docs/MPC_SAMPLE_VST3.md"
+      - ".github/workflows/mpc-sample-vst3.yml"
+  pull_request:
+    branches: [main]
+    paths:
+      - "vst/Mpc**"
+      - "shared/dsp/**"
+      - "tools/build-vst.sh"
+      - "tools/build-vst-aarch64-linux.sh"
+      - "tools/build-vst-aarch64-podman.sh"
+      - "scripts/vst/**"
+      - "plugins/Mpc**"
+      - "docs/MPC_SAMPLE_VST3.md"
+      - ".github/workflows/mpc-sample-vst3.yml"
+
+concurrency:
+  group: mpc-sample-vst3-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Reference Melodee SKU (pluginval + desktop smoke); MpcJuno106 aarch64 built separately.
+  MPC_MVP_PLUGIN: MpcAnalogSynth
+  MPC_AARCH64_EXTRA: MpcJuno106
+
+jobs:
+  linux-x86-vst3:
+    name: Linux x86_64 + pluginval L5
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential g++-12 libstdc++-12-dev \
+            libasound2-dev libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev \
+            libx11-dev libxrandr-dev libxcursor-dev libxinerama-dev libxext-dev \
+            libcurl4-openssl-dev unzip xvfb
+
+      - name: Fetch JUCE (MPC lane pin)
+        if: ${{ !hashFiles('vst/JUCE/CMakeLists.txt') }}
+        run: |
+          git clone --branch 7.0.12 --depth 1 https://github.com/juce-framework/JUCE.git vst/JUCE
+
+      - name: Build ${{ env.MPC_MVP_PLUGIN }} VST3
+        run: ./tools/build-vst.sh "${MPC_MVP_PLUGIN}"
+
+      - name: Cache pluginval binary
+        run: python3 scripts/vst/run_pluginval.py --install-only
+
+      - name: pluginval strictness 5
+        env:
+          CI: true
+        run: |
+          xvfb-run -a python3 scripts/vst/run_pluginval.py \
+            --discover "vst/${MPC_MVP_PLUGIN}/build" \
+            --strictness-level 5 \
+            --timeout-ms 120000
+
+  linux-aarch64-melodee:
+    name: aarch64 Melodee bundle verify
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Fetch JUCE (MPC lane pin)
+        if: ${{ !hashFiles('vst/JUCE/CMakeLists.txt') }}
+        run: |
+          git clone --branch 7.0.12 --depth 1 https://github.com/juce-framework/JUCE.git vst/JUCE
+
+      - name: Install podman
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y podman
+
+      - name: Cross-build aarch64 VST3 (dockcross)
+        run: |
+          ./tools/build-vst-aarch64-podman.sh "${MPC_MVP_PLUGIN}"
+          ./tools/build-vst-aarch64-podman.sh "${MPC_AARCH64_EXTRA}"
+
+      - name: Verify MPC Sample bundle layout
+        run: |
+          vst3=$(find "vst/${MPC_MVP_PLUGIN}" -path '*/build-aarch64/*/VST3/*.vst3' -type d | head -1)
+          if [[ -z "$vst3" ]]; then
+            find "vst/${MPC_MVP_PLUGIN}" -name '*.vst3' -type d
+            exit 1
+          fi
+          bash scripts/vst/verify-mpc-sample-vst3.sh "$vst3"
+
+      - name: Upload aarch64 VST3 artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mpc-sample-vst3-linux-aarch64-melodee
+          path: |
+            vst/${{ env.MPC_MVP_PLUGIN }}/build-aarch64/**/VST3/*.vst3
+            vst/${{ env.MPC_AARCH64_EXTRA }}/build-aarch64/**/VST3/*.vst3
+          if-no-files-found: error
+          retention-days: 14
+
+  windows-x64-vst3:
+    name: Windows x64 + pluginval L5
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        working-directory: vst/MpcAnalogSynth
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Fetch JUCE (MPC lane pin)
+        working-directory: ${{ github.workspace }}
+        if: ${{ !hashFiles('vst/JUCE/CMakeLists.txt') }}
+        shell: pwsh
+        run: git clone --branch 7.0.12 --depth 1 https://github.com/juce-framework/JUCE.git vst/JUCE
+
+      - name: Configure (Visual Studio 2022 x64)
+        shell: pwsh
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64 -DMPC_VST3_HEADLESS=ON
+
+      - name: Build VST3 (Release)
+        shell: pwsh
+        run: cmake --build build --config Release --target MpcAnalogSynth_VST3 -- /m
+
+      - name: Install pluginval (Windows)
+        working-directory: ${{ github.workspace }}
+        shell: pwsh
+        run: |
+          $ver = "1.0.4"
+          $url = "https://github.com/Tracktion/pluginval/releases/download/v$ver/pluginval_Windows.zip"
+          $zip = "$env:RUNNER_TEMP\pluginval.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\pluginval" -Force
+          $bin = Get-ChildItem -Path "$env:RUNNER_TEMP\pluginval" -Recurse -Filter "pluginval.exe" | Select-Object -First 1
+          if (-not $bin) { throw "pluginval.exe not found in release zip" }
+          "PLUGINVAL_BIN=$($bin.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: pluginval strictness 5
+        working-directory: ${{ github.workspace }}
+        env:
+          CI: true
+        shell: pwsh
+        run: |
+          python scripts/vst/run_pluginval.py --strictness-level 5 --timeout-ms 120000 --discover "vst/$env:MPC_MVP_PLUGIN/build"
+
+      - name: Resolve VST3 bundle for artifact
+        id: vst3
+        shell: pwsh
+        run: |
+          $bundles = Get-ChildItem -Path build -Recurse -Filter "MpcAnalogSynth.vst3" -Directory -ErrorAction SilentlyContinue
+          if (-not $bundles) {
+            Get-ChildItem -Path build -Recurse -Filter "*.vst3" -Directory | ForEach-Object { $_.FullName }
+            throw "MpcAnalogSynth.vst3 bundle not found under build/"
+          }
+          "bundle_path=$($bundles[0].FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Windows x64 VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: MpcAnalogSynth-vst3-windows-x64
+          path: ${{ steps.vst3.outputs.bundle_path }}
+          if-no-files-found: error
+          retention-days: 14
