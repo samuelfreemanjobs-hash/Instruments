@@ -1,0 +1,39 @@
+{
+  "harness_additive_saw_margin_db": 127.29676812564036,
+  "before": {
+    "fund_hz": 2093.0,
+    "fund_db": -38.45993469866739,
+    "worst_inharmonic_hz": 1946.063232421875,
+    "worst_inharmonic_db": -64.87414746759934,
+    "worst_below_fund_db": 26.414212768931954,
+    "peak_dbfs": -19.17089331800645,
+    "sample_rate": 44100,
+    "fft_size": 65536,
+    "path": "/agent/repos/Instruments/Junova-X/docs/elite-pass/pass-20261212/c7-saw-before.wav",
+    "expected_hz": 2093.0
+  },
+  "after": {
+    "fund_hz": 2093.0,
+    "fund_db": -37.51190587559092,
+    "worst_inharmonic_hz": 14210.568237304688,
+    "worst_inharmonic_db": -142.9923179535072,
+    "worst_below_fund_db": 105.4804120779163,
+    "peak_dbfs": -20.189728338743063,
+    "sample_rate": 44100,
+    "fft_size": 65536,
+    "path": "/agent/repos/Instruments/Junova-X/docs/elite-pass/pass-20261212/c7-saw-elite.wav",
+    "expected_hz": 2093.0
+  },
+  "mip_bank_direct": {
+    "fund_hz": 2093.0,
+    "fund_db": -37.51190587559092,
+    "worst_inharmonic_hz": 14210.568237304688,
+    "worst_inharmonic_db": -142.9923179535072,
+    "worst_below_fund_db": 105.4804120779163,
+    "peak_dbfs": -20.189728338743063,
+    "sample_rate": 44100,
+    "fft_size": 65536,
+    "path": "/agent/repos/Instruments/Junova-X/docs/elite-pass/pass-20261212/c7-mip-bank-direct.wav",
+    "expected_hz": 2093.0
+  }
+}

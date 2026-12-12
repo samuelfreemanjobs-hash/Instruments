@@ -107,6 +107,66 @@ junovax::dsp::RuntimeParams dryC7SawBase() noexcept
     return p;
 }
 
+float maxSlewDb (const juce::AudioBuffer<float>& buf, double sampleRate, double onsetSec, double winMs = 6.0) noexcept
+{
+    const int i0 = static_cast<int> (onsetSec * sampleRate);
+    const int win = juce::jmax (16, static_cast<int> (winMs * 0.001 * sampleRate));
+    if (i0 + win >= buf.getNumSamples())
+        return -120.0f;
+    float bodyPeak = 0.0f;
+    for (int i = win / 2; i < win; ++i)
+        bodyPeak = juce::jmax (bodyPeak, std::abs (buf.getSample (0, i0 + i)));
+    float maxDiff = 0.0f;
+    float prev = buf.getSample (0, i0);
+    for (int i = 1; i < win; ++i)
+    {
+        const float s = buf.getSample (0, i0 + i);
+        maxDiff = juce::jmax (maxDiff, std::abs (s - prev));
+        prev = s;
+    }
+    return 20.0f * std::log10 ((maxDiff / (bodyPeak + 1.0e-9f)) + 1.0e-12f);
+}
+
+void renderPolySteal (junovax::dsp::SynthEngine& engine,
+                      junovax::dsp::RuntimeParams params,
+                      double sampleRate,
+                      juce::AudioBuffer<float>& out)
+{
+    engine.prepare (sampleRate, 512);
+    engine.setParams (params);
+    engine.reset();
+
+    const double totalSec = 4.5;
+    const int totalSamples = static_cast<int> (totalSec * sampleRate);
+    out.setSize (2, totalSamples, false, true, true);
+    out.clear();
+
+    juce::AudioBuffer<float> block (2, 512);
+    int written = 0;
+    const int notes[] = { 48, 51, 55, 58, 62, 65, 67 };
+    const double spacingSec = 0.55;
+    while (written < totalSamples)
+    {
+        const double tSec = static_cast<double> (written) / sampleRate;
+        juce::MidiBuffer midi;
+        for (int n = 0; n < 7; ++n)
+        {
+            const double noteOnT = static_cast<double> (n) * spacingSec;
+            if (tSec <= noteOnT && noteOnT < tSec + 512.0 / sampleRate)
+            {
+                const int sampleOffset = static_cast<int> ((noteOnT - tSec) * sampleRate);
+                midi.addEvent (juce::MidiMessage::noteOn (1, notes[n], static_cast<juce::uint8> (105)), sampleOffset);
+            }
+        }
+        const int n = std::min (512, totalSamples - written);
+        block.setSize (2, n, false, false, true);
+        engine.render (block, midi);
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, written, block, ch, 0, n);
+        written += n;
+    }
+}
+
 float peakDbfs (const juce::AudioBuffer<float>& buf) noexcept
 {
     float peak = 0.0f;
@@ -352,6 +412,106 @@ int main (int argc, char** argv)
     bench << "iterations=" << iterations << "\nblock=512 @ " << sr << " Hz\n";
     bench << "total_ms=" << ms << "\nper_block_ms=" << (ms / static_cast<double> (iterations)) << "\n";
     bench << "cpu_percent_one_core=" << cpuPct << "\n";
+
+    runPlotScript (outDir, fundHz);
+
+    {
+        junovax::dsp::RuntimeParams stealBase = dryC7SawBase();
+        stealBase.measurementBypassFilter = false;
+        stealBase.measurementLegacyVoiceSteal = false;
+        stealBase.voiceMode = 0;
+        stealBase.dcoOctave = 1;
+        stealBase.filterCutoff = 0.42f;
+        stealBase.filterRes = 0.38f;
+        stealBase.ampAttack = 0.003f;
+        stealBase.ampDecay = 0.35f;
+        stealBase.ampSustain = 1.0f;
+        stealBase.ampRelease = 2.0f;
+        stealBase.oversampleMode = 2;
+
+        auto legacySteal = stealBase;
+        legacySteal.measurementLegacyVoiceSteal = true;
+        juce::AudioBuffer<float> bufStealBefore;
+        juce::AudioBuffer<float> bufStealAfter;
+        renderPolySteal (engine, legacySteal, sr, bufStealBefore);
+        renderPolySteal (engine, stealBase, sr, bufStealAfter);
+        writeWav (outDir.getChildFile ("voice-steal-before.wav"), bufStealBefore, sr);
+        writeWav (outDir.getChildFile ("voice-steal-after.wav"), bufStealAfter, sr);
+        const double stealOnset = 6.0 * 0.55;
+        const float slewBefore = maxSlewDb (bufStealBefore, sr, stealOnset, 6.0);
+        const float slewAfter = maxSlewDb (bufStealAfter, sr, stealOnset, 6.0);
+        std::ofstream stealBench (outDir.getChildFile ("voice-steal-metrics.txt").getFullPathName().toStdString());
+        stealBench << "steal_onset_sec=" << stealOnset << "\n";
+        stealBench << "max_slew_vs_body_db_before=" << slewBefore << "\n";
+        stealBench << "max_slew_vs_body_db_after=" << slewAfter << "\n";
+        stealBench << "slew_improvement_db=" << (slewBefore - slewAfter) << "\n";
+        std::cout << "voice_steal_slew_before_db=" << slewBefore << " after_db=" << slewAfter << "\n";
+
+        auto pwmOnly = dryC7SawBase();
+        pwmOnly.dcoSawOn = false;
+        pwmOnly.dcoPulseOn = true;
+        pwmOnly.measurementLegacyOsc = true;
+        pwmOnly.measurementBypassFilter = true;
+        pwmOnly.dcoPwm = 25.0f;
+        pwmOnly.pwmSourceLfo = false;
+        auto pwmElite = pwmOnly;
+        pwmElite.measurementLegacyOsc = false;
+        juce::AudioBuffer<float> bufPwmNaive;
+        juce::AudioBuffer<float> bufPwmElite;
+        renderEngine (engine, pwmOnly, c7, 2.0, sr, bufPwmNaive);
+        renderEngine (engine, pwmElite, c7, 2.0, sr, bufPwmElite);
+        writeWav (outDir.getChildFile ("pwm-c7-before.wav"), bufPwmNaive, sr);
+        writeWav (outDir.getChildFile ("pwm-c7-after.wav"), bufPwmElite, sr);
+
+        auto sweepFixed = dryC7SawBase();
+        sweepFixed.oversampleMode = 0;
+        sweepFixed.measurementDisableAdaptiveFilterOs = true;
+        sweepFixed.filterRes = 0.90f;
+        sweepFixed.filterCutoff = 0.05f;
+        sweepFixed.ampAttack = 0.002f;
+        auto sweepAdaptive = sweepFixed;
+        sweepAdaptive.measurementDisableAdaptiveFilterOs = false;
+        juce::AudioBuffer<float> bufOs1;
+        juce::AudioBuffer<float> bufOs2;
+        renderEngine (engine, sweepFixed, 48, 2.5, sr, bufOs1);
+        renderEngine (engine, sweepAdaptive, 48, 2.5, sr, bufOs2);
+        writeWav (outDir.getChildFile ("filter-sweep-before.wav"), bufOs1, sr);
+        writeWav (outDir.getChildFile ("filter-sweep-after.wav"), bufOs2, sr);
+
+        auto retrig = dryC7SawBase();
+        retrig.measurementLegacyVoiceSteal = false;
+        retrig.filterCutoff = 0.5f;
+        retrig.filterRes = 0.55f;
+        retrig.ampAttack = 0.0008f;
+        retrig.ampDecay = 0.08f;
+        retrig.ampSustain = 0.0f;
+        retrig.ampRelease = 0.05f;
+        engine.prepare (sr, 512);
+        engine.setParams (retrig);
+        engine.reset();
+        juce::AudioBuffer<float> bufRetrig (2, static_cast<int> (sr * 2.0));
+        bufRetrig.clear();
+        juce::AudioBuffer<float> retrigBlock (2, 512);
+        int written = 0;
+        const int total = bufRetrig.getNumSamples();
+        const int period = static_cast<int> (sr * 0.08);
+        while (written < total)
+        {
+            juce::MidiBuffer retrigMidi;
+            const int n = std::min (512, total - written);
+            for (int off = 0; off < n; off += period)
+            {
+                retrigMidi.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (110)), off);
+                retrigMidi.addEvent (juce::MidiMessage::noteOff (1, 60), off + period / 2);
+            }
+            retrigBlock.setSize (2, n, false, false, true);
+            engine.render (retrigBlock, retrigMidi);
+            for (int ch = 0; ch < 2; ++ch)
+                bufRetrig.copyFrom (ch, written, retrigBlock, ch, 0, n);
+            written += n;
+        }
+        writeWav (outDir.getChildFile ("retrigger-16th.wav"), bufRetrig, sr);
+    }
 
     runPlotScript (outDir, fundHz);
 

@@ -38,6 +38,11 @@ public:
         return stage_ != Stage::idle;
     }
 
+    float getCurrentLevel() const noexcept
+    {
+        return level_;
+    }
+
     void noteOn() noexcept
     {
         stage_ = Stage::attack;

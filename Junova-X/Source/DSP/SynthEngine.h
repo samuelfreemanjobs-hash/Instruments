@@ -80,6 +80,9 @@ struct RuntimeParams
     bool measurementLegacyOsc = false;
     bool measurementBypassFilter = false;
     int measurementOsFactor = 0;
+    /** When true, use oldest-voice hard steal without de-click (elite A/B only). */
+    bool measurementLegacyVoiceSteal = false;
+    bool measurementDisableAdaptiveFilterOs = false;
 };
 
 class SynthEngine
@@ -109,6 +112,7 @@ private:
         float detuneCents = 0.0f;
         float lastOscSample = 0.0f;
         float noiseLp = 0.0f;
+        std::uint32_t voiceAge = 0;
         ExpAdsr ampEnv;
         ExpAdsr filtEnv;
         ZdfMoogLadder ladder1x;
@@ -153,6 +157,7 @@ private:
     float lfoDelaySamples_ = 0.0f;
     float monoGlideFreq_ = 440.0f;
     int monoActiveNote_ = -1;
+    std::uint32_t nextVoiceAge_ = 0;
 
     juce::dsp::IIR::Filter<float> hpfL_;
     juce::dsp::IIR::Filter<float> hpfR_;

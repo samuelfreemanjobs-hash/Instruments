@@ -1,0 +1,4 @@
+steal_onset_sec=3.3
+max_slew_vs_body_db_before=-26.4917
+max_slew_vs_body_db_after=-24.2231
+slew_improvement_db=-2.2686

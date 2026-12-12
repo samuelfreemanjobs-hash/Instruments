@@ -233,7 +233,26 @@ int SynthEngine::findFreeVoice() noexcept
         if (! v.keyDown && ! v.ampEnv.isActive())
             return i;
     }
-    return 0;
+    if (params_.measurementLegacyVoiceSteal)
+        return 0;
+
+    int stealIdx = 0;
+    float stealScore = 1.0e9f;
+    for (int i = 0; i < limit; ++i)
+    {
+        const auto& v = voices_[static_cast<std::size_t> (i)];
+        float score = v.ampEnv.getCurrentLevel();
+        if (! v.keyDown)
+            score *= 0.35f;
+        const auto& cur = voices_[static_cast<std::size_t> (stealIdx)];
+        if (score < stealScore
+            || (std::abs (score - stealScore) < 1.0e-4f && v.voiceAge > cur.voiceAge))
+        {
+            stealScore = score;
+            stealIdx = i;
+        }
+    }
+    return stealIdx;
 }
 
 int SynthEngine::findVoiceForNote (int note) noexcept
@@ -261,6 +280,7 @@ void SynthEngine::startVoice (Voice& v, int note, float velocity, bool retrigger
     const int prevNote = v.note;
     v.note = note;
     v.keyDown = true;
+    v.voiceAge = ++nextVoiceAge_;
     v.analogDrift.seed (rng_);
     v.ladder1x.reset();
     v.ladder2x.reset();
@@ -507,7 +527,14 @@ float SynthEngine::renderVoiceSample (Voice& v, float lfo, float smCutoff, float
     float drive = 1.0f + smVcfDrive_.getCurrentValue() * 0.04f + res * 0.85f;
     if (res > 0.92f)
         drive = 1.05f;
-    const int os = filterOversampleFactor();
+    int os = filterOversampleFactor();
+    if (! params_.measurementDisableAdaptiveFilterOs)
+    {
+        if (os < 2 && res > 0.58f)
+            os = 2;
+        if (os < 4 && res > 0.82f)
+            os = 4;
+    }
     auto& ladder = os >= 4 ? v.ladder4x : (os >= 2 ? v.ladder2x : v.ladder1x);
     ladder.setTargets (cutoff, res, drive);
 
