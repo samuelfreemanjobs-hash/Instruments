@@ -103,3 +103,10 @@ target_link_libraries(TrapLordSynthRenderCLI
         juce::juce_audio_formats
         juce::juce_recommended_config_flags
         juce::juce_recommended_warning_flags)
+
+enable_testing()
+add_test(
+    NAME TrapLordSynthSmoke
+    COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target TrapLordSynth_VST3 TrapLordSynthRenderCLI
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties(TrapLordSynthSmoke PROPERTIES LABELS "trap-lord")
