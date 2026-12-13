@@ -1,0 +1,7 @@
+sample_rate=48000 buffer=512
+alias_peak_dbfs_midi84=-72.609
+alias_peak_dbfs_midi72=-67.272
+note_on_click_dbfs_midi60=-45.675
+note_off_click_dbfs_midi60=-20.796
+output_peak_dbfs_chord=-10.132
+cpu_percent_8_voice=0.4044
