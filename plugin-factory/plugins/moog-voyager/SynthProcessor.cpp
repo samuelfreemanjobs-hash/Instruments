@@ -102,7 +102,12 @@ float MoogVoyagerAudioProcessor::SynthVoice::waveFromPhase(float phase01, float 
         case 2:
             return 1.0f - 4.0f * std::abs(phase01 - 0.5f);
         case 3:
-            return phase01 < 0.25f ? 1.0f : -1.0f;
+        {
+            constexpr float kPulseWidth = 0.25f;
+            const float pl = phase01 < kPulseWidth ? 1.0f : -1.0f;
+            return pl + polyBlep(phase01, dt)
+                   - polyBlep(std::fmod(phase01 + 1.0f - kPulseWidth, 1.0f), dt);
+        }
         case 0:
         default:
             return (2.0f * phase01 - 1.0f) - polyBlep(phase01, dt);
@@ -227,8 +232,11 @@ void MoogVoyagerAudioProcessor::SynthVoice::renderNextBlock(juce::AudioBuffer<fl
             subPhase += subInc;
             if (subPhase >= 1.0f)
                 subPhase -= 1.0f;
+            const float subDt = juce::jlimit(0.0f, 0.5f, subInc);
             const float subSq = subPhase < 0.5f ? 1.0f : -1.0f;
-            mixed += subSq * params.subOscLevel;
+            const float subBlep = subSq + polyBlep(subPhase, subDt)
+                                  - polyBlep(std::fmod(subPhase + 0.5f, 1.0f), subDt);
+            mixed += subBlep * params.subOscLevel;
         }
 
         const float mixerDrive = params.mixerDrive * params.stackMixerScale * (params.mixerOd ? 1.55f : 1.0f);
