@@ -56,6 +56,7 @@ private:
 
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedCutoff_;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedWtPosition_;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> smoothedDrive_;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (Wave909AudioProcessor)
 };

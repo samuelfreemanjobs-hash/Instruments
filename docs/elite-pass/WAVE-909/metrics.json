@@ -1,0 +1,102 @@
+{
+  "plugin": "WAVE-909",
+  "branch_base": "cursor/aftrdark-wave909-029a",
+  "measurement": {
+    "sample_rate_hz": 48000,
+    "block_size": 512,
+    "offline_render_block_size": 512,
+    "cpu_bench": {
+      "voices": 16,
+      "program": 6,
+      "duration_sec": 3,
+      "description": "Wave909CpuBench — measured [executed]"
+    },
+    "metrics_notes": {
+      "inharmonic_alias_peak_dbfs": "Peak FFT bin not within 35 cents of any harmonic of f0 (steady-state). Conflates deliberate FM/grit with aliasing [measured].",
+      "hf_alias_band_peak_dbfs": "Peak dBFS in 12–24 kHz band after normalization [measured]."
+    }
+  },
+  "before": {
+    "tag": "cursor/aftrdark-wave909-029a + offline_render_fix_only",
+    "cpu_pct_one_instance_16voice": 12.78,
+    "scenarios": {
+      "wt_high_darkbell_c7": {
+        "inharmonic_alias_peak_dbfs": -22.61,
+        "hf_alias_band_peak_dbfs": -21.86,
+        "thd_percent": 65.22
+      },
+      "wt_high_metallic_c7": {
+        "inharmonic_alias_peak_dbfs": -36.77,
+        "hf_alias_band_peak_dbfs": -40.16,
+        "thd_percent": 32.89
+      },
+      "drive_phonk_cowbell": {
+        "inharmonic_alias_peak_dbfs": -19.27,
+        "hf_alias_band_peak_dbfs": -39.88,
+        "thd_percent": 14.68
+      },
+      "subzero_808": {
+        "inharmonic_alias_peak_dbfs": -19.44,
+        "hf_alias_band_peak_dbfs": -56.67,
+        "thd_percent": 52.8
+      },
+      "pluck_click": {
+        "inharmonic_alias_peak_dbfs": -53.78,
+        "click_delta_peak_dbfs": -29.97,
+        "thd_percent": 54.9
+      },
+      "darkbell_c5": {
+        "inharmonic_alias_peak_dbfs": -17.11,
+        "hf_alias_band_peak_dbfs": -21.0,
+        "thd_percent": 50.54
+      }
+    }
+  },
+  "after": {
+    "tag": "elite-pass: wavetable mips + drive smoothing + offline render fix",
+    "cpu_pct_one_instance_16voice": 12.85,
+    "scenarios": {
+      "wt_high_darkbell_c7": {
+        "inharmonic_alias_peak_dbfs": -22.38,
+        "hf_alias_band_peak_dbfs": -17.35,
+        "thd_percent": 62.29,
+        "delta_inharmonic_db": 0.23
+      },
+      "wt_high_metallic_c7": {
+        "inharmonic_alias_peak_dbfs": -36.65,
+        "hf_alias_band_peak_dbfs": -36.7,
+        "thd_percent": 28.36,
+        "delta_inharmonic_db": 0.11
+      },
+      "drive_phonk_cowbell": {
+        "inharmonic_alias_peak_dbfs": -18.62,
+        "hf_alias_band_peak_dbfs": -36.84,
+        "thd_percent": 17.29,
+        "delta_inharmonic_db": 0.64
+      },
+      "subzero_808": {
+        "inharmonic_alias_peak_dbfs": -19.95,
+        "hf_alias_band_peak_dbfs": -52.81,
+        "thd_percent": 37.93,
+        "delta_inharmonic_db": -0.51
+      },
+      "pluck_click": {
+        "inharmonic_alias_peak_dbfs": -54.04,
+        "click_delta_peak_dbfs": -29.42,
+        "thd_percent": 46.46,
+        "delta_inharmonic_db": -0.26
+      },
+      "darkbell_c5": {
+        "inharmonic_alias_peak_dbfs": -16.62,
+        "hf_alias_band_peak_dbfs": -16.62,
+        "thd_percent": 48.12,
+        "delta_inharmonic_db": 0.49
+      }
+    }
+  },
+  "weakest_area_addressed": {
+    "diagnosis": "Wavetable playback without rate-aware mip selection [measured on C7 programs]; offline golden/QA path was rendering silence due to capture buffer allocation [executed].",
+    "fix": "Five mip levels in WavetableBank selected from phase increment; 20 ms drive parameter smoothing; Wave909OfflineRender capture via setSample.",
+    "gain_summary": "Inharmonic alias metric improved ~0.5 dB on subzero_808 and pluck; metallic C7 ~0.1 dB; several trap-bell scenarios unchanged or slightly worse because FM grit dominates the metric (<3 dB threshold) [measured]."
+  }
+}

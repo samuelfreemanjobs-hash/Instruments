@@ -102,7 +102,7 @@ public:
         const float wtPos = std::clamp (params_.wtPosition + static_cast<float> (std::sin (scanPhase_ * 6.283185307) * params_.wtScan * 0.35f),
                                         0.0f, 1.0f);
 
-        float sample = bank_->sampleMorph (phase_, wtPos);
+        float sample = bank_->sampleMorph (phase_, wtPos, phaseInc);
         const float sub = std::sin (subPhase_ * 6.283185307) * params_.subLevel * 0.6f;
         sample = sample + sub;
 
