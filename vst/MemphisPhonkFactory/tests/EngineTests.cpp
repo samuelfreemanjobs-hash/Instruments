@@ -23,11 +23,28 @@ static float peak(const std::vector<float> &v) {
   return p;
 }
 
+static float tailPeak(const std::vector<float> &v, int tailSamples = 128) {
+  if (v.empty()) {
+    return 0.0f;
+  }
+  const int start = std::max(0, static_cast<int>(v.size()) - tailSamples);
+  float p = 0.0f;
+  for (int i = start; i < static_cast<int>(v.size()); ++i) {
+    p = std::max(p, std::abs(v[static_cast<size_t>(i)]));
+  }
+  return p;
+}
+
+static constexpr float kCeilingLin = 0.944060876285209f;
+
 int main() {
   MemphisPhonkEngine engine(44100.0);
   const auto kick = engine.generateKick();
   EXPECT(!kick.empty(), "kick should have samples");
   EXPECT(peak(kick) > 0.05f, "kick should be audible");
+  EXPECT(peak(kick) <= kCeilingLin + 1.0e-4f, "kick peak <= -0.5 dBFS export ceiling");
+  EXPECT(tailPeak(kick) < 0.08f, "kick tail faded (no hard chop near -22 dBFS)");
+  EXPECT(std::abs(kick.back()) < 0.01f, "kick last sample near zero after tail fade");
 
   PackExportOptions opts;
   opts.primaryBpm = 118.0f;

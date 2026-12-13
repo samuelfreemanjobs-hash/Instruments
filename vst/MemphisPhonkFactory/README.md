@@ -29,8 +29,10 @@
 
 ```bash
 ./tools/build-vst.sh MemphisPhonkFactory
-cd vst/MemphisPhonkFactory/build && ctest -R MemphisPhonkEngine -V
+cd vst/MemphisPhonkFactory/build && ctest -R MemphisPhonk --output-on-failure
 ```
+
+Elite-pass offline metrics: `MemphisPhonkEliteMeasure` + `docs/elite-pass/DrumFactory/` (see `run_elite_pass.sh`).
 
 ## Factory
 

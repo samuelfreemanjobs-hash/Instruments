@@ -1,0 +1,76 @@
+{
+  "plugin": "MemphisPhonkFactory",
+  "product_name": "DiskLordz Drum Factory (VST export engine)",
+  "measurement_harness": "vst/MemphisPhonkFactory/tools/EliteMeasure.cpp (MemphisPhonkEliteMeasure)",
+  "sample_rate_hz": 48000,
+  "peak_ceiling_dbfs_target": -0.5,
+  "fix_summary": {
+    "weakest_measurable_area": "one_shot_tail_truncation_clicks",
+    "diagnosis_measured": "Kick buffer ended with ~-16.6 dBFS tail energy (hard chop) before fade/DC/ceiling pass.",
+    "change": "finalizeOneShot(): DC removal, 20 ms cosine tail fade to zero, -0.5 dBFS peak normalize on kicks/snares/hats/cowbells.",
+    "gain_kick_tail_db": 15.57,
+    "note": "kick_pitch_error_hz unchanged (not targeted this pass)"
+  },
+  "before": {
+    "source": "engine pre finalizeOneShot (stored 2026-12-13)",
+    "voices": {
+      "kick": {
+        "peak_dbfs": -1.0122,
+        "dc": 0.00192,
+        "tail_click_dbfs": -17.1086
+      },
+      "snare": {
+        "peak_dbfs": -1.0122,
+        "tail_click_dbfs": -27.6791
+      },
+      "closed_hat": {
+        "peak_dbfs": -1.0122,
+        "tail_click_dbfs": -34.1026
+      }
+    },
+    "cpu_percent_per_loop_48k": 0.147
+  },
+  "after": {
+    "source": "MemphisPhonkEliteMeasure on branch cursor/drum-factory-elite-sound-pass-cbbf",
+    "voices": {
+      "kick": {
+        "peak_dbfs": -0.5435,
+        "true_peak_dbfs": -0.5435,
+        "dc": 0.0,
+        "tail_click_dbfs": -32.6754,
+        "hf_15k_22k_rel_db": -6.65
+      },
+      "snare": {
+        "peak_dbfs": -0.5435,
+        "tail_click_dbfs": -43.4216,
+        "dc": 0.0
+      },
+      "closed_hat": {
+        "peak_dbfs": -0.5435,
+        "tail_click_dbfs": -48.1013,
+        "hf_15k_22k_rel_db": -5.43
+      },
+      "cowbell": {
+        "peak_dbfs": -0.5435,
+        "tail_click_dbfs": -36.2963,
+        "hf_15k_22k_rel_db": -6.43
+      }
+    },
+    "kick_export_peak_spread_db": 0.0,
+    "kick_pitch": {
+      "estimated_fundamental_hz": 50.85,
+      "target_end_hz": 44.0,
+      "error_hz": 6.85
+    },
+    "cpu_percent_per_loop_48k": {
+      "offline_generate_ms_per_2bar_loop": 19.91,
+      "cpu_percent": 0.145
+    }
+  },
+  "claims": {
+    "tail_improvement_measured": true,
+    "peak_ceiling_measured": true,
+    "daw_tested": false,
+    "hf_alias_fix_inferred": false
+  }
+}

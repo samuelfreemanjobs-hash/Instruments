@@ -9,6 +9,57 @@
 
 namespace {
 constexpr double kPi = 3.14159265358979323846;
+/** Commercial export ceiling (DiskLordz drum factory). */
+constexpr float kOneShotCeilingLin = 0.944060876285209f; // -0.5 dBFS
+
+void removeDcInPlace(std::vector<float> &data) {
+  if (data.empty()) {
+    return;
+  }
+  double mean = 0.0;
+  for (float s : data) {
+    mean += static_cast<double>(s);
+  }
+  mean /= static_cast<double>(data.size());
+  for (float &s : data) {
+    s -= static_cast<float>(mean);
+  }
+}
+
+/** Cosine fade last `fadeMs` to zero — prevents MPC/DAW chop clicks. */
+void fadeTailToZero(std::vector<float> &data, double sampleRate, float fadeMs = 20.0f) {
+  if (data.empty()) {
+    return;
+  }
+  const int fadeSamples = std::max(8, static_cast<int>(sampleRate * static_cast<double>(fadeMs) / 1000.0));
+  const int fadeStart = std::max(0, static_cast<int>(data.size()) - fadeSamples);
+  for (int i = fadeStart; i < static_cast<int>(data.size()); ++i) {
+    const float t =
+        static_cast<float>(i - fadeStart) / static_cast<float>(std::max(1, fadeSamples - 1));
+    const float gain = std::cos(0.5f * static_cast<float>(kPi) * t);
+    data[static_cast<size_t>(i)] *= gain;
+  }
+}
+
+void normalizePeakLocal(std::vector<float> &data, float targetPeak) {
+  float peak = 0.0f;
+  for (float s : data) {
+    peak = std::max(peak, std::abs(s));
+  }
+  if (peak > 0.0f) {
+    const float g = targetPeak / peak;
+    for (float &s : data) {
+      s *= g;
+    }
+  }
+}
+
+void finalizeOneShot(std::vector<float> &data, double sampleRate) {
+  removeDcInPlace(data);
+  fadeTailToZero(data, sampleRate);
+  removeDcInPlace(data);
+  normalizePeakLocal(data, kOneShotCeilingLin * 0.995f);
+}
 
 struct Rng {
   mutable std::mt19937 gen;
@@ -121,7 +172,6 @@ std::vector<float> MemphisPhonkEngine::cassetteFx(std::vector<float> audio, floa
     }
   }
   filterLowpass(audio, lpfCutoff, 2);
-  normalizePeak(audio, 0.89f);
   return audio;
 }
 
@@ -143,7 +193,9 @@ std::vector<float> MemphisPhonkEngine::generateKick(float duration, float startF
     const float amp = std::exp(-t * 5.5f);
     kick[static_cast<size_t>(i)] = (body + click) * amp;
   }
-  return cassetteFx(std::move(kick), 3.2f, 12, settings_.hissLevel, 7500.0f);
+  auto out = cassetteFx(std::move(kick), 3.2f, 12, settings_.hissLevel, 7500.0f);
+  finalizeOneShot(out, sampleRate_);
+  return out;
 }
 
 std::vector<float> MemphisPhonkEngine::generateSnare(float duration, float toneFreq) const {
@@ -171,7 +223,9 @@ std::vector<float> MemphisPhonkEngine::generateSnare(float duration, float toneF
     const float wires = noise[static_cast<size_t>(i)] * std::exp(-t * 12.0f * decayScale);
     snare[static_cast<size_t>(i)] = body * 0.65f + wires * 0.85f;
   }
-  return cassetteFx(std::move(snare), 2.8f, 12, settings_.hissLevel, 9000.0f);
+  auto out = cassetteFx(std::move(snare), 2.8f, 12, settings_.hissLevel, 9000.0f);
+  finalizeOneShot(out, sampleRate_);
+  return out;
 }
 
 std::vector<float> MemphisPhonkEngine::generateHihat(float duration, bool openHat) const {
@@ -199,7 +253,9 @@ std::vector<float> MemphisPhonkEngine::generateHihat(float duration, bool openHa
     const float decay = openHat ? 7.5f : 48.0f;
     hat[i] *= std::exp(-t * decay);
   }
-  return cassetteFx(std::move(hat), 2.0f, 12, settings_.hissLevel, 11000.0f);
+  auto out = cassetteFx(std::move(hat), 2.0f, 12, settings_.hissLevel, 11000.0f);
+  finalizeOneShot(out, sampleRate_);
+  return out;
 }
 
 std::vector<float> MemphisPhonkEngine::generateCowbell(float duration, float rootFreq) const {
@@ -217,7 +273,9 @@ std::vector<float> MemphisPhonkEngine::generateCowbell(float duration, float roo
     const float t = static_cast<float>(i) / static_cast<float>(sampleRate_);
     bell[i] *= std::exp(-t * 9.5f);
   }
-  return cassetteFx(std::move(bell), 2.6f, 12, settings_.hissLevel, 8000.0f);
+  auto out = cassetteFx(std::move(bell), 2.6f, 12, settings_.hissLevel, 8000.0f);
+  finalizeOneShot(out, sampleRate_);
+  return out;
 }
 
 std::vector<float> MemphisPhonkEngine::generateDrumLoop(float bpm, int bars, float swing,

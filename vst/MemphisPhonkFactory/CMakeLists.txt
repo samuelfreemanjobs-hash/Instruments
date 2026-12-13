@@ -73,3 +73,19 @@ target_link_libraries(MemphisPhonkEngineTests
         juce::juce_audio_utils
         juce::juce_core)
 add_test(NAME MemphisPhonkEngineContracts COMMAND MemphisPhonkEngineTests)
+
+juce_add_console_app(MemphisPhonkEliteMeasure PRODUCT_NAME "MemphisPhonkEliteMeasure")
+target_sources(MemphisPhonkEliteMeasure PRIVATE tools/EliteMeasure.cpp)
+target_include_directories(MemphisPhonkEliteMeasure PRIVATE
+    ${SHARED_DSP_DIR}
+    ${CMAKE_CURRENT_SOURCE_DIR}/Source)
+target_compile_definitions(MemphisPhonkEliteMeasure PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+foreach(_flag IN ITEMS INTERPROCEDURAL_OPTIMIZATION INTERPROCEDURAL_OPTIMIZATION_RELEASE)
+  set_target_properties(MemphisPhonkEliteMeasure PROPERTIES ${_flag} FALSE)
+endforeach()
+target_sources(MemphisPhonkEliteMeasure PRIVATE Source/Dsp/MemphisPhonkEngine.cpp)
+target_link_libraries(MemphisPhonkEliteMeasure
+    PRIVATE
+        juce::juce_audio_formats
+        juce::juce_core)
+add_test(NAME MemphisPhonkEliteMeasureSmoke COMMAND MemphisPhonkEliteMeasure)
