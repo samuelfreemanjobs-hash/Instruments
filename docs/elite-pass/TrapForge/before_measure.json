@@ -1,0 +1,18 @@
+{
+  "tag": "before",
+  "sample_rate_hz": 48000,
+  "buffer": 512,
+  "kick_peak_dbfs": 1.08701,
+  "kick_max_sample_jump": 0.167329,
+  "kick_alias_above_8k_vs_fund_db": -75.1906,
+  "glide_max_sample_jump": 0.00925618,
+  "glide_alias_above_6k_vs_fund_db": -51.7372,
+  "snare_alias_above_4k_norm_db": -0.386554,
+  "offline_render_ns_per_voice": 1280870.0,
+  "estimated_cpu_pct_48k_512_one_voice": 12.0081,
+  "tx_drive_applied_in_render": 0,
+  "glide_end_window_max_jump": 0.009003162384033203,
+  "legacy_glide_dfdt_jump_hz_per_s": 0.732422,
+  "glide_end_window_max_jump_normalized": 0.010957360251727376,
+  "smooth_glide_analytic_dfdt_jump_hz_per_s": 429.0
+}

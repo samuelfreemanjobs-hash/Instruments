@@ -52,3 +52,14 @@ target_compile_definitions (TrapForgeTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_C
 target_compile_features (TrapForgeTests PRIVATE cxx_std_20)
 
 add_test (NAME TrapForgeSmoke COMMAND TrapForgeTests)
+
+add_executable (TrapForgeEliteMeasure
+    Tools/TrapForgeEliteMeasureMain.cpp
+    Source/TrapForgePreset.cpp
+    Source/DrumRender.cpp
+    Source/EliteMetrics.cpp
+)
+target_include_directories (TrapForgeEliteMeasure PRIVATE Source)
+target_link_libraries (TrapForgeEliteMeasure PRIVATE juce::juce_audio_formats juce::juce_dsp)
+target_compile_definitions (TrapForgeEliteMeasure PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_compile_features (TrapForgeEliteMeasure PRIVATE cxx_std_20)
