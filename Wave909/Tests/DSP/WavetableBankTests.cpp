@@ -9,9 +9,16 @@
 #include <iostream>
 #include <vector>
 
+static wave909::dsp::WavetableBank& unitTestBank()
+{
+    // Mip tables are ~2.5 MiB — too large for default Windows thread stacks in this exe.
+    static wave909::dsp::WavetableBank bank;
+    return bank;
+}
+
 int main()
 {
-    wave909::dsp::WavetableBank bank;
+    auto& bank = unitTestBank();
     bank.rebuild();
 
     const auto& t0 = bank.getTable (0);
