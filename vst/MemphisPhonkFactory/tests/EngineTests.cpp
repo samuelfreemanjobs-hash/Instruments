@@ -55,6 +55,7 @@ int main() {
 
   const auto loop = engine.generateDrumLoop(opts.primaryBpm, opts.bars, opts.swing, opts.pattern);
   EXPECT(loop.size() > 44100, "loop should be at least one second");
+  EXPECT(peak(loop) <= kCeilingLin + 1.0e-4f, "drum loop peak <= -0.5 dBFS ceiling");
 
   const juce::File tmp = juce::File::getSpecialLocation(juce::File::tempDirectory)
                              .getChildFile("memphis_phonk_test");

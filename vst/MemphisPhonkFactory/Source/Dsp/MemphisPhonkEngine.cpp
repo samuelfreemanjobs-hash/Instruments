@@ -172,6 +172,7 @@ std::vector<float> MemphisPhonkEngine::cassetteFx(std::vector<float> audio, floa
     }
   }
   filterLowpass(audio, lpfCutoff, 2);
+  normalizePeakLocal(audio, kOneShotCeilingLin * 0.995f);
   return audio;
 }
 

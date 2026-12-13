@@ -62,9 +62,11 @@
       "target_end_hz": 44.0,
       "error_hz": 6.85
     },
+    "loop_2bar_140_peak_dbfs": -0.5435,
     "cpu_percent_per_loop_48k": {
       "offline_generate_ms_per_2bar_loop": 19.91,
-      "cpu_percent": 0.145
+      "cpu_percent": 0.58,
+      "note": "duration from rendered sample count at 48 kHz (not step-grid estimate)"
     }
   },
   "claims": {

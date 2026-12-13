@@ -90,6 +90,24 @@ std::vector<float> fftMag(const std::vector<float> &in) {
   for (int i = 0; i < n; ++i) {
     re[static_cast<size_t>(i)] = in[static_cast<size_t>(i)] * win[static_cast<size_t>(i)];
   }
+  auto bitReverse = [](int x, int bits) {
+    int y = 0;
+    for (int i = 0; i < bits; ++i) {
+      y = (y << 1) | (x & 1);
+      x >>= 1;
+    }
+    return y;
+  };
+  const int bits = static_cast<int>(std::log2(static_cast<double>(n)));
+  std::vector<float> re2(static_cast<size_t>(n));
+  std::vector<float> im2(static_cast<size_t>(n));
+  for (int i = 0; i < n; ++i) {
+    const int j = bitReverse(i, bits);
+    re2[static_cast<size_t>(j)] = re[static_cast<size_t>(i)];
+    im2[static_cast<size_t>(j)] = im[static_cast<size_t>(i)];
+  }
+  re = std::move(re2);
+  im = std::move(im2);
   // Cooley-Tukey radix-2 DFT (n must be power of 2)
   for (int len = 2; len <= n; len <<= 1) {
     const float ang = -2.0f * static_cast<float>(kPi) / static_cast<float>(len);
@@ -263,8 +281,10 @@ int main(int argc, char **argv) {
   const auto t1 = std::chrono::steady_clock::now();
   const double genMs =
       std::chrono::duration<double, std::milli>(t1 - t0).count() / static_cast<double>(kLoopIters);
-  const double realtimeSec = 2.0 * 4.0 * (60.0 / 140.0) * 16.0 / 4.0; // 2 bars at 140
+  const auto probeLoop = engine.generateDrumLoop(140.0f, 2, 0.12f, DrumPattern::memphisClassic());
+  const double realtimeSec = static_cast<double>(probeLoop.size()) / sr;
   const double cpuPercent = (genMs / 1000.0) / realtimeSec * 100.0;
+  const float loopPeakDbfs = toDbfs(peakAbs(probeLoop));
 
   if (!outDir.empty()) {
     const float trimPeak = kCeilingLin * 0.995f;
@@ -314,7 +334,8 @@ int main(int argc, char **argv) {
                            ",\"target_end_hz\":" + std::to_string(kickTargetEnd) +
                            ",\"error_hz\":" + std::to_string(kickPitchErrHz) + "}," +
                            "\"kick_export_peak_spread_db\":" + std::to_string(kickPeakSpreadDb) +
-                           "," + "\"cpu_percent_per_loop_48k\":{" +
+                           ",\"loop_2bar_140_peak_dbfs\":" + std::to_string(loopPeakDbfs) + "," +
+                           "\"cpu_percent_per_loop_48k\":{" +
                            "\"buffer_equivalent_samples\":512," +
                            "\"offline_generate_ms\":" + std::to_string(genMs) + "," +
                            "\"cpu_percent\":" + std::to_string(cpuPercent) + "}" + "}";
