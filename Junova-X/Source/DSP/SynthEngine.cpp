@@ -236,23 +236,42 @@ int SynthEngine::findFreeVoice() noexcept
     if (params_.measurementLegacyVoiceSteal)
         return 0;
 
-    int stealIdx = 0;
-    float stealScore = 1.0e9f;
-    for (int i = 0; i < limit; ++i)
+    auto considerSteal = [&] (bool releaseTailOnly)
     {
-        const auto& v = voices_[static_cast<std::size_t> (i)];
-        float score = v.ampEnv.getCurrentLevel();
-        if (! v.keyDown)
-            score *= 0.35f;
-        const auto& cur = voices_[static_cast<std::size_t> (stealIdx)];
-        if (score < stealScore
-            || (std::abs (score - stealScore) < 1.0e-4f && v.voiceAge > cur.voiceAge))
+        int best = -1;
+        float bestScore = 1.0e9f;
+        for (int i = 0; i < limit; ++i)
         {
-            stealScore = score;
-            stealIdx = i;
+            const auto& v = voices_[static_cast<std::size_t> (i)];
+            if (v.note < 0)
+                continue;
+            if (releaseTailOnly && v.keyDown)
+                continue;
+            float score = v.ampEnv.getCurrentLevel();
+            if (! v.keyDown)
+                score *= 0.12f;
+            if (best < 0)
+            {
+                best = i;
+                bestScore = score;
+                continue;
+            }
+            const auto& cur = voices_[static_cast<std::size_t> (best)];
+            if (score < bestScore
+                || (std::abs (score - bestScore) < 1.0e-4f && v.voiceAge < cur.voiceAge))
+            {
+                bestScore = score;
+                best = i;
+            }
         }
-    }
-    return stealIdx;
+        return best;
+    };
+
+    if (const int releaseVictim = considerSteal (true); releaseVictim >= 0)
+        return releaseVictim;
+    if (const int anyVictim = considerSteal (false); anyVictim >= 0)
+        return anyVictim;
+    return 0;
 }
 
 int SynthEngine::findVoiceForNote (int note) noexcept
@@ -278,6 +297,9 @@ void SynthEngine::startVoice (Voice& v, int note, float velocity, bool retrigger
         v.frequency = target;
     }
     const int prevNote = v.note;
+    const bool sameNoteRetrig = retrigger && note == prevNote;
+    const bool polySteal = prevNote >= 0 && ! sameNoteRetrig;
+
     v.note = note;
     v.keyDown = true;
     v.voiceAge = ++nextVoiceAge_;
@@ -285,13 +307,14 @@ void SynthEngine::startVoice (Voice& v, int note, float velocity, bool retrigger
     v.ladder1x.reset();
     v.ladder2x.reset();
     v.ladder4x.reset();
-    const bool sameNoteRetrig = retrigger && note == prevNote;
+
     if (! sameNoteRetrig)
     {
         v.phase = 0.0;
         v.subPhase = 0.0;
         v.lastOscSample = 0.0f;
     }
+
     v.ampEnv.noteOn();
     v.filtEnv.noteOn();
     monoActiveNote_ = note;
@@ -562,7 +585,8 @@ float SynthEngine::renderVoiceSample (Voice& v, float lfo, float smCutoff, float
                                 : v.ampEnv.getNextSample();
     const bool filterOnly = ! params_.dcoSawOn && ! params_.dcoPulseOn && ! params_.dcoSubOn;
     const float voiceTrim = filterOnly ? (0.22f + res * 0.18f) : 0.105f;
-    return filtered * gateOrEnv * voiceTrim;
+    float out = filtered * gateOrEnv * voiceTrim;
+    return out;
 }
 
 void SynthEngine::render (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi) noexcept

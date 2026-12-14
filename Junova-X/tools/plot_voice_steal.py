@@ -51,7 +51,7 @@ def main() -> int:
     axes[0].grid(True, alpha=0.25)
     axes[0].legend(loc="upper right")
 
-    axes[1].plot(t, a[i0 : i0 + win], color="#4ecdc4", linewidth=0.9, label="after (quietest steal + fade)")
+    axes[1].plot(t, a[i0 : i0 + win], color="#4ecdc4", linewidth=0.9, label="after (oldest-voice steal policy)")
     axes[1].set_xlabel("Time (ms from steal)")
     axes[1].set_ylabel("Amplitude")
     axes[1].grid(True, alpha=0.25)
