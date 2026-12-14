@@ -43,3 +43,11 @@ target_link_libraries(XDPatchArchitect
         juce::juce_recommended_config_flags
         juce::juce_recommended_lto_flags
         juce::juce_recommended_warning_flags)
+
+enable_testing()
+add_executable(XDPatchArchitectProcessorTests tests/ProcessorTests.cpp)
+target_link_libraries(XDPatchArchitectProcessorTests
+    PRIVATE
+        XDPatchArchitect
+        juce::juce_audio_utils)
+add_test(NAME XDPatchArchitectProcessorContracts COMMAND XDPatchArchitectProcessorTests)

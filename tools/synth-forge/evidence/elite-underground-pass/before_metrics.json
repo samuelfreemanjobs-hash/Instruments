@@ -1,0 +1,15 @@
+{
+  "phase": "baseline_before_elite_pass",
+  "factory_bank_presets": 0,
+  "zen_profile_count": 5,
+  "xd_profile_count": 5,
+  "archetype_count": 6,
+  "trap_prompt_routing": {
+    "prompts_tested": 6,
+    "correct_trap_phonk_routing": 1,
+    "notes": "808/pad/cowbell/pluck prompts misrouted to phonk_reese, luxury_west_coast, or generic"
+  },
+  "preview_f0_hz": 220,
+  "category_aware_preview": false,
+  "spectral_gate_categories": 0
+}

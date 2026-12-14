@@ -1,0 +1,62 @@
+{
+  "demos": [
+    {
+      "category": "dark_trap_pad",
+      "name": "FRG Dark Trap Pad 01",
+      "wav": "demo_dark_trap_pad.wav",
+      "peak_dbfs": -10.573,
+      "centroid_hz": 131.1
+    },
+    {
+      "category": "memphis_lead",
+      "name": "FRG Memphis Lead 01",
+      "wav": "demo_memphis_lead.wav",
+      "peak_dbfs": -6.054,
+      "centroid_hz": 885.8
+    },
+    {
+      "category": "phonk_cowbell",
+      "name": "FRG Phonk Cowbell 01",
+      "wav": "demo_phonk_cowbell.wav",
+      "peak_dbfs": -4.188,
+      "centroid_hz": 6494.8
+    },
+    {
+      "category": "phonk_reese",
+      "name": "UG Phonk Reese 01",
+      "wav": "demo_phonk_reese.wav",
+      "peak_dbfs": -20.9,
+      "centroid_hz": 5123.0
+    },
+    {
+      "category": "sub_808",
+      "name": "FRG Sub 808 01",
+      "wav": "demo_sub_808.wav",
+      "peak_dbfs": -9.187,
+      "centroid_hz": 56.9
+    },
+    {
+      "category": "xd_dark_trap_pad",
+      "name": "UG Dark Trap Pa 01",
+      "wav": "demo_xd_dark_trap_pad.wav",
+      "peak_dbfs": -12.93,
+      "centroid_hz": 130.9
+    },
+    {
+      "category": "xd_phonk_cowbell",
+      "name": "UG Phonk Cowbel 01",
+      "wav": "demo_xd_phonk_cowbell.wav",
+      "peak_dbfs": -6.265,
+      "centroid_hz": 7035.0
+    },
+    {
+      "category": "xd_trap_808",
+      "name": "UG Trap 808 01",
+      "wav": "demo_xd_trap_808.wav",
+      "peak_dbfs": -12.257,
+      "centroid_hz": 57.9
+    }
+  ],
+  "full_bank_preview_ms": 42.35,
+  "elapsed_ms": 61.51
+}

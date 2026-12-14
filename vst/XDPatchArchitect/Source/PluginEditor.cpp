@@ -1,8 +1,8 @@
 #include "PluginEditor.h"
 
 namespace {
-constexpr juce::Colour kBg{0xff121212};
-constexpr juce::Colour kAccent{0xffff5500};
+const juce::Colour kBg{0xff121212};
+const juce::Colour kAccent{0xffff5500};
 } // namespace
 
 XDPatchArchitectAudioProcessorEditor::XDPatchArchitectAudioProcessorEditor(XDPatchArchitectAudioProcessor &p)

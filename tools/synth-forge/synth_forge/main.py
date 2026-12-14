@@ -218,7 +218,16 @@ def librarian_zen_batch(req: ZenForgeBatchRequest) -> Response:
 @app.get("/api/librarian/profiles")
 def librarian_profiles() -> dict[str, object]:
     return {
-        "minilogue_xd": ["xd_bass", "xd_pad", "xd_pluck", "xd_lead", "xd_scifi_fx"],
+        "minilogue_xd": [
+            "xd_bass",
+            "xd_trap_808",
+            "xd_dark_trap_pad",
+            "xd_phonk_cowbell",
+            "xd_pad",
+            "xd_pluck",
+            "xd_lead",
+            "xd_scifi_fx",
+        ],
         "zenology": list(ZEN_PROFILES.keys()),
     }
 

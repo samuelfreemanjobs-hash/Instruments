@@ -1,0 +1,173 @@
+{
+  "bank_path": "/agent/repos/Instruments/tools/synth-forge/synth_forge/data/factory/underground_bank.json",
+  "preset_count": 116,
+  "structural_audit": {
+    "preset_count": 116,
+    "counts_by_category": {
+      "xd_trap_808": 16,
+      "xd_dark_trap_pad": 12,
+      "xd_phonk_cowbell": 10,
+      "xd_pluck": 10,
+      "phonk_reese": 10,
+      "sub_808": 16,
+      "dark_trap_pad": 12,
+      "phonk_cowbell": 10,
+      "memphis_lead": 10,
+      "fm_pluck": 10
+    },
+    "counts_by_synth": {
+      "minilogue_xd": 58,
+      "zenology": 58
+    },
+    "exact_duplicate_hashes": 0,
+    "near_duplicate_pairs_same_category": 0,
+    "parameter_range_violations": 0,
+    "range_violation_samples": [],
+    "target_slots": {
+      "minilogue_xd:xd_trap_808": 16,
+      "minilogue_xd:xd_dark_trap_pad": 12,
+      "minilogue_xd:xd_phonk_cowbell": 10,
+      "minilogue_xd:xd_pluck": 10,
+      "minilogue_xd:phonk_reese": 10,
+      "zenology:sub_808": 16,
+      "zenology:dark_trap_pad": 12,
+      "zenology:phonk_cowbell": 10,
+      "zenology:memphis_lead": 10,
+      "zenology:fm_pluck": 10
+    },
+    "achieved_slots": {
+      "minilogue_xd:xd_trap_808": 16,
+      "minilogue_xd:xd_dark_trap_pad": 12,
+      "minilogue_xd:xd_phonk_cowbell": 10,
+      "minilogue_xd:xd_pluck": 10,
+      "minilogue_xd:phonk_reese": 10,
+      "zenology:sub_808": 16,
+      "zenology:dark_trap_pad": 12,
+      "zenology:phonk_cowbell": 10,
+      "zenology:memphis_lead": 10,
+      "zenology:fm_pluck": 10
+    },
+    "missing_slots": [],
+    "ok": true
+  },
+  "preview_audit": {
+    "categories_tested": 10,
+    "failures": 0,
+    "rows": [
+      {
+        "category": "xd_trap_808",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -12.26,
+        "centroid_hz": 57.8
+      },
+      {
+        "category": "xd_dark_trap_pad",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -9.59,
+        "centroid_hz": 130.8
+      },
+      {
+        "category": "xd_phonk_cowbell",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -6.27,
+        "centroid_hz": 7068.9
+      },
+      {
+        "category": "xd_pluck",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -7.33,
+        "centroid_hz": 444.1
+      },
+      {
+        "category": "phonk_reese",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -20.9,
+        "centroid_hz": 5164.0
+      },
+      {
+        "category": "sub_808",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -9.19,
+        "centroid_hz": 56.9
+      },
+      {
+        "category": "dark_trap_pad",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -8.42,
+        "centroid_hz": 131.0
+      },
+      {
+        "category": "phonk_cowbell",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -4.19,
+        "centroid_hz": 6452.9
+      },
+      {
+        "category": "memphis_lead",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -6.05,
+        "centroid_hz": 885.8
+      },
+      {
+        "category": "fm_pluck",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -5.65,
+        "centroid_hz": 481.7
+      }
+    ],
+    "ok": true
+  },
+  "prompt_routing": {
+    "prompts_tested": 6,
+    "routing_improved_count": 5,
+    "rows": [
+      {
+        "prompt": "trap 808 sub bass",
+        "category": "xd_trap_808",
+        "legacy_category": "phonk_reese",
+        "improved": true
+      },
+      {
+        "prompt": "dark trap pad underground",
+        "category": "xd_dark_trap_pad",
+        "legacy_category": "luxury_west_coast",
+        "improved": true
+      },
+      {
+        "prompt": "phonk cowbell lead memphis",
+        "category": "xd_phonk_cowbell",
+        "legacy_category": "phonk_reese",
+        "improved": true
+      },
+      {
+        "prompt": "phonk reese drift bass",
+        "category": "phonk_reese",
+        "legacy_category": "phonk_reese",
+        "improved": false
+      },
+      {
+        "prompt": "underground hip hop pluck",
+        "category": "xd_pluck",
+        "legacy_category": "generic",
+        "improved": true
+      },
+      {
+        "prompt": "memphis phonk bell",
+        "category": "xd_phonk_cowbell",
+        "legacy_category": "phonk_reese",
+        "improved": true
+      }
+    ]
+  },
+  "elapsed_ms": 38.74
+}
