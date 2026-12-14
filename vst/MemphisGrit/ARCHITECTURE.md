@@ -15,8 +15,13 @@ VST3: `vst/MemphisGrit/build/MemphisGrit_artefacts/Release/VST3/Memphis Grit.vst
 
 ```
 Input → (bypass? gain/ceiling only)
-     → MemphisGritDsp: mid emphasis → drive → quantize → hold-decimate → mix → output trim
+     → MemphisGritDsp: mid emphasis → **4× polyphase IIR oversampled** tanh drive → quantize → hold-decimate → mix → output trim
 ```
+
+## Realtime / latency
+
+- Reported plugin latency = JUCE `dsp::Oversampling` 4× path (host PDC).
+- No allocation on `processBlock`; bit-crush and decimation run at base rate.
 
 ## Modules
 

@@ -50,6 +50,7 @@ int main() {
 
   MemphisGritAudioProcessor proc;
   proc.prepareToPlay(kSr, kBlock);
+  expect(proc.getLatencySamples() > 0, "reports oversampling latency");
 
   // Bypass passes (with output trim only).
   {
