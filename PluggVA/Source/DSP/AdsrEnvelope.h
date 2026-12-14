@@ -11,7 +11,11 @@ class AdsrEnvelope final
 public:
     enum class Stage { idle, attack, decay, sustain, release };
 
-    void setSampleRate (double sr) noexcept { sampleRate_ = sr > 0.0 ? sr : 44100.0; }
+    void setSampleRate (double sr) noexcept
+    {
+        sampleRate_ = sr > 0.0 ? sr : 44100.0;
+        updateCoeffs();
+    }
 
     void setParams (float a, float d, float s, float r) noexcept
     {
@@ -19,6 +23,7 @@ public:
         decaySec_ = std::max (0.001f, d);
         sustain_ = std::clamp (s, 0.0f, 1.0f);
         releaseSec_ = std::max (0.001f, r);
+        updateCoeffs();
     }
 
     void noteOn() noexcept { stage_ = Stage::attack; }
@@ -42,16 +47,16 @@ public:
         switch (stage_)
         {
             case Stage::attack:
-                level_ += 1.0f / (attackSec_ * static_cast<float> (sampleRate_));
-                if (level_ >= 1.0f)
+                level_ += (1.0f - level_) * attackCoeff_;
+                if (level_ >= 0.9995f)
                 {
                     level_ = 1.0f;
                     stage_ = Stage::decay;
                 }
                 break;
             case Stage::decay:
-                level_ -= (1.0f - sustain_) / (decaySec_ * static_cast<float> (sampleRate_));
-                if (level_ <= sustain_)
+                level_ += (sustain_ - level_) * decayCoeff_;
+                if (std::abs (level_ - sustain_) < 1.0e-4f)
                 {
                     level_ = sustain_;
                     stage_ = Stage::sustain;
@@ -60,8 +65,8 @@ public:
             case Stage::sustain:
                 break;
             case Stage::release:
-                level_ -= sustain_ / (releaseSec_ * static_cast<float> (sampleRate_));
-                if (level_ <= 0.0f)
+                level_ += (0.0f - level_) * releaseCoeff_;
+                if (level_ <= 1.0e-5f)
                 {
                     level_ = 0.0f;
                     stage_ = Stage::idle;
@@ -75,11 +80,25 @@ public:
     }
 
 private:
+    void updateCoeffs() noexcept
+    {
+        const auto tauCoeff = [this] (float seconds) noexcept {
+            seconds = std::max (0.001f, seconds);
+            return 1.0f - std::exp (-1.0f / (seconds * static_cast<float> (sampleRate_)));
+        };
+        attackCoeff_ = tauCoeff (attackSec_);
+        decayCoeff_ = tauCoeff (decaySec_);
+        releaseCoeff_ = tauCoeff (releaseSec_);
+    }
+
     double sampleRate_ = 44100.0;
     float attackSec_ = 0.01f;
     float decaySec_ = 0.2f;
     float sustain_ = 0.8f;
     float releaseSec_ = 0.4f;
+    float attackCoeff_ = 0.01f;
+    float decayCoeff_ = 0.01f;
+    float releaseCoeff_ = 0.01f;
     float level_ = 0.0f;
     Stage stage_ = Stage::idle;
 };

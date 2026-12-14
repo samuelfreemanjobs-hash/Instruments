@@ -22,6 +22,10 @@ jobs:
       - name: Configure (Ninja Release)
         run: cmake -B build -G Ninja -DCMAKE_BUILD_TYPE=Release -DINSTRUMENTS_ENABLE_CLAP=OFF
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
       - name: Build VST3 plugins
         run: >
           cmake --build build --parallel
@@ -29,12 +33,9 @@ jobs:
 
       - name: Factory preset smoke tests
         run: |
-          cmake --build build --target PluggVATests Wave9090Tests
+          pip install numpy
+          cmake --build build --target PluggVATests PluggVAEliteMeasurements Wave9090Tests
           ctest --test-dir build -R "PluggVA|Wave9090" --output-on-failure
-
-      - uses: actions/setup-python@v5
-        with:
-          python-version: "3.12"
 
       - name: Install pluginval (Windows)
         shell: pwsh

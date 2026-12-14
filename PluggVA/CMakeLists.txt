@@ -53,3 +53,18 @@ target_include_directories (PluggVATests PRIVATE Source)
 target_compile_features (PluggVATests PRIVATE cxx_std_20)
 
 add_test (NAME PluggVAOscillator COMMAND PluggVATests)
+
+add_executable (PluggVAEliteMeasurements Tests/DSP/EliteMeasurements.cpp
+    Source/Presets/FactoryPresets.cpp
+    Source/Presets/ActiveAgentSeeds.cpp
+)
+
+target_include_directories (PluggVAEliteMeasurements PRIVATE Source)
+target_compile_features (PluggVAEliteMeasurements PRIVATE cxx_std_20)
+
+add_test (NAME PluggVAEliteMeasurements COMMAND PluggVAEliteMeasurements
+    ${CMAKE_CURRENT_SOURCE_DIR}/Docs/elite-pass)
+
+add_test (NAME PluggVAElitePassVerify COMMAND python3
+    ${CMAKE_CURRENT_SOURCE_DIR}/../scripts/pluggva/verify_elite_pass.py)
+set_tests_properties (PluggVAElitePassVerify PROPERTIES DEPENDS PluggVAEliteMeasurements)

@@ -1,0 +1,468 @@
+#include "DSP/OversampledDrive.h"
+#include "DSP/PolyBlepOscillator.h"
+#include "DSP/ZdfLowpass.h"
+#include "Engine/SynthEngine.h"
+#include "Engine/SynthParams.h"
+#include "Presets/FactoryPresets.h"
+
+#include <algorithm>
+#include <array>
+#include <chrono>
+#include <complex>
+#include <cmath>
+#include <cstdlib>
+#include <fstream>
+#include <iostream>
+#include <string>
+#include <vector>
+
+namespace
+{
+
+constexpr double kSr = 44100.0;
+constexpr int kFftSize = 65536;
+
+float midiToHz (int note) noexcept
+{
+    return static_cast<float> (440.0 * std::pow (2.0, (note - 69) / 12.0));
+}
+
+void applyPeakCeiling (std::vector<float>& mono, float ceilingDbFs) noexcept
+{
+    float peak = 0.0f;
+    for (float s : mono)
+        peak = std::max (peak, std::abs (s));
+  if (peak <= 1.0e-9f)
+        return;
+
+    const float ceiling = std::pow (10.0f, ceilingDbFs / 20.0f);
+    const float gain = std::min (1.0f, ceiling / peak);
+    if (gain < 1.0f)
+        for (float& s : mono)
+            s *= gain;
+}
+
+void writeMonoWav (const std::string& path, const std::vector<float>& mono, double sr)
+{
+    std::ofstream out (path, std::ios::binary);
+    if (! out)
+        throw std::runtime_error ("cannot write wav: " + path);
+
+    const uint32_t numSamples = static_cast<uint32_t> (mono.size());
+    const uint16_t channels = 1;
+    const uint16_t bits = 16;
+    const uint32_t byteRate = static_cast<uint32_t> (sr) * channels * bits / 8;
+    const uint16_t blockAlign = channels * bits / 8;
+    const uint32_t dataSize = numSamples * blockAlign;
+    const uint32_t chunkSize = 36 + dataSize;
+
+    out.write ("RIFF", 4);
+    out.write (reinterpret_cast<const char*> (&chunkSize), 4);
+    out.write ("WAVE", 4);
+    out.write ("fmt ", 4);
+    const uint32_t fmtSize = 16;
+    const uint16_t format = 1;
+    out.write (reinterpret_cast<const char*> (&fmtSize), 4);
+    out.write (reinterpret_cast<const char*> (&format), 2);
+    out.write (reinterpret_cast<const char*> (&channels), 2);
+    const uint32_t srU = static_cast<uint32_t> (sr);
+    out.write (reinterpret_cast<const char*> (&srU), 4);
+    out.write (reinterpret_cast<const char*> (&byteRate), 4);
+    out.write (reinterpret_cast<const char*> (&blockAlign), 2);
+    out.write (reinterpret_cast<const char*> (&bits), 2);
+    out.write ("data", 4);
+    out.write (reinterpret_cast<const char*> (&dataSize), 4);
+
+    for (float s : mono)
+    {
+        const int16_t v = static_cast<int16_t> (std::clamp (s, -1.0f, 1.0f) * 32767.0f);
+        out.write (reinterpret_cast<const char*> (&v), 2);
+    }
+}
+
+std::vector<double> magnitudeSpectrum (const std::vector<float>& mono)
+{
+    std::vector<double> windowed (kFftSize, 0.0);
+    const int start = std::max (0, static_cast<int> (mono.size()) - kFftSize);
+    for (int i = 0; i < kFftSize; ++i)
+    {
+        const int idx = start + i;
+        const float x = (idx >= 0 && idx < static_cast<int> (mono.size())) ? mono[static_cast<std::size_t> (idx)] : 0.0f;
+        const double w = 0.5 * (1.0 - std::cos (6.283185307 * static_cast<double> (i) / static_cast<double> (kFftSize - 1)));
+        windowed[static_cast<std::size_t> (i)] = x * w;
+    }
+
+    std::vector<double> re (windowed), im (windowed.size(), 0.0);
+    const int n = kFftSize;
+    for (int len = 2; len <= n; len <<= 1)
+    {
+        const double ang = -6.283185307 / static_cast<double> (len);
+        const std::complex<double> wlen { std::cos (ang), std::sin (ang) };
+        for (int i = 0; i < n; i += len)
+        {
+            std::complex<double> w { 1.0, 0.0 };
+            for (int j = 0; j < len / 2; ++j)
+            {
+                const auto u = std::complex<double> (re[static_cast<std::size_t> (i + j)], im[static_cast<std::size_t> (i + j)]);
+                const auto v = std::complex<double> (re[static_cast<std::size_t> (i + j + len / 2)], im[static_cast<std::size_t> (i + j + len / 2)]) * w;
+                re[static_cast<std::size_t> (i + j)] = (u + v).real();
+                im[static_cast<std::size_t> (i + j)] = (u + v).imag();
+                re[static_cast<std::size_t> (i + j + len / 2)] = (u - v).real();
+                im[static_cast<std::size_t> (i + j + len / 2)] = (u - v).imag();
+                w *= wlen;
+            }
+        }
+    }
+
+    std::vector<double> mag (re.size() / 2, 0.0);
+    for (std::size_t i = 0; i < mag.size(); ++i)
+        mag[i] = std::sqrt (re[i] * re[i] + im[i] * im[i]);
+    return mag;
+}
+
+double binToHz (std::size_t bin) noexcept
+{
+    return static_cast<double> (bin) * kSr / static_cast<double> (kFftSize);
+}
+
+double harmonicAliasRatioDb (const std::vector<double>& mag, float f0Hz, int maxHarmonic = 18) noexcept
+{
+    double harmonicPeak = 1e-12;
+    double aliasPeak = 1e-12;
+    for (std::size_t bin = 1; bin < mag.size(); ++bin)
+    {
+        const double hz = binToHz (bin);
+        if (hz < 40.0 || hz > kSr * 0.48)
+            continue;
+
+        bool nearHarmonic = false;
+        for (int h = 1; h <= maxHarmonic; ++h)
+        {
+            const double target = static_cast<double> (f0Hz) * static_cast<double> (h);
+            if (std::abs (hz - target) / std::max (target, 1.0) < 0.03)
+            {
+                nearHarmonic = true;
+                break;
+            }
+        }
+
+        if (nearHarmonic)
+            harmonicPeak = std::max (harmonicPeak, mag[bin]);
+        else
+            aliasPeak = std::max (aliasPeak, mag[bin]);
+    }
+    return 20.0 * std::log10 (harmonicPeak / aliasPeak);
+}
+
+double inharmonicSuppressionDb (const std::vector<double>& mag, float f0Hz, int maxHarmonic = 18) noexcept
+{
+    const double f0 = std::max (20.0, static_cast<double> (f0Hz));
+    double harmonicPeakDb = -200.0;
+    double worstSpurDb = -200.0;
+
+    for (std::size_t bin = 1; bin < mag.size(); ++bin)
+    {
+        const double hz = binToHz (bin);
+        if (hz < 40.0 || hz > kSr * 0.48)
+            continue;
+
+        const double db = 20.0 * std::log10 (mag[bin] + 1.0e-12);
+        bool nearHarmonic = false;
+        for (int h = 1; h <= maxHarmonic; ++h)
+        {
+            const double target = f0 * static_cast<double> (h);
+            const double rel = std::abs (hz - target) / std::max (target, 1.0);
+            if (rel < 0.025)
+            {
+                nearHarmonic = true;
+                harmonicPeakDb = std::max (harmonicPeakDb, db);
+                break;
+            }
+        }
+
+        if (! nearHarmonic)
+            worstSpurDb = std::max (worstSpurDb, db);
+    }
+
+    return harmonicPeakDb - worstSpurDb;
+}
+
+std::vector<float> renderDriveStress (bool legacyDrive)
+{
+    pluggva::dsp::PolyBlepOscillator osc;
+    pluggva::dsp::ZdfLowpass filter;
+    pluggva::dsp::OversampledDrive drive;
+
+    osc.prepare (kSr);
+    filter.prepare (kSr);
+
+    const float f0 = midiToHz (76); // E5 — hot trap lead register
+    osc.setFrequency (f0);
+
+    constexpr int kSamples = kFftSize + static_cast<int> (kSr * 0.25);
+    std::vector<float> mono (static_cast<std::size_t> (kSamples), 0.0f);
+
+    for (int i = 0; i < kSamples; ++i)
+    {
+        float s = osc.process (pluggva::Waveform::saw, 0.42f) * 0.85f;
+        s = filter.process (s, 0.92f, 0.12f);
+        if (legacyDrive)
+            s = pluggva::dsp::OversampledDrive::legacyProcess (s, 0.88f);
+        else
+            s = drive.process (s, 0.88f);
+        mono[static_cast<std::size_t> (i)] = s;
+    }
+
+    return mono;
+}
+
+std::vector<float> renderEnginePreset (const pluggva::SynthParams& params, int midiNote, double seconds)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (kSr, 512);
+    engine.setParams (params);
+    engine.noteOn (midiNote, 0.92f);
+
+    const int numSamples = static_cast<int> (seconds * kSr);
+    std::vector<float> mono (static_cast<std::size_t> (numSamples), 0.0f);
+    std::vector<float> dummyR (static_cast<std::size_t> (numSamples), 0.0f);
+    engine.render (mono.data(), dummyR.data(), numSamples);
+    return mono;
+}
+
+double cpuMicrosecondsPerSample (const pluggva::SynthParams& params, int voices, double seconds)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (kSr, 512);
+    engine.setParams (params);
+
+    for (int v = 0; v < voices; ++v)
+        engine.noteOn (48 + (v % 12), 0.85f);
+
+    const int numSamples = static_cast<int> (seconds * kSr);
+    std::vector<float> l (static_cast<std::size_t> (numSamples));
+    std::vector<float> r (static_cast<std::size_t> (numSamples));
+
+    auto t0 = std::chrono::steady_clock::now();
+    engine.render (l.data(), r.data(), numSamples);
+    auto t1 = std::chrono::steady_clock::now();
+    const double us = std::chrono::duration<double, std::micro> (t1 - t0).count();
+    return us / static_cast<double> (numSamples);
+}
+
+double noteOnClickDb (const pluggva::SynthParams& params, int midiNote)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (kSr, 512);
+    engine.setParams (params);
+    engine.noteOn (midiNote, 1.0f);
+
+    std::vector<float> mono (4096, 0.0f);
+    std::vector<float> r (4096, 0.0f);
+    engine.render (mono.data(), r.data(), 4096);
+
+    double maxJump = 0.0;
+    for (std::size_t i = 1; i < mono.size(); ++i)
+        maxJump = std::max (maxJump, static_cast<double> (std::abs (mono[i] - mono[i - 1])));
+    return 20.0 * std::log10 (maxJump + 1.0e-12);
+}
+
+double bandEnergy (const std::vector<float>& mono, int start, int end, double lowHz, double highHz)
+{
+    double sum = 0.0;
+    for (int i = start + 1; i < end; ++i)
+    {
+        const double x = static_cast<double> (mono[static_cast<std::size_t> (i)]
+                                              - mono[static_cast<std::size_t> (i - 1)]);
+        const double hz = kSr / 6.283185307; // crude HF proxy via differentiation
+        if (hz >= lowHz && hz <= highHz)
+            sum += x * x;
+    }
+    return sum;
+}
+
+double filterEnvZipperHfLfMarginDb (bool smoothCutoff)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (kSr, 512);
+    pluggva::SynthParams p {};
+    p.osc1Wave = pluggva::Waveform::saw;
+    p.osc1Level = 0.9f;
+    p.filterCutoff = 0.35f;
+    p.filterRes = 0.55f;
+    p.filtEnvAmt = 1.0f;
+    p.drive = 0.2f;
+    p.filtAttack = 0.001f;
+    p.filtDecay = 0.08f;
+    p.filtSustain = 0.0f;
+    p.filtRelease = 0.12f;
+    p.ampAttack = 0.001f;
+    p.ampDecay = 0.15f;
+    p.ampSustain = 0.0f;
+    p.ampRelease = 0.2f;
+    p.smoothFilterCutoff = smoothCutoff;
+    engine.setParams (p);
+    engine.noteOn (64, 1.0f);
+
+    const int n = static_cast<int> (kSr * 0.45);
+    std::vector<float> mono (static_cast<std::size_t> (n), 0.0f);
+    std::vector<float> r (static_cast<std::size_t> (n), 0.0f);
+    engine.render (mono.data(), r.data(), n);
+
+    const int s0 = static_cast<int> (kSr * 0.08);
+    const int s1 = static_cast<int> (kSr * 0.28);
+
+    const auto mag = magnitudeSpectrum (mono);
+    double lf = 0.0;
+    double hf = 0.0;
+    for (std::size_t bin = 1; bin < mag.size(); ++bin)
+    {
+        const double hz = binToHz (bin);
+        const double pwr = mag[bin] * mag[bin];
+        if (hz >= 120.0 && hz <= 420.0)
+            lf += pwr;
+        if (hz >= 4500.0 && hz <= 14000.0)
+            hf += pwr;
+    }
+
+    (void) bandEnergy; // kept for future time-gated variant
+    return 10.0 * std::log10 ((lf + 1e-18) / (hf + 1e-18));
+}
+
+double filterSelfOscErrorPct (float cutoffNorm, float resNorm)
+{
+    pluggva::dsp::ZdfLowpass filter;
+    filter.prepare (kSr);
+
+    const float fcHz = 20.0f + std::pow (cutoffNorm, 2.2f) * 19800.0f;
+    constexpr int kSamples = kFftSize;
+    std::vector<float> mono (kSamples, 0.0f);
+
+    // Warm filter resonance with shaped noise burst.
+    for (int i = 0; i < 4096; ++i)
+    {
+        const float n = (i % 13 == 0) ? 0.35f : 0.0f;
+        (void) filter.process (n, cutoffNorm, resNorm);
+    }
+
+    for (int i = 0; i < kSamples; ++i)
+        mono[static_cast<std::size_t> (i)] = filter.process (0.0f, cutoffNorm, resNorm);
+
+    const auto mag = magnitudeSpectrum (mono);
+    std::size_t peakBin = 1;
+    for (std::size_t b = 2; b < mag.size() / 4; ++b)
+        if (mag[b] > mag[peakBin])
+            peakBin = b;
+
+    const double measured = binToHz (peakBin);
+    const double err = 100.0 * std::abs (measured - fcHz) / fcHz;
+    return err;
+}
+
+pluggva::SynthParams findPhonkPreset()
+{
+    for (const auto& preset : pluggva::presets::getFactoryPresets())
+        if (std::string (preset.category) == "PHONK")
+            return preset.params;
+    return pluggva::SynthParams {};
+}
+
+} // namespace
+
+int main (int argc, char** argv)
+{
+    std::string outDir = "PluggVA/Docs/elite-pass";
+    if (argc >= 2)
+        outDir = argv[1];
+
+    try
+    {
+        const auto legacyMono = renderDriveStress (true);
+        const auto osMono = renderDriveStress (false);
+
+        const float f0 = midiToHz (76);
+        auto steadyTail = [] (const std::vector<float>& mono) {
+            if (static_cast<int> (mono.size()) <= kFftSize)
+                return mono;
+            return std::vector<float> (mono.end() - kFftSize, mono.end());
+        };
+
+        const auto legacyTail = steadyTail (legacyMono);
+        const auto osTail = steadyTail (osMono);
+        const double legacyInharm = inharmonicSuppressionDb (magnitudeSpectrum (legacyTail), f0);
+        const double osInharm = inharmonicSuppressionDb (magnitudeSpectrum (osTail), f0);
+        const double harmRatioLegacy = harmonicAliasRatioDb (magnitudeSpectrum (legacyTail), f0);
+        const double harmRatioOs = harmonicAliasRatioDb (magnitudeSpectrum (osTail), f0);
+
+        pluggva::SynthParams stress {};
+        stress.osc1Wave = pluggva::Waveform::saw;
+        stress.unisonAmount = 1.0f;
+        stress.unisonSpreadCents = 42.0f;
+        stress.drive = 0.75f;
+        stress.filterCutoff = 0.55f;
+        stress.filterRes = 0.45f;
+        stress.chorus = 0.0f;
+
+        const double cpuUs = cpuMicrosecondsPerSample (stress, 16, 3.0);
+        const double clickDb = noteOnClickDb (stress, 60);
+        const double filterErr = filterSelfOscErrorPct (0.82f, 0.95f);
+        const double zipperLegacy = filterEnvZipperHfLfMarginDb (false);
+        const double zipperSmooth = filterEnvZipperHfLfMarginDb (true);
+
+        auto legacyDemo = legacyMono;
+        legacyDemo.resize (static_cast<std::size_t> (kSr * 2.0));
+        applyPeakCeiling (legacyDemo, -0.5f);
+        writeMonoWav (outDir + "/demo_before_drive_legacy_E5_mono.wav", legacyDemo, kSr);
+
+        auto osDemo = osMono;
+        osDemo.resize (static_cast<std::size_t> (kSr * 2.0));
+        applyPeakCeiling (osDemo, -0.5f);
+        writeMonoWav (outDir + "/demo_after_drive_oversampled_E5_mono.wav", osDemo, kSr);
+
+        pluggva::SynthParams pluck = findPhonkPreset();
+        pluck.filtEnvAmt = 1.0f;
+        pluck.filterCutoff = 0.32f;
+        pluck.ampSustain = 0.0f;
+        pluck.filtAttack = 0.001f;
+        pluck.filtDecay = 0.1f;
+        pluck.filtSustain = 0.0f;
+        pluck.smoothFilterCutoff = false;
+        auto pluckBefore = renderEnginePreset (pluck, 64, 1.2);
+        applyPeakCeiling (pluckBefore, -0.5f);
+        writeMonoWav (outDir + "/demo_before_filterzip_pluck_C4_mono.wav", pluckBefore, kSr);
+        pluck.smoothFilterCutoff = true;
+        auto pluckAfter = renderEnginePreset (pluck, 64, 1.2);
+        applyPeakCeiling (pluckAfter, -0.5f);
+        writeMonoWav (outDir + "/demo_after_filterzip_pluck_C4_mono.wav", pluckAfter, kSr);
+
+        std::ofstream report (outDir + "/measurements.json");
+        report << "{\n"
+               << "  \"drive_stress_note\": 76,\n"
+               << "  \"drive_norm\": 0.88,\n"
+               << "  \"harmonic_alias_ratio_db_legacy\": " << harmRatioLegacy << ",\n"
+               << "  \"harmonic_alias_ratio_db_oversampled\": " << harmRatioOs << ",\n"
+               << "  \"inharmonic_suppression_db_legacy\": " << legacyInharm << ",\n"
+               << "  \"inharmonic_suppression_db_oversampled\": " << osInharm << ",\n"
+               << "  \"cpu_us_per_sample_16v_3s\": " << cpuUs << ",\n"
+               << "  \"note_on_max_jump_db\": " << clickDb << ",\n"
+               << "  \"filter_self_osc_freq_error_pct\": " << filterErr << ",\n"
+               << "  \"filter_env_hf_lf_margin_db_unsmoothed\": " << zipperLegacy << ",\n"
+               << "  \"filter_env_hf_lf_margin_db_smoothed\": " << zipperSmooth << "\n"
+               << "}\n";
+
+        std::cout << "drive_inharmonic_legacy_db=" << legacyInharm << '\n'
+                  << "drive_inharmonic_oversampled_db=" << osInharm << '\n'
+                  << "filter_zipper_unsmoothed_db=" << zipperLegacy << '\n'
+                  << "filter_zipper_smoothed_db=" << zipperSmooth << '\n'
+                  << "cpu_us_per_sample=" << cpuUs << '\n'
+                  << "note_on_click_jump_db=" << clickDb << '\n'
+                  << "filter_self_osc_err_pct=" << filterErr << '\n';
+
+        return EXIT_SUCCESS;
+    }
+    catch (const std::exception& ex)
+    {
+        std::cerr << ex.what() << '\n';
+        return EXIT_FAILURE;
+    }
+}
