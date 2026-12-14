@@ -1,3 +1,4 @@
+#include "OfflineRenderCommon.h"
 #include "PluginProcessor.h"
 
 #include <juce_audio_formats/juce_audio_formats.h>
@@ -50,7 +51,7 @@ int main (int argc, char** argv)
     }
 
     constexpr int blockSize = 512;
-    processor->prepareToPlay (sampleRate, blockSize);
+    instruments::offline::prepareProcessorForOffline (*processor, sampleRate, blockSize);
     processor->setCurrentProgram (program);
 
     const int totalSamples = static_cast<int> (std::ceil (seconds * sampleRate));
@@ -70,7 +71,7 @@ int main (int argc, char** argv)
         midi.clear();
 
         if (offset == 0)
-            midi.addEvent (juce::MidiMessage::noteOn (1, midiNote, static_cast<juce::uint8> (velocity)), 0);
+            midi.addEvent (juce::MidiMessage::noteOn (1, midiNote, juce::jlimit (1.0f / 127.0f, 1.0f, static_cast<float> (velocity) / 127.0f)), 0);
         if (offset <= noteOffSample && noteOffSample < offset + numThisBlock)
             midi.addEvent (juce::MidiMessage::noteOff (1, midiNote), noteOffSample - offset);
 
@@ -80,28 +81,9 @@ int main (int argc, char** argv)
             capture.copyFrom (ch, offset, buffer, ch, 0, numThisBlock);
     }
 
-    outFile.getParentDirectory().createDirectory();
+    instruments::offline::applyPeakCeiling (capture);
 
-    juce::WavAudioFormat wav;
-    std::unique_ptr<juce::FileOutputStream> stream (outFile.createOutputStream());
-    if (stream == nullptr)
-    {
-        std::cerr << "Cannot open output file\n";
-        return 1;
-    }
-
-    std::unique_ptr<juce::AudioFormatWriter> writer (
-        wav.createWriterFor (stream.get(), sampleRate, static_cast<unsigned int> (capture.getNumChannels()),
-                             24, {}, 0));
-
-    if (writer == nullptr)
-    {
-        std::cerr << "Failed to create WAV writer\n";
-        return 1;
-    }
-
-    stream.release();
-    if (! writer->writeFromAudioSampleBuffer (capture, 0, totalSamples))
+    if (! instruments::offline::writeCaptureToWav (outFile, capture, sampleRate))
     {
         std::cerr << "WAV write failed\n";
         return 1;

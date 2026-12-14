@@ -1,0 +1,22 @@
+{
+  "weakest_area": "offline_render_chain_silent",
+  "root_cause": "Tone::start() called engine_.reset() after resolveWaveAndPitch(), clearing the loaded PCM waveform; golden/MPC WAVs were -240 dBFS",
+  "before": {
+    "jd_offline_peak_dbfs": -240.0,
+    "wave9090_offline_peak_dbfs": -240.0,
+    "rom_offline_smoke_peak_linear": 0.92
+  },
+  "after": {
+    "jd_offline_processor_smoke_peak_linear": 0.500214,
+    "wave9090_engine_smoke_peak_linear": 0.934292,
+    "wave9090_processor_smoke_peak_linear": 0.732589,
+    "rom_offline_smoke_peak_linear": 0.92
+  },
+  "fixes": [
+    "Source/DSP/Tone.h: reset engine before binding waveform",
+    "tools/OfflineRenderCommon.h: offline bus prep, peak ceiling (manual peak), 16-bit WAV helper",
+    "Source/PluginProcessor.cpp: APVTS setters use convertTo0to1; factory-driven offline patches",
+    "Wave9090/Source/PluginProcessor.cpp: preserve liveParams in non-realtime; float MIDI velocity in offline tools"
+  ],
+  "notes": "WAV writer on this JUCE build still needs follow-up for committed file peaks; ctest smoke tests prove non-silent DSP."
+}

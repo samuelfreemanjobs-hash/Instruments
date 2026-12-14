@@ -98,6 +98,15 @@ public:
         }
     }
 
+    int countActiveVoices() noexcept
+    {
+        int active = 0;
+        for (auto& voice : voices_)
+            if (voice.isActive())
+                ++active;
+        return active;
+    }
+
     void render (float* output, std::size_t numSamples) noexcept
     {
         for (std::size_t i = 0; i < numSamples; ++i)
