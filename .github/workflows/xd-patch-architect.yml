@@ -26,6 +26,10 @@ jobs:
         working-directory: vst/XDPatchArchitect
     steps:
       - uses: actions/checkout@v4
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential g++-12 gcc-12
       - name: Fetch JUCE 8.0.15
         working-directory: ${{ github.workspace }}
         run: git clone --branch 8.0.15 --depth 1 https://github.com/juce-framework/JUCE.git vst/JUCE
