@@ -1,6 +1,8 @@
 # WAVE-9090 elite sound pass evidence
 
-Continuous improvement pass focused on **oscillator aliasing** (weakest measured area vs filter, envelope, and CPU on `main` @ `601dabc`).
+Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening.
+
+See also `wave9090-pluginval-investigation.txt` and `wave9090-filter-quality-report.txt`.
 
 ## How to reproduce
 
