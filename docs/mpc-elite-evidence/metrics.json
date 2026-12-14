@@ -1,6 +1,6 @@
 {
   "weakest_area": "offline_render_chain_silent",
-  "root_cause": "Tone::start() called engine_.reset() after resolveWaveAndPitch(), clearing the loaded PCM waveform; golden/MPC WAVs were -240 dBFS",
+  "root_cause": "Tone::start() reset engine after waveform bind; JUCE AudioBuffer::copyFrom failed to copy processBlock output into pre-sized capture (silent WAVs despite non-zero buffer samples)",
   "before": {
     "jd_offline_peak_dbfs": -240.0,
     "wave9090_offline_peak_dbfs": -240.0,
@@ -10,13 +10,20 @@
     "jd_offline_processor_smoke_peak_linear": 0.500214,
     "wave9090_engine_smoke_peak_linear": 0.934292,
     "wave9090_processor_smoke_peak_linear": 0.732589,
-    "rom_offline_smoke_peak_linear": 0.92
+    "rom_offline_smoke_peak_linear": 0.92,
+    "demo_wavs_dbfs": {
+      "jd_program0_C4_after.wav": -6.02,
+      "jd_trap64_C4_after.wav": -7.49,
+      "wave9090_p0_C1_after.wav": -2.7
+    },
+    "mpc_preview_pack_all_peaks_below_ceiling_dbfs": -0.5,
+    "mpc_preview_pack_peak_range_dbfs": [-10.14, -2.47]
   },
   "fixes": [
     "Source/DSP/Tone.h: reset engine before binding waveform",
-    "tools/OfflineRenderCommon.h: offline bus prep, peak ceiling (manual peak), 16-bit WAV helper",
+    "tools/OfflineRenderCommon.h: appendBlockToCapture (per-sample), peak ceiling, 16-bit WAV writer",
     "Source/PluginProcessor.cpp: APVTS setters use convertTo0to1; factory-driven offline patches",
     "Wave9090/Source/PluginProcessor.cpp: preserve liveParams in non-realtime; float MIDI velocity in offline tools"
   ],
-  "notes": "WAV writer on this JUCE build still needs follow-up for committed file peaks; ctest smoke tests prove non-silent DSP."
+  "notes": "Committed demo WAVs under docs/mpc-elite-evidence/wavs/. Full pack: scripts/render_mpc_preview_pack.sh."
 }

@@ -59,7 +59,8 @@ int main (int argc, char** argv)
     juce::AudioBuffer<float> buffer (2, blockSize);
     juce::MidiBuffer midi;
 
-    juce::AudioBuffer<float> capture (2, totalSamples);
+    juce::AudioBuffer<float> capture;
+    capture.setSize (2, totalSamples, false, false, true);
     capture.clear();
 
     for (int offset = 0; offset < totalSamples; offset += blockSize)
@@ -70,14 +71,13 @@ int main (int argc, char** argv)
         midi.clear();
 
         if (offset == 0)
-            midi.addEvent (juce::MidiMessage::noteOn (1, midiNote, static_cast<float> (velocity) / 127.0f), 0);
+            midi.addEvent (juce::MidiMessage::noteOn (1, midiNote, juce::jlimit (1.0f / 127.0f, 1.0f, static_cast<float> (velocity) / 127.0f)), 0);
         if (offset <= noteOffSample && noteOffSample < offset + numThisBlock)
             midi.addEvent (juce::MidiMessage::noteOff (1, midiNote), noteOffSample - offset);
 
         processor->processBlock (buffer, midi);
 
-        for (int ch = 0; ch < 2; ++ch)
-            capture.copyFrom (ch, offset, buffer, ch, 0, numThisBlock);
+        instruments::offline::appendBlockToCapture (capture, offset, buffer, numThisBlock);
     }
 
     instruments::offline::applyPeakCeiling (capture);
