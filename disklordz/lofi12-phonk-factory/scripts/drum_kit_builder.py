@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import math
+import random
 import struct
 import uuid
 import wave
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 
 from drum_fusion import (
@@ -22,7 +23,7 @@ from drum_pattern_render import render_pattern_loop
 from drum_qa import process_loop, process_one_shot
 from drum_recipe import DrumRecipe, FusionMacros
 from drum_texture_synth import synth_eerie_bell_motif, synth_minor_pad
-from drum_variation import render_unique, recipe_variation
+from drum_variation import mutate_fusion, render_unique, recipe_variation
 from factory_modes import FactoryModeProfile, get_mode
 from phonk_loop_render import render_phonk_loop
 from phonk_memphis_lanes import resolve_memphis_lane
@@ -203,6 +204,9 @@ def build_kit(
     seed: int = 0,
 ) -> dict:
     mode = get_mode(mode_id)
+    # Weekly batches: jitter fusion macros deterministically from kit seed (recorded in manifest).
+    fusion_rng = random.Random((seed ^ 0xF057) & 0xFFFFFFFF)
+    mode = replace(mode, fusion=mutate_fusion(mode.fusion, fusion_rng, delta=0.11))
     spec = KIT_SIZES.get(kit_size, KIT_SIZES["full"])
     out_dir.mkdir(parents=True, exist_ok=True)
     seen: list[tuple[float, ...]] = []
@@ -361,6 +365,7 @@ def build_kit(
         "title": mode.title,
         "kitSize": spec.name,
         "seed": seed,
+        "fusionMacros": mode.fusion.clamped().__dict__,
         "synthesis": "procedural_only",
         "sampleRate": SRC_RATE,
         "oneShotCount": len(manifest_samples),

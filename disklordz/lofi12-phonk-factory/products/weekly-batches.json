@@ -1,0 +1,41 @@
+{
+  "format": "DISKLORDZ_PHONK_WEEKLY_BATCH_LOG",
+  "version": 1,
+  "description": "Tracks which of the nine core factory modes were used for weekly full candidate kits (rotate; avoid repeats until all nine are used).",
+  "coreModes": [
+    "memphis_underground",
+    "memphis_dark",
+    "memphis_raw_southern",
+    "memphis_vintage_drums",
+    "memphis_dirty_cassette",
+    "phonk_og",
+    "phonk_rare",
+    "phonk_drift",
+    "phonk_trap"
+  ],
+  "batches": [
+    {
+      "weekOf": "2026-12-14",
+      "isoWeek": "2026-W50",
+      "branch": "cursor/phonk-weekly-2026-12-14-da14",
+      "factoryCodebase": "cursor/phonk-kit-factory-products-0ecc (nine modes + Fusion macros; Python QA aligned with elite pass)",
+      "kits": [
+        {
+          "sku": "DL-DF-W50-CANDIDATE-VINTAGE-MACHINE",
+          "workingName": "Vintage Machine Session",
+          "factoryMode": "memphis_vintage_drums",
+          "seed": 20261214501,
+          "fusionSeed": 20261214501
+        },
+        {
+          "sku": "DL-DF-W50-CANDIDATE-PHONK-TRAP",
+          "workingName": "Traproom Pressure",
+          "factoryMode": "phonk_trap",
+          "seed": 20261214502,
+          "fusionSeed": 20261214502
+        }
+      ],
+      "notes": "First logged weekly full-kit candidate batch on this branch. Demo catalog entries (seeds 11–19) are not counted as weekly full renders. Prior full render in catalog: occult_tape seed 9001 only."
+    }
+  ]
+}
