@@ -5,6 +5,7 @@
  */
 #include "processor.h"
 #include "unit_osc.h"
+#include "../../common/logue_bandlimit.h"
 
 #include <math.h>
 
@@ -174,10 +175,10 @@ public:
       if (env_stage_ != 0) {
         const float fm = sinPh(phase_fm_) * fm_depth_ * (0.35f + west * 1.1f);
         const uint32_t ph_a = phase_a_ + (uint32_t)(fm * 1200000.0f);
-        const float saw_a = saw(ph_a);
-        const float saw_b = saw(phase_b_);
-        const float pulse = pulseW(phase_b_, pulse_w);
-        const float sub = saw(phase_sub_);
+        const float saw_a = saw(ph_a, w);
+        const float saw_b = saw(phase_b_, w_b);
+        const float pulse = pulseW(phase_b_, w_b, pulse_w);
+        const float sub = saw(phase_sub_, w_sub);
 
         sig = voiceMix(saw_a, saw_b, pulse, fm, west);
         sig += sub * sub_mix_ * 0.45f;
@@ -217,13 +218,12 @@ private:
     return static_cast<uint32_t>(w);
   }
 
-  static float saw(uint32_t phase) {
-    return static_cast<float>(static_cast<int32_t>(phase >> 1)) * (1.0f / 2147483648.0f);
+  static float saw(uint32_t phase, uint32_t w) {
+    return logue_blep_saw(phase, w);
   }
 
-  static float pulseW(uint32_t phase, float width) {
-    const uint32_t threshold = static_cast<uint32_t>(width * 4294967295.0f);
-    return (phase < threshold) ? 1.0f : -1.0f;
+  static float pulseW(uint32_t phase, uint32_t w, float width) {
+    return logue_blep_pulse(phase, w, width);
   }
 
   static float sinPh(uint32_t phase) {

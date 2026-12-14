@@ -102,6 +102,7 @@ public:
     lp2_ = 0.0f;
     lp3_ = 0.0f;
     lp4_ = 0.0f;
+    wt_lp_ = 0.0f;
     updateSustain();
     setParameter(VIBE, 58);
     setParameter(WAVE, 40);
@@ -220,6 +221,13 @@ w_tgt_ = w0_ * k_w_scale;
         wt = eps_read_wt(k_eps_wt_dark, k_eps_wt_grit, phase_, morph);
       }
       sig = (float)wt * (1.0f / 2147483648.0f);
+      {
+        const float hz = w_f * (k_fs * (1.0f / 4294967296.0f));
+        const float alias_cut = fminf(11000.0f, fmaxf(360.0f, hz * 3.5f));
+        const float g_wt = eps_one_pole_g(alias_cut);
+        wt_lp_ += g_wt * (sig - wt_lp_);
+        sig = wt_lp_;
+      }
 
       grit_ctr_++;
       if (grit_ctr_ >= grit_hold_len) {
@@ -273,6 +281,7 @@ private:
   float lp4_;
   float grit_hold_;
   uint32_t grit_ctr_;
+  float wt_lp_;
 
   uint32_t eps_rand(void) {
     rng_ = rng_ * 1664525U + 1013904223U;

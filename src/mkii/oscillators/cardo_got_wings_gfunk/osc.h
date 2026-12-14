@@ -5,6 +5,7 @@
  */
 #include "processor.h"
 #include "unit_osc.h"
+#include "../../common/logue_bandlimit.h"
 
 #include <math.h>
 
@@ -174,8 +175,8 @@ w_tgt_ = w0_ * k_w_scale;
       sub_lp_ += g_sub * (sub - sub_lp_);
       sub = sub_lp_ * sub_lvl_ * (0.85f + vibe_ * 0.2f);
 
-      float mid = cardo_soft_saw(phase_mid_) * 0.55f;
-      mid += cardo_soft_saw(phase_mid_det_) * 0.45f;
+      float mid = cardo_soft_saw(phase_mid_, w_mid) * 0.55f;
+      mid += cardo_soft_saw(phase_mid_det_, w_det) * 0.45f;
       mid += cardo_sin(phase_mid_) * 0.35f;
 
       const float mid_cut =
@@ -261,8 +262,8 @@ private:
     return sinf(k_two_pi * norm);
   }
 
-  float cardo_soft_saw(uint32_t phase) {
-    const float s = (float)(int32_t)(phase >> 1) * (1.0f / 2147483648.0f);
+  float cardo_soft_saw(uint32_t phase, uint32_t w) {
+    const float s = logue_blep_saw(phase, w);
     return tanhf(s * 0.55f);
   }
 

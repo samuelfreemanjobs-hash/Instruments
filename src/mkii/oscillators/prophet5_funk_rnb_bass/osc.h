@@ -5,6 +5,7 @@
  */
 #include "processor.h"
 #include "unit_osc.h"
+#include "../../common/logue_bandlimit.h"
 
 #include <math.h>
 
@@ -193,10 +194,10 @@ w_tgt_ = w0_ * k_w_scale;
     if (env_stage_ != 0) {
       const float width =
           0.45f + pwm_depth_ * 0.22f + prophet_lfo(lfo_pwm_) * pwm_depth_ * 0.12f;
-      const float saw_a = prophet_saw(phase_a_);
-      const float saw_b = prophet_saw(phase_b_);
-      const float pulse_a = prophet_pulse(phase_a_, width);
-      const float pulse_b = prophet_pulse(phase_b_, 1.0f - width * 0.35f);
+      const float saw_a = prophet_saw(phase_a_, w_a);
+      const float saw_b = prophet_saw(phase_b_, w_b);
+      const float pulse_a = prophet_pulse(phase_a_, w_a, width);
+      const float pulse_b = prophet_pulse(phase_b_, w_b, 1.0f - width * 0.35f);
 
       const float saw_mix = saw_a * 0.55f + saw_b * (0.35f + detune_ * 0.2f);
       const float pulse_mix = pulse_a * 0.5f + pulse_b * 0.35f;
@@ -269,19 +270,12 @@ private:
     return (uint32_t)w;
   }
 
-  float prophet_saw(uint32_t phase) {
-    return (float)(int32_t)(phase >> 1) * (1.0f / 2147483648.0f);
+  float prophet_saw(uint32_t phase, uint32_t w) {
+    return logue_blep_saw(phase, w);
   }
 
-  float prophet_pulse(uint32_t phase, float width) {
-    if (width < 0.06f) {
-      width = 0.06f;
-    }
-    if (width > 0.94f) {
-      width = 0.94f;
-    }
-    const uint32_t th = (uint32_t)(width * 4294967295.0f);
-    return (phase < th) ? 1.0f : -1.0f;
+  float prophet_pulse(uint32_t phase, uint32_t w, float width) {
+    return logue_blep_pulse(phase, w, width);
   }
 
   float prophet_lfo(uint32_t ph) {

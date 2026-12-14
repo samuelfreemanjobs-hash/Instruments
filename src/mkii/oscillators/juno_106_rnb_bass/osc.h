@@ -5,6 +5,7 @@
  */
 #include "processor.h"
 #include "unit_osc.h"
+#include "../../common/logue_bandlimit.h"
 
 #include <math.h>
 
@@ -181,8 +182,8 @@ w_tgt_ = w0_ * k_w_scale;
     float sig = 0.0f;
     if (env_stage_ != 0) {
       const float pwm = 0.42f + juno_lfo_sin() * pwm_depth_ * 0.22f;
-      const float saw = juno_saw(phase_);
-      const float square = juno_pulse(phase_, pwm);
+      const float saw = juno_saw(phase_, w);
+      const float square = juno_pulse(phase_, w, pwm);
       sig = saw * saw_mix_ + square * (1.0f - saw_mix_);
 
       const float dark = 1.0f - fminf(vibe_ * 1.1f, 1.0f);
@@ -255,19 +256,12 @@ private:
     return (uint32_t)w;
   }
 
-  float juno_saw(uint32_t phase) {
-    return (float)(int32_t)(phase >> 1) * (1.0f / 2147483648.0f);
+  float juno_saw(uint32_t phase, uint32_t w) {
+    return logue_blep_saw(phase, w);
   }
 
-  float juno_pulse(uint32_t phase, float width) {
-    if (width < 0.05f) {
-      width = 0.05f;
-    }
-    if (width > 0.95f) {
-      width = 0.95f;
-    }
-    const uint32_t threshold = (uint32_t)(width * 4294967295.0f);
-    return (phase < threshold) ? 1.0f : -1.0f;
+  float juno_pulse(uint32_t phase, uint32_t w, float width) {
+    return logue_blep_pulse(phase, w, width);
   }
 
   float juno_lfo_sin(void) {
