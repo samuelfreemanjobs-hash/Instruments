@@ -97,8 +97,7 @@ void TrapVoice::setPatch (const TrapPatch& p)
     patch = p;
     applyPostLfoHpf = p.swellDepth > 0.06f;
     juce::ADSR::Parameters e;
-    const bool bassEngine = p.engine == 4 || p.engine == 22;
-    e.attack = bassEngine ? p.attack : juce::jmax (0.0035f, p.attack);
+    e.attack = p.attack;
     e.decay = p.decay;
     e.sustain = p.sustain;
     e.release = p.release;
@@ -144,20 +143,7 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
     noiseSeed = note * 13.17 + vel * 991.0;
     driveOsPrev = 0.f;
     const bool bassEngine = patch.engine == 4 || patch.engine == 22;
-    if (! bassEngine)
-    {
-        svf.reset();
-        ladderZ1 = ladderZ2 = ladderZ3 = ladderZ4 = 0.f;
-        for (auto& f : formants)
-            f.reset();
-    }
-    const bool fastAttack = patch.attack < 0.012f;
-    if (bassEngine)
-        noteOnRampSamples = juce::jmax (1, int (std::round (sampleRate * 0.0025)));
-    else if (fastAttack)
-        noteOnRampSamples = juce::jmax (1, int (std::round (sampleRate * 0.005)));
-    else
-        noteOnRampSamples = 1;
+    noteOnRampSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.0025))) : 1;
     noteOnRampCounter = 0;
     pitchWheelMoved (wheel);
     env.noteOn();
