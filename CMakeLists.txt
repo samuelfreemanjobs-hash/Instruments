@@ -17,7 +17,7 @@ FetchContent_Declare(
 )
 FetchContent_MakeAvailable(JUCE)
 
-option(INSTRUMENTS_ENABLE_CLAP "Fetch CLAP extensions and build JDUpgraded CLAP target" ON)
+option(INSTRUMENTS_ENABLE_CLAP "Fetch CLAP extensions and build CLAP plugin targets" ON)
 
 # Track clap-juce-extensions main (pinned SHA); repin when CI fetch fails.
 # Use a full (non-shallow) fetch for commit SHAs — shallow+orphan SHA fails checkout.
@@ -191,3 +191,4 @@ add_subdirectory(PluggVA)
 add_subdirectory(SP1200)
 add_subdirectory(AutoSampler)
 add_subdirectory(ProphetRev2Trap)
+add_subdirectory(Junova-X)
