@@ -97,6 +97,8 @@ private:
     float dcBlockOut = 0.f;
     float driveOsPrev = 0.f;
     bool applyPostLfoHpf = false;
+    int noteOnRampCounter = 0;
+    int noteOnRampSamples = 1;
     float pitchTrackedCutoff (float baseHz) const;
     static constexpr double tau = juce::MathConstants<double>::twoPi;
 };

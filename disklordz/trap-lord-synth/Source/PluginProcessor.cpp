@@ -332,7 +332,8 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
         }
     }
 
-    if (dirt > 0.62f)
+    const int engine = p.engine;
+    if (dirt > 0.62f && engine != 4 && engine != 22)
     {
         const int bits = juce::jmax (6, 14 - int (dirt * 10.f));
         const float crush = std::pow (2.f, float (bits));
@@ -344,7 +345,6 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
         }
     }
 
-    const int engine = p.engine;
     const float rotaryDepth = juce::jlimit (0.f, 1.f, move * 0.7f + (engine == 1 ? 0.35f : 0.f));
     if (rotaryDepth > 0.01f)
         applyRotary (buffer, rotaryDepth);
@@ -573,12 +573,49 @@ bool TrapLordSynthAudioProcessor::renderNoteOffline (int midiNote,
         part.clear();
         juce::MidiBuffer blockMidi;
         if (pos == 0)
-        {
-            blockMidi.addEvent (juce::MidiMessage::controllerEvent (1, 1, 127), 0);
             blockMidi.addEvent (juce::MidiMessage::noteOn (1, midiNote, (juce::uint8) velocity), 0);
-        }
         if (pos <= noteOffSample && pos + len > noteOffSample)
             blockMidi.addEvent (juce::MidiMessage::noteOff (1, midiNote), noteOffSample - pos);
+        processBlock (part, blockMidi);
+        for (int ch = 0; ch < 2; ++ch)
+            buffer.copyFrom (ch, pos, part, ch, 0, len);
+    }
+
+    finishOfflineRender();
+    return true;
+}
+
+bool TrapLordSynthAudioProcessor::renderNoteWithCutoffRamp (int midiNote,
+                                                              int velocity,
+                                                              juce::AudioBuffer<float>& buffer,
+                                                              double sampleRate,
+                                                              float startCutoffHz,
+                                                              float endCutoffHz)
+{
+    buffer.clear();
+    const int total = buffer.getNumSamples();
+    prepareOfflineRender (sampleRate);
+    for (int vi = 0; vi < synth.getNumVoices(); ++vi)
+        if (auto* v = dynamic_cast<TrapVoice*> (synth.getVoice (vi)))
+            v->reset();
+
+    if (auto* cutoff = state.getParameter ("cutoff"))
+        cutoff->setValueNotifyingHost (cutoff->convertTo0to1 (startCutoffHz));
+
+    for (int pos = 0; pos < total; pos += 512)
+    {
+        const int len = juce::jmin (512, total - pos);
+        const float t = float (pos) / float (juce::jmax (1, total - 1));
+        const float cut = startCutoffHz + (endCutoffHz - startCutoffHz) * t;
+        if (auto* cutoff = state.getParameter ("cutoff"))
+            cutoff->setValueNotifyingHost (cutoff->convertTo0to1 (cut));
+
+        juce::AudioBuffer<float> part (2, len);
+        part.clear();
+        juce::MidiBuffer blockMidi;
+        if (pos == 0)
+            blockMidi.addEvent (juce::MidiMessage::noteOn (1, midiNote, (juce::uint8) velocity), 0);
+
         processBlock (part, blockMidi);
         for (int ch = 0; ch < 2; ++ch)
             buffer.copyFrom (ch, pos, part, ch, 0, len);

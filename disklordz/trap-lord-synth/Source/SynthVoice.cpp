@@ -97,7 +97,8 @@ void TrapVoice::setPatch (const TrapPatch& p)
     patch = p;
     applyPostLfoHpf = p.swellDepth > 0.06f;
     juce::ADSR::Parameters e;
-    e.attack = p.attack;
+    const bool bassEngine = p.engine == 4 || p.engine == 22;
+    e.attack = bassEngine ? p.attack : juce::jmax (0.0035f, p.attack);
     e.decay = p.decay;
     e.sustain = p.sustain;
     e.release = p.release;
@@ -142,6 +143,22 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
     activeSample.reset();
     noiseSeed = note * 13.17 + vel * 991.0;
     driveOsPrev = 0.f;
+    const bool bassEngine = patch.engine == 4 || patch.engine == 22;
+    if (! bassEngine)
+    {
+        svf.reset();
+        ladderZ1 = ladderZ2 = ladderZ3 = ladderZ4 = 0.f;
+        for (auto& f : formants)
+            f.reset();
+    }
+    const bool fastAttack = patch.attack < 0.012f;
+    if (bassEngine)
+        noteOnRampSamples = juce::jmax (1, int (std::round (sampleRate * 0.0025)));
+    else if (fastAttack)
+        noteOnRampSamples = juce::jmax (1, int (std::round (sampleRate * 0.005)));
+    else
+        noteOnRampSamples = 1;
+    noteOnRampCounter = 0;
     pitchWheelMoved (wheel);
     env.noteOn();
 }
@@ -221,7 +238,11 @@ float TrapVoice::saturateDrive (float x)
 {
     const float d = juce::jmax (0.01f, patch.drive);
     const float norm = std::max (.001f, std::tanh (d));
-    if (d < 3.0f || midiNote < 84)
+    const bool bassOs = patch.engine == 4 || patch.engine == 22;
+    if (! bassOs && (d < 3.0f || midiNote < 84))
+        return std::tanh (x * d) / norm;
+
+    if (bassOs && d < 2.5f)
         return std::tanh (x * d) / norm;
 
     const auto sat = [&] (float s) { return std::tanh (s * d) / norm; };
@@ -329,7 +350,7 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
         case 21: // pluck keys
             return 0.55f * std::sin (tau * ph + patch.fmIndex * std::sin (tau * ph * 5.)) + 0.35f * wavetableMorph (ph, morph);
         case 22: // distorted 808
-            return 0.9f * std::sin (tau * ph) + 0.08f * hashNoise (noiseSeed) + 0.02f * blepPulse (ph, step, 0.12f);
+            return 0.92f * std::sin (tau * ph) + 0.02f * hashNoise (noiseSeed) + 0.015f * blepPulse (ph, step, 0.12f);
         case 23: // impact noise burst
             return 0.7f * hashNoise (noiseSeed) + 0.3f * std::sin (tau * ph * (5.f + patch.fmRatio));
         default:
@@ -447,6 +468,14 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         float y = saturateDrive (filtered) * envAmp * velocity * patch.gain * swellGain;
         if (! std::isfinite (y))
             y = 0.f;
+
+        if (noteOnRampSamples > 1 && noteOnRampCounter < noteOnRampSamples)
+        {
+            const float t = float (noteOnRampCounter) / float (noteOnRampSamples);
+            const float onset = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
+            y *= onset;
+            ++noteOnRampCounter;
+        }
 
         if (applyPostLfoHpf)
             y = dcBlockSample (y, dcBlockIn, dcBlockOut);
