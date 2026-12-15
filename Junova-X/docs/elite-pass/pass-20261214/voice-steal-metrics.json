@@ -5,5 +5,9 @@
   "regression_vs_legacy_db": 2.2686,
   "this_pass_fixed_smart_steal_db": -26.4917,
   "recovery_vs_pr159_db": 2.2686,
-  "harness": "7-note trap poly chord, 0.55s spacing, JunovaEliteProof renderPolySteal"
+  "harness": "7-note trap poly chord, 0.55s spacing, JunovaEliteProof renderPolySteal",
+  "max_slew_vs_body_db_pr159_regression": -24.2159251771049,
+  "max_slew_vs_body_db_fixed": -26.490434519066778,
+  "slew_improvement_pr159_to_fixed_db": 2.2745093419618776,
+  "plot_compare": "pr159_regression_vs_fixed"
 }

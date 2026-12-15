@@ -6,9 +6,9 @@ Full `JunovaEliteProof` scan still shows oscillator aliasing strong (saw/PWM ≥
 
 | Path | `max_slew_vs_body_db` @ 3.30 s |
 |------|-------------------------------|
-| Legacy hard steal (voice 0) | **−26.49 dB** |
-| #159 smart steal (broken tie-break) | **−24.22 dB** (+2.27 dB worse click) |
-| This pass (fixed steal policy) | **−26.49 dB** (matches legacy) |
+| #159 smart steal (`voice-steal-pr159-regression.wav`) | **−24.22 dB** |
+| This PR (`voice-steal-fixed.wav`) | **−26.49 dB** (**+2.27 dB** smoother vs #159) |
+| Legacy hard steal v0 (reference only) | **−26.49 dB** |
 
 **Root cause:** at equal sustain levels, `findFreeVoice()` broke ties with **higher** `voiceAge`, stealing the **newest** held voice instead of the **oldest** (legacy always reused voice 0).
 
@@ -30,4 +30,7 @@ Full `JunovaEliteProof` scan still shows oscillator aliasing strong (saw/PWM ≥
 cmake --build build --target JunovaEliteProof
 ./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261214
 python3 Junova-X/tools/plot_voice_steal.py Junova-X/docs/elite-pass/pass-20261214 3.3
+python3 Junova-X/tools/plot_filter_alias.py Junova-X/docs/elite-pass/pass-20261214
 ```
+
+Plots: `voice-steal-onset.png` (#159 vs fixed + slew zoom), `filter-sweep-alias.png` (spectrogram −120…0 dBFS).

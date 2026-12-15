@@ -14,6 +14,7 @@ Regenerate:
 cmake --build build --target JunovaEliteProof
 ./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261214
 python3 Junova-X/tools/plot_voice_steal.py Junova-X/docs/elite-pass/pass-20261214 3.3
+python3 Junova-X/tools/plot_filter_alias.py Junova-X/docs/elite-pass/pass-20261214
 ```
 
 ## Previous pass (`pass-20261212`)

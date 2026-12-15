@@ -82,6 +82,8 @@ struct RuntimeParams
     int measurementOsFactor = 0;
     /** When true, use oldest-voice hard steal without de-click (elite A/B only). */
     bool measurementLegacyVoiceSteal = false;
+    /** Elite A/B: reproduce #159 smart-steal regression (newest voiceAge tie-break). */
+    bool measurementPr159VoiceStealRegression = false;
     bool measurementDisableAdaptiveFilterOs = false;
 };
 

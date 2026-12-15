@@ -236,6 +236,27 @@ int SynthEngine::findFreeVoice() noexcept
     if (params_.measurementLegacyVoiceSteal)
         return 0;
 
+    if (params_.measurementPr159VoiceStealRegression)
+    {
+        int stealIdx = 0;
+        float stealScore = 1.0e9f;
+        for (int i = 0; i < limit; ++i)
+        {
+            const auto& v = voices_[static_cast<std::size_t> (i)];
+            float score = v.ampEnv.getCurrentLevel();
+            if (! v.keyDown)
+                score *= 0.35f;
+            const auto& cur = voices_[static_cast<std::size_t> (stealIdx)];
+            if (score < stealScore
+                || (std::abs (score - stealScore) < 1.0e-4f && v.voiceAge > cur.voiceAge))
+            {
+                stealScore = score;
+                stealIdx = i;
+            }
+        }
+        return stealIdx;
+    }
+
     auto considerSteal = [&] (bool releaseTailOnly)
     {
         int best = -1;
@@ -298,7 +319,6 @@ void SynthEngine::startVoice (Voice& v, int note, float velocity, bool retrigger
     }
     const int prevNote = v.note;
     const bool sameNoteRetrig = retrigger && note == prevNote;
-    const bool polySteal = prevNote >= 0 && ! sameNoteRetrig;
 
     v.note = note;
     v.keyDown = true;
