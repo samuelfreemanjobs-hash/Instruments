@@ -1,0 +1,20 @@
+{
+  "sample_rate_hz": 48000,
+  "automation_window_s": [
+    0.25,
+    1.75
+  ],
+  "click_deriv_rms_dbfs_before": -66.57949959094834,
+  "click_max_step_dbfs_before": -0.550119246297293,
+  "click_deriv_rms_dbfs_after": -66.10760060562316,
+  "click_max_step_dbfs_after": 1.4238724366149744,
+  "click_deriv_rms_dbfs_delta_db": 0.4718989853251827,
+  "click_max_step_dbfs_delta_db": 1.9739916829122675,
+  "lofi_tone_hz": 540.0,
+  "lofi_alias_8_16k_before_dbfs": -59.06446092731034,
+  "lofi_alias_8_16k_after_dbfs": -59.805260932344524,
+  "lofi_alias_8_16k_delta_db": -0.7408000050341812,
+  "lofi_hf_10_22_before_dbfs": -60.72621174048166,
+  "lofi_hf_10_22_after_dbfs": -62.070062975781035,
+  "lofi_hf_10_22_delta_db": -1.3438512352993754
+}

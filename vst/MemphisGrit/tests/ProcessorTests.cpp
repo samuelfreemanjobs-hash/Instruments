@@ -116,5 +116,39 @@ int main() {
     expect(ok, "NaN in produces finite out");
   }
 
+  // Mix automation ramp stays click-managed (max step vs block-rate zipper).
+  {
+    setBool(proc, MemphisGritAudioProcessor::kParamBypass, false);
+    setParam(proc, MemphisGritAudioProcessor::kParamDrive, 0.65f);
+    setParam(proc, MemphisGritAudioProcessor::kParamLofi, 0.55f);
+    setParam(proc, MemphisGritAudioProcessor::kParamMid, 0.7f);
+    setParam(proc, MemphisGritAudioProcessor::kParamOutputDb, -6.0f);
+
+    constexpr int kSmallBlock = 64;
+    juce::AudioBuffer<float> buf(1, kSmallBlock);
+    juce::MidiBuffer midi;
+    float worstStep = 0.0f;
+    float prev = 0.0f;
+    bool havePrev = false;
+    for (int b = 0; b < 80; ++b) {
+      const float mix = static_cast<float>(b) / 79.0f;
+      setParam(proc, MemphisGritAudioProcessor::kParamMix, mix);
+      for (int i = 0; i < kSmallBlock; ++i) {
+        const float ph = 0.11f * static_cast<float>(b * kSmallBlock + i);
+        buf.setSample(0, i, 0.4f * std::sin(ph));
+      }
+      proc.processBlock(buf, midi);
+      for (int i = 0; i < kSmallBlock; ++i) {
+        const float y = buf.getSample(0, i);
+        if (havePrev) {
+          worstStep = juce::jmax(worstStep, std::abs(y - prev));
+        }
+        prev = y;
+        havePrev = true;
+      }
+    }
+    expect(worstStep < 0.22f, "mix ramp max sample-step bounded");
+  }
+
   return gFailures == 0 ? 0 : 1;
 }

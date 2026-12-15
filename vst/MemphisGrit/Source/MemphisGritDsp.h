@@ -5,7 +5,7 @@
  *
  *   DRY ─────────────────────────────────────────┐
  *                                                 ├── MIX → OUTPUT trim → ceiling
- *   WET  → mid emphasis → 4× OS tanh drive → bit crush → sample-hold decimation
+ *   WET  → mid emphasis → 4× OS tanh drive → bit crush → lo-fi LP → sample-hold decimation
  */
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
@@ -40,7 +40,6 @@ private:
 
   void runLinearFrontEnd(float* samples, int numSamples, float mid, int channel) noexcept;
   void runPostDecimation(float* samples, int numSamples, float lofi, int channel) noexcept;
-  static void applyDriveAtOversampled(juce::dsp::AudioBlock<float>& block, float drive) noexcept;
 
   juce::AudioBuffer<float> dryBuffer_;
   juce::AudioBuffer<float> wetBuffer_;
@@ -64,6 +63,8 @@ private:
   int numChannels_ = 2;
 
   std::vector<int> holdCounters_;
+  std::vector<int> holdIntervals_;
   std::vector<float> holdValues_;
   std::vector<float> hpState_;
+  std::vector<float> decimLpState_;
 };
