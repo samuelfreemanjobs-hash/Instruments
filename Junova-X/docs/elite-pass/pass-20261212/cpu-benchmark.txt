@@ -1,0 +1,10 @@
+c7_expected_hz=2093
+self_osc_peak_dbfs=-6.73379
+self_osc_pitch_hz=938.298
+self_osc_fft_peak_hz=1879
+self_osc_cutoff_hz=1876.4
+iterations=400
+block=512 @ 44100 Hz
+total_ms=456.51
+per_block_ms=1.14127
+cpu_percent_one_core=9.83012
