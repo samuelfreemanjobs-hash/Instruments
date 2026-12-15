@@ -30,42 +30,75 @@ public:
 
     float process (float input, float cutoffNorm, float resonanceNorm) noexcept
     {
+        return processInternal (input, cutoffNorm, resonanceNorm, coefficientSlew_,
+                                cutoffState_, resonanceState_, ic1eq_, ic2eq_);
+    }
+
+    /** Pre–elite hand-rolled ZDF with heavy tanh in the feedback path. */
+    static float legacyProcess (float input, float cutoffNorm, float resonanceNorm,
+                                double sampleRate, float& ic1eq, float& ic2eq) noexcept
+    {
+        float cState = cutoffNorm;
+        float rState = resonanceNorm;
+        return processInternal (input, cutoffNorm, resonanceNorm, false, cState, rState, ic1eq, ic2eq,
+                                true, sampleRate);
+    }
+
+private:
+    static float processInternal (float input, float cutoffNorm, float resonanceNorm,
+                                  bool slew, float& cState, float& rState,
+                                  float& ic1eq, float& ic2eq,
+                                  bool legacyFeedback = false,
+                                  double sampleRate = 44100.0) noexcept
+    {
         cutoffNorm = std::clamp (cutoffNorm, 0.0f, 1.0f);
         resonanceNorm = std::clamp (resonanceNorm, 0.0f, 1.0f);
 
-        if (coefficientSlew_)
+        if (slew)
         {
-            cutoffState_ += (cutoffNorm - cutoffState_) * cutoffSlewCoeff_;
-            resonanceState_ += (resonanceNorm - resonanceState_) * cutoffSlewCoeff_;
+            const float coef = 1.0f - std::exp (-1.0f / (0.0035f * static_cast<float> (sampleRate)));
+            cState += (cutoffNorm - cState) * coef;
+            rState += (resonanceNorm - rState) * coef;
         }
         else
         {
-            cutoffState_ = cutoffNorm;
-            resonanceState_ = resonanceNorm;
+            cState = cutoffNorm;
+            rState = resonanceNorm;
         }
 
-        const float fcHz = 20.0f + std::pow (cutoffState_, 2.2f) * 19800.0f;
-        const float g = std::tan (3.14159265f * fcHz / static_cast<float> (sampleRate_));
-        const float k = 0.25f + resonanceState_ * 2.75f;
+        const float fcHz = 20.0f + std::pow (cState, 2.2f) * 19800.0f;
+        const float g = std::tan (3.14159265f * fcHz / static_cast<float> (sampleRate));
+        const float k = std::max (0.08f, 2.0f * (1.0f - rState * 0.94f));
 
-        const float limitedFeedback = std::tanh (ic2eq_ * (1.0f + resonanceState_ * 5.0f));
-        const float x = input - limitedFeedback * (resonanceState_ * 1.25f);
+        float feedback = ic2eq;
+        if (legacyFeedback)
+        {
+            feedback = std::tanh (ic2eq * (1.0f + rState * 5.0f));
+            feedback *= rState * 1.25f;
+        }
+        else
+        {
+            if (std::abs (feedback) > 1.4f)
+                feedback = std::tanh (feedback) * 1.4f;
+            feedback *= rState * 1.05f;
+        }
+
+        const float x = input - feedback;
 
         const float a1 = 1.0f / (1.0f + g * (g + k));
         const float a2 = g * a1;
         const float a3 = g * a2;
 
-        const float v3 = x - ic2eq_;
-        const float v1 = a1 * ic1eq_ + a2 * v3;
-        const float v2 = ic2eq_ + a2 * ic1eq_ + a3 * v3;
+        const float v3 = x - ic2eq;
+        const float v1 = a1 * ic1eq + a2 * v3;
+        const float v2 = ic2eq + a2 * ic1eq + a3 * v3;
 
-        ic1eq_ = 2.0f * v1 - ic1eq_;
-        ic2eq_ = 2.0f * v2 - ic2eq_;
+        ic1eq = 2.0f * v1 - ic1eq;
+        ic2eq = 2.0f * v2 - ic2eq;
 
         return v2;
     }
 
-private:
     double sampleRate_ = 44100.0;
     float ic1eq_ = 0.0f;
     float ic2eq_ = 0.0f;

@@ -21,6 +21,7 @@ public:
     {
         sampleRate_ = sampleRate;
         filter_.prepare (sampleRate);
+        driveStage_.prepare (sampleRate);
         driveStage_.reset();
         for (auto& o : osc1Stack_)
             o.prepare (sampleRate);
@@ -133,6 +134,7 @@ public:
         filter_.setCoefficientSlew (params_.smoothFilterCutoff);
         sample = filter_.process (sample, cutoff, params_.filterRes);
 
+        driveStage_.setFundamentalHz (freq);
         sample = driveStage_.process (sample, params_.drive);
 
         if (params_.crush > 0.01f)
