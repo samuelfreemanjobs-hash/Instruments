@@ -6,6 +6,39 @@ from synth_forge.models import SynthParameters
 from synth_forge.safety import clamp_for_hardware
 
 XD_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
+    "xd_trap_808": {
+        "osc1_wave": (0.0, 0.12),
+        "osc2_wave": (0.0, 0.2),
+        "filter_cutoff": (0.08, 0.28),
+        "filter_resonance": (0.05, 0.35),
+        "amp_attack": (0.0, 0.06),
+        "amp_decay": (0.25, 0.55),
+        "amp_sustain": (0.82, 0.98),
+        "amp_release": (0.2, 0.55),
+        "detune": (0.0, 0.06),
+        "master_volume": (0.65, 0.88),
+    },
+    "xd_dark_trap_pad": {
+        "amp_attack": (0.45, 0.88),
+        "amp_release": (0.55, 0.92),
+        "amp_sustain": (0.62, 0.9),
+        "filter_cutoff": (0.22, 0.48),
+        "filter_resonance": (0.12, 0.42),
+        "detune": (0.14, 0.38),
+        "lfo_depth": (0.12, 0.42),
+        "delay_feedback": (0.1, 0.35),
+    },
+    "xd_phonk_cowbell": {
+        "osc1_wave": (0.55, 0.95),
+        "osc2_wave": (0.35, 0.85),
+        "filter_cutoff": (0.62, 0.92),
+        "filter_resonance": (0.35, 0.78),
+        "amp_attack": (0.0, 0.08),
+        "amp_decay": (0.12, 0.38),
+        "amp_sustain": (0.05, 0.35),
+        "detune": (0.18, 0.45),
+        "lfo_rate": (0.05, 0.35),
+    },
     "xd_bass": {
         "amp_attack": (0.0, 0.25),
         "amp_decay": (0.2, 0.55),
@@ -45,6 +78,13 @@ XD_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
 }
 
 PROFILE_ALIASES: dict[str, str] = {
+    "808": "xd_trap_808",
+    "trap_808": "xd_trap_808",
+    "sub": "xd_trap_808",
+    "cowbell": "xd_phonk_cowbell",
+    "phonk_bell": "xd_phonk_cowbell",
+    "dark_trap": "xd_dark_trap_pad",
+    "underground_pad": "xd_dark_trap_pad",
     "bass": "xd_bass",
     "pad": "xd_pad",
     "pluck": "xd_pluck",

@@ -8,6 +8,7 @@ MAX_FILTER_RESONANCE = 0.85
 MAX_DELAY_FEEDBACK = 0.75
 MAX_MASTER_VOLUME = 0.90
 MAX_PREVIEW_PEAK_DBFS = -12.0
+MAX_EVIDENCE_PEAK_DBFS = -0.5
 
 
 def _clamp01(value: float, upper: float) -> float:

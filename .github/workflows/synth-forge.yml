@@ -25,4 +25,5 @@ jobs:
       - run: pip install -r requirements.txt
       - run: pip install -e .
       - run: pytest tests -v
+      - run: python3 scripts/measure_underground_bank.py --json-out evidence/elite-underground-pass/ci_metrics.json
       - run: python3 ../../disklordz/integrations/agents/hardware_preset_designer.py --self-test

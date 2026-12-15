@@ -7,6 +7,16 @@ from synth_forge.models import Preset, PromptGenerateRequest, SynthParameters
 from synth_forge.safety import clamp_for_hardware
 
 STYLE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
+    (re.compile(r"\b808\b|trap\s*808|sub\s*bass|sub\s*808", re.I), "xd_trap_808"),
+    (
+        re.compile(r"dark\s*trap|underground\s*pad|trap\s*pad|evil\s*pad|ominous\s*pad", re.I),
+        "xd_dark_trap_pad",
+    ),
+    (re.compile(r"cowbell|phonk\s*bell|memphis\s*bell", re.I), "xd_phonk_cowbell"),
+    (
+        re.compile(r"underground\s*(hip\s*hop\s*)?pluck|trap\s*pluck|dark\s*pluck|hip\s*hop\s*pluck", re.I),
+        "xd_pluck",
+    ),
     (re.compile(r"cardo|luxury|cruising|larry\s*june", re.I), "luxury_west_coast"),
     (re.compile(r"mannie|cash\s*money|bounce|triton", re.I), "bounce_brass"),
     (re.compile(r"g-?funk|dre|snoop|whistle|battlecat", re.I), "g_funk_whistle"),
@@ -14,9 +24,9 @@ STYLE_PATTERNS: list[tuple[re.Pattern[str], str]] = [
     (re.compile(r"phonk|reese|drift|wave\s*phonk", re.I), "phonk_reese"),
     (re.compile(r"dx7|fm\s*bell|rhodes|electric\s*piano|r&b|smooth\s*jazz", re.I), "dx_ep"),
     (re.compile(r"hyperpop|rage|hypersaw", re.I), "hyperpop_lead"),
-    (re.compile(r"\bpad\b", re.I), "luxury_west_coast"),
-    (re.compile(r"\bbass\b", re.I), "phonk_reese"),
-    (re.compile(r"\blead\b", re.I), "g_funk_whistle"),
+    (re.compile(r"\bpad\b", re.I), "xd_dark_trap_pad"),
+    (re.compile(r"\bbass\b", re.I), "xd_trap_808"),
+    (re.compile(r"\blead\b", re.I), "xd_phonk_cowbell"),
 ]
 
 
