@@ -1,0 +1,5 @@
+latency_samples=4
+CPU: 107.23 us/block (512 samples @ 48000 Hz) = 1.005% realtime
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/param-smoothing/phonk-stress-after.wav (192000 samples, peak 0.6684 linear)
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/param-smoothing/param-sweep-after.wav (192000 samples, peak 0.6671 linear)
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/param-smoothing/lofi-540-after.wav (192000 samples, peak 0.5955 linear)
