@@ -25,7 +25,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install numpy soundfile
+      - name: Python audio deps (phonk manifest contract)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libportaudio2
+          pip install numpy soundfile sounddevice
       - run: npm ci
       # Kits must already be in tree (--skip-regenerate skips export-sprint).
       - run: npm run automate:808-lab-repo -- --skip-regenerate
