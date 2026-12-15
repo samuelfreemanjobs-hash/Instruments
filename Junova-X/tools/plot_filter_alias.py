@@ -46,19 +46,44 @@ def hf_metrics(x: np.ndarray, sr: int) -> dict:
     }
 
 
+def spectrogram_db(
+    data: np.ndarray, sr: int, nfft: int = 1024, noverlap: int = 768
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    from matplotlib import mlab
+
+    pxx, freqs, times = mlab.specgram(data, NFFT=nfft, Fs=sr, noverlap=noverlap)
+    with np.errstate(divide="ignore"):
+        pxx_db = 10.0 * np.log10(pxx + 1e-12)
+    return pxx_db, freqs, times
+
+
 def plot_spectrogram_overlay(before: np.ndarray, after: np.ndarray, sr: int, out_png: Path) -> None:
-    n = min(len(before), len(after), int(sr * 2.0))
+    n = min(len(before), len(after), int(sr * 2.5))
     before = before[-n:]
     after = after[-n:]
-    fig, axes = plt.subplots(2, 1, figsize=(12, 6), dpi=120, sharex=True)
-    for ax, data, title, color in (
-        (axes[0], before, "before (fixed 1× OS)", "magma"),
-        (axes[1], after, "after (adaptive 2×/4× at high resonance)", "viridis"),
-    ):
-        ax.specgram(data, NFFT=1024, Fs=sr, noverlap=768, cmap=color, scale="dB", vmin=-80, vmax=-10)
-        ax.set_ylabel("Freq (Hz)")
-        ax.set_title(title)
+
+    vmin, vmax = -120.0, 0.0
+    nfft, noverlap = 1024, 768
+
+    spec_b, freqs, times = spectrogram_db(before, sr, nfft, noverlap)
+    spec_a, _, _ = spectrogram_db(after, sr, nfft, noverlap)
+
+    fig, axes = plt.subplots(2, 1, figsize=(12, 7), dpi=130, sharex=True)
+    im0 = axes[0].pcolormesh(times, freqs, spec_b, shading="auto", cmap="magma", vmin=vmin, vmax=vmax)
+    axes[0].set_ylabel("Freq (Hz)")
+    axes[0].set_title("Before (fixed 1× filter OS @ high resonance)")
+    axes[0].set_ylim(0, min(20000, sr / 2))
+    cbar0 = fig.colorbar(im0, ax=axes[0], fraction=0.02, pad=0.01)
+    cbar0.set_label("dB")
+
+    im1 = axes[1].pcolormesh(times, freqs, spec_a, shading="auto", cmap="magma", vmin=vmin, vmax=vmax)
+    axes[1].set_ylabel("Freq (Hz)")
     axes[1].set_xlabel("Time (s)")
+    axes[1].set_title("After (adaptive 2×/4× ZDF OS)")
+    axes[1].set_ylim(0, min(20000, sr / 2))
+    cbar1 = fig.colorbar(im1, ax=axes[1], fraction=0.02, pad=0.01)
+    cbar1.set_label("dB")
+
     fig.tight_layout()
     fig.savefig(out_png)
     plt.close(fig)
@@ -80,8 +105,9 @@ def main() -> int:
         "before": mb,
         "after": ma,
         "hf_improvement_db": mb["hf_above_8k_db"] - ma["hf_above_8k_db"],
+        "spectrogram_db_range": [-120, 0],
     }
-    (out_dir / "filter-alias-metrics.json").write_text(json.dumps(metrics, indent=2))
+    (out_dir / "filter-alias-metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
     print(json.dumps(metrics, indent=2))
     plot_spectrogram_overlay(b, a, sr, out_dir / "filter-sweep-alias.png")
     return 0
