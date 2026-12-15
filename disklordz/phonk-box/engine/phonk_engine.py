@@ -15,7 +15,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 import numpy as np
-import sounddevice as sd
 import soundfile as sf
 
 try:
@@ -241,6 +240,8 @@ def self_test(state: EngineState, dry_run: bool = False) -> None:
         return
     for i in range(8):
         state.pending_hits.append((i, 0.8))
+    import sounddevice as sd
+
     try:
         with sd.OutputStream(
             samplerate=SAMPLE_RATE,
