@@ -87,8 +87,8 @@ public:
     void start (std::uint8_t midiNote) noexcept
     {
         midiNote_ = midiNote;
-        resolveWaveAndPitch (midiNote);
         engine_.reset();
+        resolveWaveAndPitch (midiNote);
         lfoPhase_ = 0.0f;
         updatePitchRatio (1.0f);
         filter_.reset();
@@ -181,13 +181,6 @@ public:
 
         for (std::size_t i = 0; i < numSamples; ++i)
         {
-            if (samplesUntilControlTick_ == 0)
-            {
-                advanceEnvelopes();
-                samplesUntilControlTick_ = kControlRateDivisor;
-            }
-            --samplesUntilControlTick_;
-
             const float osc = renderOscillatorSample();
             output[i] = applyFilterAndAmp (osc, 0.0f, 0.0f);
 
