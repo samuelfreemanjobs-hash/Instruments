@@ -27,9 +27,8 @@ jobs:
           python-version: "3.12"
       - run: pip install numpy soundfile
       - run: npm ci
+      # Kits must already be in tree (--skip-regenerate skips export-sprint).
       - run: npm run automate:808-lab-repo -- --skip-regenerate
-        env:
-          # export-sprint skipped; kits must already be in tree
 
   producer-gate:
     runs-on: ubuntu-latest
