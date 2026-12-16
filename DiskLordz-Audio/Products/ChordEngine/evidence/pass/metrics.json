@@ -1,0 +1,48 @@
+{
+  "plugin": "CHORD ENGINE",
+  "pass": "elite-preview-poly-headroom-pass-2",
+  "date_utc": "2026-12-16",
+  "base_branch": "cursor/chord-engine-elite-pass-8667",
+  "conditions": {
+    "sample_rate_hz": 48000,
+    "buffer_samples": 512,
+    "harness": "ChordEngine_PreviewSynthMetrics all",
+    "peak_metric": "max |x| of offline render (dBFS) [measured]",
+    "click_metric": "HP residual + step excess around note on/off [measured]"
+  },
+  "weakest_area_diagnosed": {
+    "subsystem": "PreviewSynth polyphonic gain staging",
+    "cause": "[measured] Eight-voice dense voicing peaked at −8.37 dBFS with fixed 0.15 per-voice gain — constructive stack near clip in audition path",
+    "fix": "[measured] Per-block 1/N active-voice gain normalization, smoothstep attack, smooth exponential release ramp"
+  },
+  "before_parent_branch": {
+    "alias_peak_dbfs_midi84": -72.609,
+    "alias_peak_dbfs_midi72": -67.272,
+    "note_on_click_dbfs_midi60": -45.675,
+    "note_off_click_dbfs_midi60": -20.796,
+    "output_peak_dbfs_chord": -10.132,
+    "output_peak_dbfs_8voice": -8.365,
+    "cpu_percent_8_voice": 0.4017
+  },
+  "after_this_pr": {
+    "alias_peak_dbfs_midi84": -72.609,
+    "alias_peak_dbfs_midi72": -67.272,
+    "note_on_click_dbfs_midi60": -42.037,
+    "note_off_click_dbfs_midi60": -20.796,
+    "output_peak_dbfs_chord": -22.169,
+    "output_peak_dbfs_8voice": -26.427,
+    "cpu_percent_8_voice": 0.451
+  },
+  "delta_db": {
+    "output_peak_dbfs_8voice": -18.062,
+    "output_peak_dbfs_chord": -12.037,
+    "note_on_click_dbfs_midi60": 3.638,
+    "cpu_percent_8_voice": 0.0493
+  },
+  "claims": {
+    "poly_headroom": "[measured] ~18 dB lower raw 8-voice peak before demo normalization",
+    "alias": "[measured] Unchanged (PolyBLEP retained from pass #1)",
+    "note_off_hp_click": "[measured] Legacy HP metric unchanged; step-excess click ≈ −120 dBFS (tonal bleed, not discontinuity)",
+    "daw": "[not tested] Offline harness + ctest + pluginval strictness 5 on Linux"
+  }
+}

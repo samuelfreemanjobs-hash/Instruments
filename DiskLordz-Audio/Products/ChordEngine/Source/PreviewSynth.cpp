@@ -38,7 +38,19 @@ void PreviewSynth::prepare(double sampleRate)
 {
     sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
     attackCoeff_ = timeConstantToCoeff(kAttackMs);
-    releaseCoeff_ = timeConstantToCoeff(kReleaseMs);
+    attackRampSamples_ =
+        static_cast<float>(std::max(1.0, sampleRate_ * kAttackMs * 0.001));
+
+    const double releaseSamples = sampleRate_ * kReleaseMs * 0.001;
+    releaseDecayPerSample_ =
+        releaseSamples > 0.0
+            ? static_cast<float>(std::exp(-1.0 / releaseSamples))
+            : 0.0f;
+    releaseStepPerSample_ = 1.0f - releaseDecayPerSample_;
+
+    releaseRampSamples_ =
+        static_cast<float>(std::max(1.0, sampleRate_ * kReleaseRampMs * 0.001));
+
     reset();
 }
 
@@ -68,6 +80,8 @@ void PreviewSynth::noteOn(int midiNote, float velocity)
     v.targetAmp = juce::jlimit(0.0f, 1.0f, velocity);
     v.amp = 0.0f;
     v.phase = 0.0f;
+    v.releaseRamp = 0.0f;
+    v.attackProgress = 0.0f;
 }
 
 void PreviewSynth::noteOff(int midiNote)
@@ -82,7 +96,7 @@ void PreviewSynth::allNotesOff()
         if (v.active)
         {
             v.releasing = true;
-            v.targetAmp = 0.0f;
+            v.releaseRamp = 0.0f;
         }
     }
 }
@@ -113,7 +127,7 @@ void PreviewSynth::releaseVoice(int midiNote)
         if (v.active && v.note == midiNote)
         {
             v.releasing = true;
-            v.targetAmp = 0.0f;
+            v.releaseRamp = 0.0f;
         }
     }
 }
@@ -129,16 +143,53 @@ void PreviewSynth::render(juce::AudioBuffer<float>& buffer)
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
+        int activeVoices = 0;
+        for (const auto& v : voices_)
+        {
+            if (v.active)
+                ++activeVoices;
+        }
+        const float polyGain =
+            kVoiceBaseGain / static_cast<float>(std::max(1, activeVoices));
+
         float out = 0.0f;
         for (auto& v : voices_)
         {
             if (!v.active)
                 continue;
 
-            const float coef = v.targetAmp > v.amp ? attackCoeff_ : releaseCoeff_;
-            v.amp += (v.targetAmp - v.amp) * coef;
+            if (v.releasing)
+            {
+                if (v.releaseRamp < releaseRampSamples_)
+                {
+                    v.releaseRamp += 1.0f;
+                    const float t =
+                        std::min(1.0f, v.releaseRamp / releaseRampSamples_);
+                    const float smooth = t * t * (3.0f - 2.0f * t);
+                    v.amp *= 1.0f - releaseStepPerSample_ * smooth;
+                }
+                else
+                {
+                    v.amp *= releaseDecayPerSample_;
+                }
+            }
+            else
+            {
+                if (v.attackProgress < attackRampSamples_)
+                {
+                    v.attackProgress += 1.0f;
+                    const float t =
+                        std::min(1.0f, v.attackProgress / attackRampSamples_);
+                    const float smooth = t * t * (3.0f - 2.0f * t);
+                    v.amp = v.targetAmp * smooth;
+                }
+                else
+                {
+                    v.amp += (v.targetAmp - v.amp) * attackCoeff_;
+                }
+            }
 
-            if (v.amp < 1.0e-6f && v.releasing && v.targetAmp < 1.0e-6f)
+            if (v.amp < 1.0e-6f && v.releasing)
             {
                 v.active = false;
                 v.releasing = false;
@@ -153,7 +204,7 @@ void PreviewSynth::render(juce::AudioBuffer<float>& buffer)
             if (v.phase >= 1.0f)
                 v.phase -= 1.0f;
             const float tone = 0.65f * saw + 0.35f * sine;
-            out += tone * v.amp * 0.15f;
+            out += tone * v.amp * polyGain;
         }
 
         for (int ch = 0; ch < numChannels; ++ch)
