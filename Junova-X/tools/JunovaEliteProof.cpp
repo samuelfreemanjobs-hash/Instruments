@@ -17,6 +17,7 @@ namespace
 {
 bool writeWav (const juce::File& file, const juce::AudioBuffer<float>& buffer, double sampleRate)
 {
+    file.deleteFile();
     juce::WavAudioFormat format;
     std::unique_ptr<juce::FileOutputStream> stream (file.createOutputStream());
     if (stream == nullptr)
@@ -107,6 +108,22 @@ junovax::dsp::RuntimeParams dryC7SawBase() noexcept
     return p;
 }
 
+void normalizePeakCeiling (juce::AudioBuffer<float>& buf, float ceilingDbfs = -0.5f) noexcept
+{
+    float peak = 0.0f;
+    for (int ch = 0; ch < buf.getNumChannels(); ++ch)
+        for (int i = 0; i < buf.getNumSamples(); ++i)
+            peak = juce::jmax (peak, std::abs (buf.getSample (ch, i)));
+    const float target = juce::Decibels::decibelsToGain (ceilingDbfs);
+    if (peak < 1.0e-9f)
+        return;
+    const float gain = juce::jmin (1.0f, target / peak);
+    if (gain >= 0.9999f && gain <= 1.0001f)
+        return;
+    for (int ch = 0; ch < buf.getNumChannels(); ++ch)
+        buf.applyGain (ch, 0, buf.getNumSamples(), gain);
+}
+
 float maxSlewDb (const juce::AudioBuffer<float>& buf, double sampleRate, double onsetSec, double winMs = 6.0) noexcept
 {
     const int i0 = static_cast<int> (onsetSec * sampleRate);
@@ -125,6 +142,46 @@ float maxSlewDb (const juce::AudioBuffer<float>& buf, double sampleRate, double 
         prev = s;
     }
     return 20.0f * std::log10 ((maxDiff / (bodyPeak + 1.0e-9f)) + 1.0e-12f);
+}
+
+float worstRetrigSlewDb (const juce::AudioBuffer<float>& buf, double sampleRate, double periodSec, int maxHits = 24, double winMs = 4.0) noexcept
+{
+    float worst = -120.0f;
+    for (int k = 1; k < maxHits; ++k)
+    {
+        const double onset = static_cast<double> (k) * periodSec;
+        const float s = maxSlewDb (buf, sampleRate, onset, winMs);
+        worst = juce::jmax (worst, s);
+    }
+    return worst;
+}
+
+void renderRetrig16th (junovax::dsp::SynthEngine& engine,
+                       junovax::dsp::RuntimeParams params,
+                       double sampleRate,
+                       juce::AudioBuffer<float>& out)
+{
+    engine.prepare (sampleRate, 512);
+    engine.setParams (params);
+    engine.reset();
+    const int total = static_cast<int> (sampleRate * 2.0);
+    out.setSize (2, total, false, true, true);
+    out.clear();
+    juce::AudioBuffer<float> block (2, 512);
+    int written = 0;
+    const int period = static_cast<int> (sampleRate * 0.08);
+    while (written < total)
+    {
+        juce::MidiBuffer retrigMidi;
+        const int n = std::min (512, total - written);
+        for (int off = 0; off < n; off += period)
+            retrigMidi.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (110)), off);
+        block.setSize (2, n, false, false, true);
+        engine.render (block, retrigMidi);
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, written, block, ch, 0, n);
+        written += n;
+    }
 }
 
 void renderPolySteal (junovax::dsp::SynthEngine& engine,
@@ -490,39 +547,41 @@ int main (int argc, char** argv)
         writeWav (outDir.getChildFile ("filter-sweep-before.wav"), bufOs1, sr);
         writeWav (outDir.getChildFile ("filter-sweep-after.wav"), bufOs2, sr);
 
-        auto retrig = dryC7SawBase();
-        retrig.measurementLegacyVoiceSteal = false;
-        retrig.filterCutoff = 0.5f;
-        retrig.filterRes = 0.55f;
-        retrig.ampAttack = 0.0008f;
-        retrig.ampDecay = 0.08f;
-        retrig.ampSustain = 0.0f;
-        retrig.ampRelease = 0.05f;
-        engine.prepare (sr, 512);
-        engine.setParams (retrig);
-        engine.reset();
-        juce::AudioBuffer<float> bufRetrig (2, static_cast<int> (sr * 2.0));
-        bufRetrig.clear();
-        juce::AudioBuffer<float> retrigBlock (2, 512);
-        int written = 0;
-        const int total = bufRetrig.getNumSamples();
-        const int period = static_cast<int> (sr * 0.08);
-        while (written < total)
-        {
-            juce::MidiBuffer retrigMidi;
-            const int n = std::min (512, total - written);
-            for (int off = 0; off < n; off += period)
-            {
-                retrigMidi.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (110)), off);
-                retrigMidi.addEvent (juce::MidiMessage::noteOff (1, 60), off + period / 2);
-            }
-            retrigBlock.setSize (2, n, false, false, true);
-            engine.render (retrigBlock, retrigMidi);
-            for (int ch = 0; ch < 2; ++ch)
-                bufRetrig.copyFrom (ch, written, retrigBlock, ch, 0, n);
-            written += n;
-        }
-        writeWav (outDir.getChildFile ("retrigger-16th.wav"), bufRetrig, sr);
+        auto retrigBase = dryC7SawBase();
+        retrigBase.measurementLegacyVoiceSteal = false;
+        retrigBase.filterCutoff = 0.5f;
+        retrigBase.filterRes = 0.55f;
+        retrigBase.ampAttack = 0.0015f;
+        retrigBase.ampDecay = 0.12f;
+        retrigBase.ampSustain = 0.55f;
+        retrigBase.ampRelease = 0.18f;
+        retrigBase.oversampleMode = 2;
+
+        auto retrigLegacy = retrigBase;
+        retrigLegacy.measurementLegacyRetriggerFilterReset = true;
+        juce::AudioBuffer<float> bufRetrigBefore;
+        juce::AudioBuffer<float> bufRetrigAfter;
+        renderRetrig16th (engine, retrigLegacy, sr, bufRetrigBefore);
+        renderRetrig16th (engine, retrigBase, sr, bufRetrigAfter);
+
+        constexpr double retrigPeriodSec = 0.08;
+        const float slewBefore = worstRetrigSlewDb (bufRetrigBefore, sr, retrigPeriodSec);
+        const float slewAfter = worstRetrigSlewDb (bufRetrigAfter, sr, retrigPeriodSec);
+
+        normalizePeakCeiling (bufRetrigBefore);
+        normalizePeakCeiling (bufRetrigAfter);
+
+        writeWav (outDir.getChildFile ("retrigger-16th-before.wav"), bufRetrigBefore, sr);
+        writeWav (outDir.getChildFile ("retrigger-16th-after.wav"), bufRetrigAfter, sr);
+        writeWav (outDir.getChildFile ("retrigger-16th.wav"), bufRetrigAfter, sr);
+        std::ofstream retrigBench (outDir.getChildFile ("retrigger-metrics.txt").getFullPathName().toStdString());
+        retrigBench << "retrigger_period_sec=" << retrigPeriodSec << "\n";
+        retrigBench << "worst_slew_vs_body_db_before=" << slewBefore << "\n";
+        retrigBench << "worst_slew_vs_body_db_after=" << slewAfter << "\n";
+        retrigBench << "slew_improvement_db=" << (slewBefore - slewAfter) << "\n";
+        retrigBench << "peak_ceiling_dbfs=-0.5\n";
+        std::cout << "retrigger_worst_slew_before_db=" << slewBefore << " after_db=" << slewAfter
+                  << " improvement_db=" << (slewBefore - slewAfter) << "\n";
     }
 
     runPlotScript (outDir, fundHz);

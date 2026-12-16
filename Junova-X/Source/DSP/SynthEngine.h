@@ -84,6 +84,8 @@ struct RuntimeParams
     bool measurementLegacyVoiceSteal = false;
     /** Elite A/B: reproduce #159 smart-steal regression (newest voiceAge tie-break). */
     bool measurementPr159VoiceStealRegression = false;
+    /** Elite A/B: zero ladder state on every same-note retrigger (pre-fix click regression). */
+    bool measurementLegacyRetriggerFilterReset = false;
     bool measurementDisableAdaptiveFilterOs = false;
 };
 

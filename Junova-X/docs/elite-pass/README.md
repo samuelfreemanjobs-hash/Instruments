@@ -2,7 +2,21 @@
 
 Offline renders and plots for measurable DSP quality (no DAW claims).
 
-## Latest pass (`pass-20261214`)
+## Latest pass (`pass-20261216`)
+
+| Area | Why chosen | Before | After |
+|------|------------|--------|-------|
+| **Same-note legato retrigger** | After alias + voice-steal fixes, offline scan still showed **+2.46 dB** worst slew on 80 ms held-note retriggers (filter ladder zeroed each time) | `retrigger-16th-before.wav`, `retrigger-metrics.json` | Preserve ladder + drift on retrig: **−13.30 dB** (`retrigger-16th-after.wav`), **+15.76 dB** smoother |
+
+Regenerate:
+
+```bash
+cmake --build build --target JunovaEliteProof
+./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261216
+python3 Junova-X/tools/plot_retrigger.py Junova-X/docs/elite-pass/pass-20261216 0.08
+```
+
+## Previous pass (`pass-20261214`)
 
 | Area | Why chosen | Before | After |
 |------|------------|--------|-------|
