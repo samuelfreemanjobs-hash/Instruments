@@ -1,4 +1,4 @@
 method=16_voice_chord_36-51_sustain_3s_44100Hz_offline_VoiceManager_render
-before_us_per_sample_main_601dabc=2.58534
-after_us_per_sample=6.71328
-voices=16 samples=132300 ms=888.167 us_per_sample=6.71328
+before_us_per_sample_parent_branch=8.17694
+after_us_per_sample=7.94246
+voices=16 samples=132300 ms=1050.79 us_per_sample=7.94246

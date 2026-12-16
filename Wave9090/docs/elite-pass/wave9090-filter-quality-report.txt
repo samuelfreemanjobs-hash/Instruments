@@ -1,8 +1,11 @@
 # WAVE-9090 filter / envelope stress (offline VoiceManager)
 # filt_env max |Δsample| in first 3 ms vs late sustain RMS (lower = less zipper)
-filt_env_max_jump_vs_sustain_rms_dB=-1.834375
-filt_env_diff_rms_vs_signal_rms_dB=-23.654017 (lower = smoother filter motion)
-retrigger_during_release_attack_jump_dB_after=-11.265229
+filt_env_max_jump_vs_sustain_rms_dB=-7.174122
+filt_env_diff_rms_vs_signal_rms_dB=-22.718293 (lower = smoother filter motion)
+retrigger_during_release_attack_jump_dB_after=-11.272007
 retrigger_during_release_attack_jump_dB_before_parent=-10.723947
-resonance_peak_gain_dB_110hz_lp24=0.197463
-demo_wav=audio/filt-env-pluck-after.wav
+resonance_peak_gain_dB_at_cutoff_lp24=13.712683
+filt_env_before_max_jump_vs_sustain_rms_dB=-1.834375
+filt_env_before_diff_rms_vs_signal_rms_dB=-23.654017
+demo_wav_before=audio/filt-env-pluck-before.wav
+demo_wav_after=audio/filt-env-pluck-after.wav

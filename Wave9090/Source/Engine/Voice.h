@@ -27,8 +27,10 @@ public:
     {
         sampleRate_ = sampleRate;
         bank_ = &bank;
-        filter_.prepare (sampleRate);
-        filter_.setMode (dsp::ZdfMultimode::Mode::lowPass24);
+        filterL_.prepare (sampleRate);
+        filterR_.prepare (sampleRate);
+        filterL_.setMode (dsp::ZdfMultimode::Mode::lowPass24);
+        filterR_.setMode (dsp::ZdfMultimode::Mode::lowPass24);
         noiseLp_.prepare (sampleRate);
         noiseLp_.setMode (dsp::ZdfMultimode::Mode::lowPass12);
         tape_.prepare (sampleRate);
@@ -38,10 +40,12 @@ public:
         pitchEnv_.setSampleRate (sampleRate);
         wtPosSmoother_.prepare (sampleRate);
         cutoffSmoother_.prepare (sampleRate);
+        resSmoother_.prepare (sampleRate);
         driveSmoother_.prepare (sampleRate);
         crushSmoother_.prepare (sampleRate);
         wtPosSmoother_.setTimeMs (12.0f);
-        cutoffSmoother_.setTimeMs (12.0f);
+        cutoffSmoother_.setTimeMs (18.0f);
+        resSmoother_.setTimeMs (14.0f);
         driveSmoother_.setTimeMs (6.0f);
         crushSmoother_.setTimeMs (6.0f);
     }
@@ -53,7 +57,8 @@ public:
         unisonPhases_.fill (0.0);
         subPhase_ = 0.0;
         scanPhase_ = 0.0;
-        filter_.reset();
+        filterL_.reset();
+        filterR_.reset();
         destruct_.reset();
         destructOs_.reset();
         destructOs2_.reset();
@@ -90,8 +95,9 @@ public:
         scanPhase_ = 0.0;
 
         applyParams (p);
-        filter_.reset();
-        noiseLp_.reset();
+        filterL_.resetIntegrators();
+        filterR_.resetIntegrators();
+        noiseLp_.resetIntegrators();
         destruct_.reset();
         destructOs_.reset();
         destructOs2_.reset();
@@ -126,9 +132,12 @@ public:
         filtEnv_.setParams (p.filtAttack, p.filtDecay, p.filtSustain, p.filtRelease, 1.0f);
         pitchEnv_.setParams (p.pitchEnvAttack, p.pitchEnvDecay, 0.0f, p.pitchEnvRelease, 1.0f);
         tape_.setMacro (p.tapeWobble);
-        filter_.setMode (static_cast<dsp::ZdfMultimode::Mode> (std::clamp (p.filterMode, 0, 5)));
+        const auto filtMode = static_cast<dsp::ZdfMultimode::Mode> (std::clamp (p.filterMode, 0, 5));
+        filterL_.setMode (filtMode);
+        filterR_.setMode (filtMode);
         wtPosSmoother_.setTarget (p.wtPosition);
         cutoffSmoother_.setTarget (p.filterCutoff);
+        resSmoother_.setTarget (p.filterRes);
         driveSmoother_.setTarget (p.drive);
         crushSmoother_.setTarget (p.crush);
     }
@@ -195,10 +204,11 @@ public:
             const float filtEnv = filtEnv_.process();
             cutoffSmoother_.setTarget (std::clamp ((params_.filterCutoff + filtEnv * params_.filtEnvAmt) * velCut, 0.0f, 1.0f));
             const float cutoff = cutoffSmoother_.process();
-            const float res = params_.filterRes;
+            resSmoother_.setTarget (params_.filterRes);
+            const float res = resSmoother_.process();
 
-            float sampleL = filter_.process (oscLs, cutoff, res);
-            float sampleR = filter_.process (oscRs, cutoff, res);
+            float sampleL = filterL_.process (oscLs, cutoff, res);
+            float sampleR = filterR_.process (oscRs, cutoff, res);
 
             cachedDrive_ = driveSmoother_.process();
             cachedCrush_ = crushSmoother_.process();
@@ -322,7 +332,8 @@ private:
     float cachedCrush_ = 0.0f;
     bool heavyDistort_ = false;
 
-    dsp::ZdfMultimode filter_{};
+    dsp::ZdfMultimode filterL_{};
+    dsp::ZdfMultimode filterR_{};
     dsp::ZdfMultimode noiseLp_{};
     dsp::DestructiveStage destruct_{};
     dsp::Oversampler2x destructOs_{};
@@ -331,6 +342,7 @@ private:
     dsp::DcBlocker dcBlocker_{};
     dsp::ParamSmoother wtPosSmoother_{};
     dsp::ParamSmoother cutoffSmoother_{};
+    dsp::ParamSmoother resSmoother_{};
     dsp::ParamSmoother driveSmoother_{};
     dsp::ParamSmoother crushSmoother_{};
     dsp::AdsrEnvelope ampEnv_{};

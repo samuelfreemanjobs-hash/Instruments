@@ -24,12 +24,24 @@ public:
         highPass24,
     };
 
-    void prepare (double sampleRate) noexcept { sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0; }
+    void prepare (double sampleRate) noexcept
+    {
+        sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
+        constexpr float kCoeffSmoothMs = 3.5f;
+        coeffSmooth_ = 1.0f - std::exp (-1.0f / (static_cast<float> (sampleRate_) * kCoeffSmoothMs * 0.001f));
+    }
 
-    void reset() noexcept
+    void resetIntegrators() noexcept
     {
         ic1eq_ = ic2eq_ = 0.0f;
         ic1eqB_ = ic2eqB_ = 0.0f;
+    }
+
+    void reset() noexcept
+    {
+        resetIntegrators();
+        gSmooth_ = 0.0f;
+        rSmooth_ = 1.0f;
     }
 
     void setMode (Mode m) noexcept { mode_ = m; }
@@ -40,9 +52,21 @@ public:
         resonanceNorm = std::clamp (resonanceNorm, 0.0f, 1.0f);
 
         const float fcHz = 20.0f + std::pow (cutoffNorm, 2.2f) * 19800.0f;
-        const float g = std::tan (3.14159265f * fcHz / static_cast<float> (sampleRate_));
-        const float k = 0.5f + resonanceNorm * 1.75f;
-        const float R = 1.0f / std::max (0.01f, k);
+        const float gTarget = std::tan (3.14159265f * fcHz / static_cast<float> (sampleRate_));
+        const float k = 0.5f + resonanceNorm * 1.85f;
+        const float rTarget = 1.0f / std::max (0.08f, k);
+        if (gSmooth_ <= 0.0f)
+        {
+            gSmooth_ = gTarget;
+            rSmooth_ = rTarget;
+        }
+        else
+        {
+            gSmooth_ += (gTarget - gSmooth_) * coeffSmooth_;
+            rSmooth_ += (rTarget - rSmooth_) * coeffSmooth_;
+        }
+        const float g = gSmooth_;
+        const float R = rSmooth_;
 
         const auto stage = [&] (float x, float& ic1eq, float& ic2eq) -> std::tuple<float, float, float>
         {
@@ -97,6 +121,9 @@ private:
     float ic2eq_ = 0.0f;
     float ic1eqB_ = 0.0f;
     float ic2eqB_ = 0.0f;
+    float gSmooth_ = 0.0f;
+    float rSmooth_ = 1.0f;
+    float coeffSmooth_ = 0.05f;
 };
 
 } // namespace wave9090::dsp

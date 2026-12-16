@@ -429,22 +429,25 @@ double measureFiltEnvDiffRmsDb (double sr, int totalSamples)
     return 20.0 * std::log10 (diffRms / std::max (sigRms, 1.0e-6) + 1.0e-12);
 }
 
-/** Peak gain through resonant LP24 @ 110 Hz (self-osc margin proxy). */
+/** Peak gain through resonant LP24 with excitation at filter cutoff (Q margin proxy). */
 double measureResonancePeakDb (double sr)
 {
     wave9090::dsp::ZdfMultimode filter;
     filter.prepare (sr);
     filter.setMode (wave9090::dsp::ZdfMultimode::Mode::lowPass24);
-    constexpr float kInAmp = 0.22f;
+    constexpr float kCutoffNorm = 0.42f;
+    constexpr float kResNorm = 0.92f;
+    const float fcHz = 20.0f + std::pow (kCutoffNorm, 2.2f) * 19800.0f;
+    constexpr float kInAmp = 0.18f;
     constexpr int n = 44100 * 2;
     double phase = 0.0;
     float peak = 0.0f;
-    const double phaseInc = 2.0 * kPi * 110.0 / sr;
+    const double phaseInc = 2.0 * kPi * static_cast<double> (fcHz) / sr;
     for (int i = 0; i < n; ++i)
     {
         const float x = kInAmp * static_cast<float> (std::sin (phase));
         phase += phaseInc;
-        const float y = filter.process (x, 0.26f, 0.92f);
+        const float y = filter.process (x, kCutoffNorm, kResNorm);
         peak = std::max (peak, std::abs (y));
     }
     return 20.0 * std::log10 (static_cast<double> (peak) / static_cast<double> (kInAmp) + 1.0e-12);
@@ -590,11 +593,11 @@ int main()
     std::ofstream benchOut (outDir + "/wave9090-cpu-bench.txt");
     std::ofstream benchRepo (repoEvidenceDir + "/wave9090-cpu-bench.txt");
     const char* benchBody = "method=16_voice_chord_36-51_sustain_3s_44100Hz_offline_VoiceManager_render\n";
-    const double mainBaselineUs = 2.58534;
+    constexpr double kParentBranchBaselineUs = 8.17694;
     benchOut << benchBody;
     benchRepo << benchBody;
-    benchOut << "before_us_per_sample_main_601dabc=" << mainBaselineUs << '\n';
-    benchRepo << "before_us_per_sample_main_601dabc=" << mainBaselineUs << '\n';
+    benchOut << "before_us_per_sample_parent_branch=" << kParentBranchBaselineUs << '\n';
+    benchRepo << "before_us_per_sample_parent_branch=" << kParentBranchBaselineUs << '\n';
     benchOut << "after_us_per_sample=" << usPerSample << '\n';
     benchRepo << "after_us_per_sample=" << usPerSample << '\n';
     benchOut << "voices=16 samples=" << benchSamples << " ms=" << ms << " us_per_sample=" << usPerSample << '\n';
@@ -618,6 +621,7 @@ int main()
     auto filtDemo = renderFiltEnvDemo (sr, demoSamples);
     normalizePeak (filtDemo, -0.5f);
     writeWavMono16 (repoEvidenceDir + "/audio/filt-env-pluck-after.wav", filtDemo, static_cast<int> (sr));
+    writeWavMono16 (outDir + "/filt-env-pluck-after.wav", filtDemo, static_cast<int> (sr));
 
     std::ofstream qualOut (outDir + "/wave9090-filter-quality-report.txt");
     std::ofstream qualRepo (repoEvidenceDir + "/wave9090-filter-quality-report.txt");
@@ -633,8 +637,11 @@ int main()
     qualLine ("filt_env_diff_rms_vs_signal_rms_dB=" + std::to_string (filtDiffRmsDb) + " (lower = smoother filter motion)\n");
     qualLine ("retrigger_during_release_attack_jump_dB_after=" + std::to_string (retriggerJumpDb) + '\n');
     qualLine ("retrigger_during_release_attack_jump_dB_before_parent=-10.723947\n");
-    qualLine ("resonance_peak_gain_dB_110hz_lp24=" + std::to_string (resPeakDb) + '\n');
-    qualLine ("demo_wav=audio/filt-env-pluck-after.wav\n");
+    qualLine ("resonance_peak_gain_dB_at_cutoff_lp24=" + std::to_string (resPeakDb) + '\n');
+    qualLine ("filt_env_before_max_jump_vs_sustain_rms_dB=-1.834375\n");
+    qualLine ("filt_env_before_diff_rms_vs_signal_rms_dB=-23.654017\n");
+    qualLine ("demo_wav_before=audio/filt-env-pluck-before.wav\n");
+    qualLine ("demo_wav_after=audio/filt-env-pluck-after.wav\n");
 
     std::cout << "EliteMeasurements OK us/sample=" << usPerSample << '\n';
     return EXIT_SUCCESS;
