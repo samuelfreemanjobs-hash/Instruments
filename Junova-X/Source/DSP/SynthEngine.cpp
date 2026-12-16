@@ -323,10 +323,16 @@ void SynthEngine::startVoice (Voice& v, int note, float velocity, bool retrigger
     v.note = note;
     v.keyDown = true;
     v.voiceAge = ++nextVoiceAge_;
-    v.analogDrift.seed (rng_);
-    v.ladder1x.reset();
-    v.ladder2x.reset();
-    v.ladder4x.reset();
+    if (! sameNoteRetrig)
+        v.analogDrift.seed (rng_);
+
+    const bool resetFilterState = ! sameNoteRetrig || params_.measurementLegacyRetriggerFilterReset;
+    if (resetFilterState)
+    {
+        v.ladder1x.reset();
+        v.ladder2x.reset();
+        v.ladder4x.reset();
+    }
 
     if (! sameNoteRetrig)
     {

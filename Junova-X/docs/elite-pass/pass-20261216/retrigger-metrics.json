@@ -1,0 +1,8 @@
+{
+  "retrigger_period_sec": 0.08,
+  "peak_ceiling_dbfs": -0.5,
+  "worst_slew_vs_body_db_before": 2.45746,
+  "worst_slew_vs_body_db_after": -13.3015,
+  "slew_improvement_db": 15.759,
+  "harness": "C4 legato 80 ms note-on retriggers (held), VCF res 0.55, 2\u00d7 filter OS"
+}

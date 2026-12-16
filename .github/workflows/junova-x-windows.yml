@@ -40,3 +40,19 @@ jobs:
           name: junova-x-vst3-windows-x64
           path: build/Junova-X/JunovaX_artefacts/Release/VST3/Junova-X.vst3/**/*
           if-no-files-found: error
+
+      - name: Install pluginval (Windows)
+        shell: powershell
+        run: |
+          $ver = "1.0.4"
+          $url = "https://github.com/Tracktion/pluginval/releases/download/v$ver/pluginval_Windows.zip"
+          $zip = "$env:RUNNER_TEMP\pluginval.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\pluginval" -Force
+          $bin = Get-ChildItem -Path "$env:RUNNER_TEMP\pluginval" -Recurse -Filter "pluginval.exe" | Select-Object -First 1
+          if (-not $bin) { throw "pluginval.exe not found in release zip" }
+          echo "PLUGINVAL_BIN=$($bin.FullName)" >> $env:GITHUB_ENV
+
+      - name: pluginval (Windows, strictness 5)
+        shell: cmd
+        run: python scripts\vst\run_pluginval.py --strictness-level 5 --discover build\Junova-X
