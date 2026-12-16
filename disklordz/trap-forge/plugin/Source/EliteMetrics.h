@@ -45,4 +45,15 @@ float glideEndWindowMaxJump (const std::vector<float>& mono, double sampleRate, 
 
 float glideEndWindowMaxJumpNormalized (const std::vector<float>& mono, double sampleRate, float glideMs);
 
+/** Energy in [fLow, fHigh] vs energy in [bodyLow, bodyHigh] (dB ratio of RMS band powers). */
+float bandEnergyRatioDb (const std::vector<float>& mono,
+                           double sampleRate,
+                           float fLowHz,
+                           float fHighHz,
+                           float bodyLowHz,
+                           float bodyHighHz);
+
+/** Max |Δsample| in the first ±winSeconds around the hit, divided by local peak in that window. */
+float attackOnsetMaxJumpNormalized (const std::vector<float>& mono, double sampleRate, float winSeconds);
+
 } // namespace trapforge::elite

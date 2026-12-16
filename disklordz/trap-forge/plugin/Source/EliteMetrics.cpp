@@ -145,6 +145,75 @@ float glideEndWindowMaxJump (const std::vector<float>& mono, double sampleRate, 
     return maxJump;
 }
 
+float bandBinEnergy (const std::vector<float>& mono, std::size_t kLow, std::size_t kHigh)
+{
+    const std::size_t n = mono.size();
+    if (n < 4 || kHigh <= kLow)
+        return 0.0f;
+
+    double energy = 0.0;
+    for (std::size_t k = kLow; k <= kHigh && k < n / 2; ++k)
+    {
+        double re = 0.0;
+        double im = 0.0;
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const double ang = -2.0 * M_PI * static_cast<double> (k) * static_cast<double> (i) / static_cast<double> (n);
+            re += static_cast<double> (mono[i]) * std::cos (ang);
+            im += static_cast<double> (mono[i]) * std::sin (ang);
+        }
+        energy += re * re + im * im;
+    }
+    return static_cast<float> (energy);
+}
+
+float bandEnergyRatioDb (const std::vector<float>& mono,
+                         double sampleRate,
+                         float fLowHz,
+                         float fHighHz,
+                         float bodyLowHz,
+                         float bodyHighHz)
+{
+    const std::size_t n = mono.size();
+    if (n < 128)
+        return -120.0f;
+
+    auto kOf = [n, sampleRate] (float f) -> std::size_t
+    {
+        return static_cast<std::size_t> (std::round (f * static_cast<float> (n) / static_cast<float> (sampleRate)));
+    };
+
+    const std::size_t snapLo = kOf (fLowHz);
+    const std::size_t snapHi = kOf (fHighHz);
+    const std::size_t bodyLo = kOf (bodyLowHz);
+    const std::size_t bodyHi = kOf (bodyHighHz);
+
+    const float snap = bandBinEnergy (mono, snapLo, snapHi);
+    const float body = bandBinEnergy (mono, bodyLo, bodyHi);
+    if (snap <= 1.0e-24f || body <= 1.0e-24f)
+        return -120.0f;
+    return linearToDbfs (std::sqrt (snap / body));
+}
+
+float attackOnsetMaxJumpNormalized (const std::vector<float>& mono, double sampleRate, float winSeconds)
+{
+    if (mono.size() < 4)
+        return 0.0f;
+
+    const int win = std::max (1, static_cast<int> (winSeconds * sampleRate));
+    const int i1 = std::min (static_cast<int> (mono.size()) - 1, win);
+    float localPeak = 0.0f;
+    for (int i = 0; i <= i1; ++i)
+        localPeak = std::max (localPeak, std::abs (mono[static_cast<std::size_t> (i)]));
+    if (localPeak <= 1.0e-8f)
+        return 0.0f;
+
+    float maxJump = 0.0f;
+    for (int i = 1; i <= i1; ++i)
+        maxJump = std::max (maxJump, std::abs (mono[static_cast<std::size_t> (i)] - mono[static_cast<std::size_t> (i - 1)]));
+    return maxJump / localPeak;
+}
+
 float glideEndWindowMaxJumpNormalized (const std::vector<float>& mono, double sampleRate, float glideMs)
 {
     const float glideT = glideMs / 1000.0f;

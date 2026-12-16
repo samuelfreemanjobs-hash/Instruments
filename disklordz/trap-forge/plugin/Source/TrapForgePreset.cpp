@@ -45,6 +45,7 @@ TrapForgePreset presetFromJson (const juce::var& json)
         if (auto tx = root->getProperty ("tx"); tx.isObject())
         {
             p.drive = getFloat (tx, "drive", p.drive) / 100.0f;
+            p.noiseAmount = getFloat (tx, "noise", p.noiseAmount * 100.0f) / 100.0f;
             p.outputCeilingDb = getFloat (tx, "ceiling", p.outputCeilingDb);
         }
     }

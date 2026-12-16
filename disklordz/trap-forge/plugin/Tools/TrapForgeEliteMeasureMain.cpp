@@ -123,6 +123,12 @@ int main (int argc, char** argv)
     printJsonLine ("glide_max_sample_jump", glideMetrics.maxSampleJump);
     printJsonLine ("glide_alias_above_6k_vs_fund_db", glideAliasDb);
     printJsonLine ("snare_alias_above_4k_norm_db", snareMetrics.aliasEnergyAbove4kDb);
+    const float snareSnapToBodyDb =
+        trapforge::elite::bandEnergyRatioDb (snareMono, sampleRate, 2500.0f, 8000.0f, 120.0f, 350.0f);
+    const float snareOnsetJumpNorm =
+        trapforge::elite::attackOnsetMaxJumpNormalized (snareMono, sampleRate, 0.002f);
+    printJsonLine ("snare_snap_2p5k_8k_vs_body_120_350_db", snareSnapToBodyDb);
+    printJsonLine ("snare_onset_max_jump_normalized", snareOnsetJumpNorm);
     printJsonLine ("offline_render_ns_per_voice", nsPerVoice);
     printJsonLine ("estimated_cpu_pct_48k_512_one_voice", cpuPct);
     std::cout << "  \"tx_drive_applied_in_render\": 1\n";
