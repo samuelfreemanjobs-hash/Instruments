@@ -1,0 +1,100 @@
+{
+  "phase": "after_preview_dsp_elite",
+  "filter_obedience": {
+    "phonk_cowbell": {
+      "centroid_hz_cutoff_low": 721.560990300087,
+      "centroid_hz_cutoff_high": 4666.940903593329,
+      "centroid_delta_hz": 3945.3799132932418,
+      "cutoff_hz_mapped_low": 102.77667181287299,
+      "cutoff_hz_mapped_high": 9340.641052746738
+    },
+    "notes": "Legacy preview ignored filter_cutoff (centroid delta ~0 Hz)."
+  },
+  "alias_phonk_cowbell_db": -60.77,
+  "resonance_passband_peak_db": 77.67,
+  "cpu_cowbell": {
+    "ms_per_render": 34.98,
+    "renders_per_sec": 28.6
+  },
+  "bank_preview_gate": {
+    "categories_tested": 10,
+    "failures": 0,
+    "rows": [
+      {
+        "category": "xd_trap_808",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -7.35,
+        "centroid_hz": 63.4
+      },
+      {
+        "category": "xd_dark_trap_pad",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -5.11,
+        "centroid_hz": 503.6
+      },
+      {
+        "category": "xd_phonk_cowbell",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -1.51,
+        "centroid_hz": 1662.8
+      },
+      {
+        "category": "xd_pluck",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -1.51,
+        "centroid_hz": 816.5
+      },
+      {
+        "category": "phonk_reese",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -14.71,
+        "centroid_hz": 1234.5
+      },
+      {
+        "category": "sub_808",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -4.46,
+        "centroid_hz": 97.3
+      },
+      {
+        "category": "dark_trap_pad",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -4.98,
+        "centroid_hz": 385.1
+      },
+      {
+        "category": "phonk_cowbell",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -1.51,
+        "centroid_hz": 3742.3
+      },
+      {
+        "category": "memphis_lead",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -2.21,
+        "centroid_hz": 3354.0
+      },
+      {
+        "category": "fm_pluck",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -2.93,
+        "centroid_hz": 3730.4
+      }
+    ],
+    "ok": true
+  },
+  "plots": [
+    "filter_cutoff_spectrum.png",
+    "cowbell_alias_spectrum.png"
+  ]
+}

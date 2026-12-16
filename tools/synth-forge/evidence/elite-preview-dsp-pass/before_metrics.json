@@ -1,0 +1,21 @@
+{
+  "phase": "baseline_before_preview_dsp_elite",
+  "source": "Legacy audio_engine preview on branch cursor/synthforge-underground-bank-8864 (measured 2026-12-16).",
+  "filter_obedience": {
+    "phonk_cowbell": {
+      "centroid_hz_cutoff_0.1": 7405.2,
+      "centroid_hz_cutoff_0.5": 7405.2,
+      "centroid_hz_cutoff_0.9": 7405.2,
+      "centroid_delta_hz": 0.0,
+      "notes": "filter_cutoff only scaled amplitude (0.5 + cutoff*0.5), not spectrum."
+    },
+    "filter_resonance_used": false
+  },
+  "alias_phonk_cowbell_db": -21.97,
+  "thd_proxy_phonk_cowbell_db": -10.59,
+  "cpu_cowbell": {
+    "ms_per_render": 1.641,
+    "renders_per_sec": 609.5
+  },
+  "bank_preview_gate_ok": true
+}
