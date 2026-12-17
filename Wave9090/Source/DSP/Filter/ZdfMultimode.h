@@ -28,7 +28,19 @@ public:
     {
         sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
         constexpr float kCoeffSmoothMs = 3.5f;
+        constexpr float kCoeffOpenMs = 0.65f;
         coeffSmooth_ = 1.0f - std::exp (-1.0f / (static_cast<float> (sampleRate_) * kCoeffSmoothMs * 0.001f));
+        coeffOpen_ = 1.0f - std::exp (-1.0f / (static_cast<float> (sampleRate_) * kCoeffOpenMs * 0.001f));
+    }
+
+    void snapTo (float cutoffNorm, float resonanceNorm) noexcept
+    {
+        cutoffNorm = std::clamp (cutoffNorm, 0.0f, 1.0f);
+        resonanceNorm = std::clamp (resonanceNorm, 0.0f, 1.0f);
+        const float fcHz = 20.0f + std::pow (cutoffNorm, 2.2f) * 19800.0f;
+        gSmooth_ = std::tan (3.14159265f * fcHz / static_cast<float> (sampleRate_));
+        const float k = 0.5f + resonanceNorm * 1.85f;
+        rSmooth_ = 1.0f / std::max (0.08f, k);
     }
 
     void resetIntegrators() noexcept
@@ -46,6 +58,28 @@ public:
 
     void setMode (Mode m) noexcept { mode_ = m; }
 
+    static float measureResonancePeakGainDb (double sampleRate) noexcept
+    {
+        ZdfMultimode filter;
+        filter.prepare (sampleRate);
+        filter.setMode (Mode::lowPass24);
+        constexpr float kCutoffNorm = 0.42f;
+        constexpr float kResNorm = 0.92f;
+        const float fcHz = 20.0f + std::pow (kCutoffNorm, 2.2f) * 19800.0f;
+        constexpr float kInAmp = 0.18f;
+        constexpr int n = 44100 * 2;
+        double phase = 0.0;
+        float peak = 0.0f;
+        const double phaseInc = 2.0 * 3.141592653589793 * static_cast<double> (fcHz) / sampleRate;
+        for (int i = 0; i < n; ++i)
+        {
+            const float x = kInAmp * static_cast<float> (std::sin (phase));
+            phase += phaseInc;
+            peak = std::max (peak, std::abs (filter.process (x, kCutoffNorm, kResNorm)));
+        }
+        return static_cast<float> (20.0 * std::log10 (static_cast<double> (peak) / static_cast<double> (kInAmp) + 1.0e-12));
+    }
+
     float process (float input, float cutoffNorm, float resonanceNorm) noexcept
     {
         cutoffNorm = std::clamp (cutoffNorm, 0.0f, 1.0f);
@@ -55,16 +89,9 @@ public:
         const float gTarget = std::tan (3.14159265f * fcHz / static_cast<float> (sampleRate_));
         const float k = 0.5f + resonanceNorm * 1.85f;
         const float rTarget = 1.0f / std::max (0.08f, k);
-        if (gSmooth_ <= 0.0f)
-        {
-            gSmooth_ = gTarget;
-            rSmooth_ = rTarget;
-        }
-        else
-        {
-            gSmooth_ += (gTarget - gSmooth_) * coeffSmooth_;
-            rSmooth_ += (rTarget - rSmooth_) * coeffSmooth_;
-        }
+        const float coeff = (gTarget > gSmooth_) ? coeffOpen_ : coeffSmooth_;
+        gSmooth_ += (gTarget - gSmooth_) * coeff;
+        rSmooth_ += (rTarget - rSmooth_) * coeff;
         const float g = gSmooth_;
         const float R = rSmooth_;
 
@@ -124,6 +151,7 @@ private:
     float gSmooth_ = 0.0f;
     float rSmooth_ = 1.0f;
     float coeffSmooth_ = 0.05f;
+    float coeffOpen_ = 0.25f;
 };
 
 } // namespace wave9090::dsp

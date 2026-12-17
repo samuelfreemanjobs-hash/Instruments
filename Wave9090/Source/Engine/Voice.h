@@ -40,12 +40,10 @@ public:
         pitchEnv_.setSampleRate (sampleRate);
         wtPosSmoother_.prepare (sampleRate);
         cutoffSmoother_.prepare (sampleRate);
-        resSmoother_.prepare (sampleRate);
         driveSmoother_.prepare (sampleRate);
         crushSmoother_.prepare (sampleRate);
         wtPosSmoother_.setTimeMs (12.0f);
-        cutoffSmoother_.setTimeMs (18.0f);
-        resSmoother_.setTimeMs (14.0f);
+        cutoffSmoother_.setTimeMs (12.0f);
         driveSmoother_.setTimeMs (6.0f);
         crushSmoother_.setTimeMs (6.0f);
     }
@@ -95,6 +93,11 @@ public:
         scanPhase_ = 0.0;
 
         applyParams (p);
+        const float velCut = 0.35f + 0.65f * velocity_;
+        const float cut0 = std::clamp (params_.filterCutoff * velCut, 0.0f, 1.0f);
+        cutoffSmoother_.reset (cut0);
+        filterL_.snapTo (cut0, params_.filterRes);
+        filterR_.snapTo (cut0, params_.filterRes);
         filterL_.resetIntegrators();
         filterR_.resetIntegrators();
         noiseLp_.resetIntegrators();
@@ -137,7 +140,6 @@ public:
         filterR_.setMode (filtMode);
         wtPosSmoother_.setTarget (p.wtPosition);
         cutoffSmoother_.setTarget (p.filterCutoff);
-        resSmoother_.setTarget (p.filterRes);
         driveSmoother_.setTarget (p.drive);
         crushSmoother_.setTarget (p.crush);
     }
@@ -204,8 +206,7 @@ public:
             const float filtEnv = filtEnv_.process();
             cutoffSmoother_.setTarget (std::clamp ((params_.filterCutoff + filtEnv * params_.filtEnvAmt) * velCut, 0.0f, 1.0f));
             const float cutoff = cutoffSmoother_.process();
-            resSmoother_.setTarget (params_.filterRes);
-            const float res = resSmoother_.process();
+            const float res = params_.filterRes;
 
             float sampleL = filterL_.process (oscLs, cutoff, res);
             float sampleR = filterR_.process (oscRs, cutoff, res);
@@ -342,7 +343,6 @@ private:
     dsp::DcBlocker dcBlocker_{};
     dsp::ParamSmoother wtPosSmoother_{};
     dsp::ParamSmoother cutoffSmoother_{};
-    dsp::ParamSmoother resSmoother_{};
     dsp::ParamSmoother driveSmoother_{};
     dsp::ParamSmoother crushSmoother_{};
     dsp::AdsrEnvelope ampEnv_{};
