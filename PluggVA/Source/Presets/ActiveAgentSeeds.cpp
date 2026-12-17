@@ -16,95 +16,6 @@ SynthParams base() { return SynthParams {}; }
 std::vector<FactoryPreset> getActiveAgentSeeds()
 {
     return {
-        { "Trap Knife (1208)", "TRAP", [] {
-              auto p = base();
-              p.ampDecay = 0.1459f;
-              p.ampSustain = 0.0436f;
-              p.crush = 0.1430f;
-              p.drive = 0.5080f;
-              p.filtEnvAmt = 0.8659f;
-              p.filterRes = 0.4844f;
-              return p;
-          }() },
-        { "Whole Drift (1208)", "TRAP", [] {
-              auto p = base();
-              p.ampSustain = 0.6251f;
-              p.chorus = 0.3600f;
-              p.filterCutoff = 0.6063f;
-              p.glideMs = 144.9072f;
-              p.unisonAmount = 0.4723f;
-              return p;
-          }() },
-        { "Southside Sub (1209)", "TRAP", [] {
-              auto p = base();
-              p.ampDecay = 0.4994f;
-              p.ampSustain = 0.8794f;
-              p.drive = 0.4025f;
-              p.filterCutoff = 0.3412f;
-              p.glideMs = 119.8101f;
-              p.osc1Wave = Waveform::saw;
-              p.osc2Wave = Waveform::saw;
-              p.subLevel = 0.9225f;
-              return p;
-          }() },
-        { "Memphis Undertow (1209)", "TRAP", [] {
-              auto p = base();
-              p.drive = 0.3537f;
-              p.filterCutoff = 0.3916f;
-              p.osc1Wave = Waveform::saw;
-              p.osc2DetuneCents = -16.1778f;
-              p.osc2Wave = Waveform::saw;
-              p.subLevel = 0.6837f;
-              p.unisonAmount = 0.8804f;
-              p.unisonSpreadCents = 27.9625f;
-              return p;
-          }() },
-        { "Carti Bell Pluck (1209)", "TRAP", [] {
-              auto p = base();
-              p.ampDecay = 0.0756f;
-              p.ampRelease = 0.2925f;
-              p.ampSustain = 0.0000f;
-              p.chorus = 0.2800f;
-              p.filtEnvAmt = 0.8109f;
-              p.glideMs = 31.8316f;
-              p.osc2DetuneCents = 9.8316f;
-              p.osc2Octave = 1;
-              return p;
-          }() },
-        { "Nardo Bell Pluck (1209)", "TRAP", [] {
-              auto p = base();
-              p.ampDecay = 0.0750f;
-              p.ampRelease = 0.2930f;
-              p.ampSustain = 0.0000f;
-              p.chorus = 0.2800f;
-              p.filtEnvAmt = 0.8107f;
-              p.glideMs = 31.8419f;
-              p.osc2DetuneCents = 9.8419f;
-              p.osc2Octave = 1;
-              return p;
-          }() },
-        { "Brick Wall (1209)", "TRAP", [] {
-              auto p = base();
-              p.chorus = 0.4800f;
-              p.drive = 0.2866f;
-              p.filterCutoff = 0.5620f;
-              p.glideMs = 74.8613f;
-              p.osc1Wave = Waveform::saw;
-              p.osc2Wave = Waveform::saw;
-              p.unisonAmount = 0.9236f;
-              p.unisonSpreadCents = 29.9071f;
-              return p;
-          }() },
-        { "Travis Hook (1209)", "TRAP", [] {
-              auto p = base();
-              p.chorus = 0.5200f;
-              p.drift = 0.2000f;
-              p.filterCutoff = 0.7320f;
-              p.glideMs = 114.8621f;
-              p.stereoWidth = 0.4200f;
-              p.unisonAmount = 0.5536f;
-              return p;
-          }() },
         { "Trap Knife (1209)", "TRAP", [] {
               auto p = base();
               p.ampDecay = 0.1352f;
@@ -725,6 +636,95 @@ std::vector<FactoryPreset> getActiveAgentSeeds()
               p.filterCutoff = 0.5948f;
               p.glideMs = 145.1140f;
               p.unisonAmount = 0.4681f;
+              return p;
+          }() },
+        { "Southside Sub (1217)", "TRAP", [] {
+              auto p = base();
+              p.ampDecay = 0.4993f;
+              p.ampSustain = 0.8794f;
+              p.drive = 0.3894f;
+              p.filterCutoff = 0.3396f;
+              p.glideMs = 119.8101f;
+              p.osc1Wave = Waveform::saw;
+              p.osc2Wave = Waveform::saw;
+              p.subLevel = 0.9095f;
+              return p;
+          }() },
+        { "Memphis Undertow (1217)", "TRAP", [] {
+              auto p = base();
+              p.drive = 0.3401f;
+              p.filterCutoff = 0.3888f;
+              p.osc1Wave = Waveform::saw;
+              p.osc2DetuneCents = -15.8413f;
+              p.osc2Wave = Waveform::saw;
+              p.subLevel = 0.6689f;
+              p.unisonAmount = 0.8779f;
+              p.unisonSpreadCents = 27.9625f;
+              return p;
+          }() },
+        { "Carti Bell Pluck (1217)", "TRAP", [] {
+              auto p = base();
+              p.ampDecay = 0.0790f;
+              p.ampRelease = 0.3036f;
+              p.ampSustain = 0.0000f;
+              p.chorus = 0.2800f;
+              p.filtEnvAmt = 0.8109f;
+              p.glideMs = 31.8316f;
+              p.osc2DetuneCents = 10.1476f;
+              p.osc2Octave = 1;
+              return p;
+          }() },
+        { "Nardo Bell Pluck (1217)", "TRAP", [] {
+              auto p = base();
+              p.ampDecay = 0.0797f;
+              p.ampRelease = 0.3043f;
+              p.ampSustain = 0.0000f;
+              p.chorus = 0.2800f;
+              p.filtEnvAmt = 0.8107f;
+              p.glideMs = 31.8419f;
+              p.osc2DetuneCents = 10.1358f;
+              p.osc2Octave = 1;
+              return p;
+          }() },
+        { "Brick Wall (1217)", "TRAP", [] {
+              auto p = base();
+              p.chorus = 0.4800f;
+              p.drive = 0.2723f;
+              p.filterCutoff = 0.5563f;
+              p.glideMs = 74.8613f;
+              p.osc1Wave = Waveform::saw;
+              p.osc2Wave = Waveform::saw;
+              p.unisonAmount = 0.9148f;
+              p.unisonSpreadCents = 29.9071f;
+              return p;
+          }() },
+        { "Travis Hook (1217)", "TRAP", [] {
+              auto p = base();
+              p.chorus = 0.5200f;
+              p.drift = 0.2000f;
+              p.filterCutoff = 0.7263f;
+              p.glideMs = 114.8621f;
+              p.stereoWidth = 0.4200f;
+              p.unisonAmount = 0.5448f;
+              return p;
+          }() },
+        { "Trap Knife (1217)", "TRAP", [] {
+              auto p = base();
+              p.ampDecay = 0.1436f;
+              p.ampSustain = 0.0352f;
+              p.crush = 0.1555f;
+              p.drive = 0.5130f;
+              p.filtEnvAmt = 0.8504f;
+              p.filterRes = 0.4752f;
+              return p;
+          }() },
+        { "Whole Drift (1217)", "TRAP", [] {
+              auto p = base();
+              p.ampSustain = 0.6138f;
+              p.chorus = 0.3600f;
+              p.filterCutoff = 0.6036f;
+              p.glideMs = 144.9072f;
+              p.unisonAmount = 0.4723f;
               return p;
           }() },
     };
