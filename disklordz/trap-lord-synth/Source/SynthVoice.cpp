@@ -135,6 +135,8 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
     frequency = newFreq;
     targetFreq = newFreq;
     glideFreq = newFreq;
+    if (patch.engine == 4 || patch.engine == 22)
+        phase = 0.;
     seedPhases();
     fastReleaseGain = 1.f;
     dcBlockIn = dcBlockOut = 0.f;
@@ -143,8 +145,10 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
     noiseSeed = note * 13.17 + vel * 991.0;
     driveOsPrev = 0.f;
     const bool bassEngine = patch.engine == 4 || patch.engine == 22;
-    noteOnRampSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.0025))) : 1;
-    noteOnRampCounter = 0;
+    driveDeclickSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.003))) : 1;
+    driveDeclickCounter = 0;
+    noiseOnsetSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.004))) : 1;
+    noiseOnsetCounter = 0;
     pitchWheelMoved (wheel);
     env.noteOn();
 }
@@ -224,11 +228,10 @@ float TrapVoice::saturateDrive (float x)
 {
     const float d = juce::jmax (0.01f, patch.drive);
     const float norm = std::max (.001f, std::tanh (d));
-    const bool bassOs = patch.engine == 4 || patch.engine == 22;
-    if (! bassOs && (d < 3.0f || midiNote < 84))
-        return std::tanh (x * d) / norm;
+    const bool bassEngine = patch.engine == 4 || patch.engine == 22;
+    const bool useOversample = bassEngine ? d >= 2.4f : d >= 3.0f && midiNote >= 84;
 
-    if (bassOs && d < 2.5f)
+    if (! useOversample)
         return std::tanh (x * d) / norm;
 
     const auto sat = [&] (float s) { return std::tanh (s * d) / norm; };
@@ -336,7 +339,16 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
         case 21: // pluck keys
             return 0.55f * std::sin (tau * ph + patch.fmIndex * std::sin (tau * ph * 5.)) + 0.35f * wavetableMorph (ph, morph);
         case 22: // distorted 808
-            return 0.92f * std::sin (tau * ph) + 0.02f * hashNoise (noiseSeed) + 0.015f * blepPulse (ph, step, 0.12f);
+        {
+            float noiseAmt = 0.08f;
+            if (noiseOnsetCounter < noiseOnsetSamples)
+            {
+                noiseAmt *= float (noiseOnsetCounter) / float (noiseOnsetSamples);
+                ++noiseOnsetCounter;
+            }
+            return 0.9f * std::sin (tau * ph) + noiseAmt * hashNoise (noiseSeed)
+                 + 0.02f * blepPulse (ph, step, 0.12f);
+        }
         case 23: // impact noise burst
             return 0.7f * hashNoise (noiseSeed) + 0.3f * std::sin (tau * ph * (5.f + patch.fmRatio));
         default:
@@ -449,21 +461,23 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         noiseSeed += 17.31;
 
         const float filtered = applyFilter (std::isfinite (x) ? x : 0.f, dynamicCutoff, patch.resonance);
+        float driveIn = filtered;
+        if (driveDeclickSamples > 1 && driveDeclickCounter < driveDeclickSamples)
+        {
+            const float t = float (driveDeclickCounter) / float (driveDeclickSamples);
+            driveIn *= 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
+            ++driveDeclickCounter;
+        }
+
         const float envAmp = env.getNextSample();
         const float swellGain = 1.f + swellAmt * (0.35f + 0.55f * envAmp);
-        float y = saturateDrive (filtered) * envAmp * velocity * patch.gain * swellGain;
+        float y = saturateDrive (driveIn) * envAmp * velocity * patch.gain * swellGain;
         if (! std::isfinite (y))
             y = 0.f;
 
-        if (noteOnRampSamples > 1 && noteOnRampCounter < noteOnRampSamples)
-        {
-            const float t = float (noteOnRampCounter) / float (noteOnRampSamples);
-            const float onset = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
-            y *= onset;
-            ++noteOnRampCounter;
-        }
-
-        if (applyPostLfoHpf)
+        if (patch.engine == 4 || patch.engine == 22)
+            y = dcBlockSample (y, dcBlockIn, dcBlockOut);
+        else if (applyPostLfoHpf)
             y = dcBlockSample (y, dcBlockIn, dcBlockOut);
 
         if (fastReleaseGain < 1.f)

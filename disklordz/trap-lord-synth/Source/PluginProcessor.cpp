@@ -291,6 +291,12 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
             v->setSamples (bankSnapshot);
         }
 
+    for (const auto meta : midi)
+    {
+        if (meta.getMessage().isNoteOn())
+            dirtCrushFadeSamples = juce::jmax (dirtCrushFadeSamples, int (std::round (0.005 * currentRate)));
+    }
+
     generateArp (midi, buffer.getNumSamples());
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
 
@@ -333,15 +339,26 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     }
 
     const int engine = p.engine;
-    if (dirt > 0.62f && engine != 4 && engine != 22)
+    if (dirt > 0.62f)
     {
         const int bits = juce::jmax (6, 14 - int (dirt * 10.f));
         const float crush = std::pow (2.f, float (bits));
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+        const int fadeLen = juce::jmax (1, int (std::round (0.005 * currentRate)));
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
         {
-            auto* d = buffer.getWritePointer (ch);
-            for (int i = 0; i < buffer.getNumSamples(); ++i)
-                d[i] = std::round (d[i] * crush) / crush;
+            float mix = 1.f;
+            if (dirtCrushFadeSamples > 0)
+            {
+                mix = 1.f - float (dirtCrushFadeSamples) / float (fadeLen);
+                --dirtCrushFadeSamples;
+            }
+            for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+            {
+                auto* d = buffer.getWritePointer (ch);
+                const float dry = d[i];
+                const float crushed = std::round (dry * crush) / crush;
+                d[i] = dry * (1.f - mix) + crushed * mix;
+            }
         }
     }
 

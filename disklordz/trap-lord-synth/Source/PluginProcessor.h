@@ -86,5 +86,6 @@ private:
     int currentPresetIndex = 0;
     double offlineSavedRate = 44100.;
     bool offlineActive = false;
+    int dirtCrushFadeSamples = 0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TrapLordSynthAudioProcessor)
 };

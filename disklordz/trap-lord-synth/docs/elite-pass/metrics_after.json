@@ -1,6 +1,6 @@
 {
   "tag": "after",
-  "cpu_ms_per_block_16voice": 2.9742,
+  "cpu_ms_per_block_16voice": 2.97826,
   "cpu_note": "Wall-clock mean ms for 4000\u00d7512-sample RT processBlock calls @ 44.1 kHz, 16-note chord held.",
   "scenarios": [
     {
@@ -25,10 +25,10 @@
       "name": "phonk_dist_808",
       "midi_note": 40,
       "fund_hz": 82.4068892282175,
-      "alias_residual_db": -0.20853644154866927,
-      "alias_above_nyq_db": -72.28059528077311,
-      "click_onset_db": -43.51810667995642,
-      "peak_dbfs": -1.4437597355254779
+      "alias_residual_db": -0.517398467674541,
+      "alias_above_nyq_db": -72.55814699909092,
+      "click_onset_db": -8.406170363007025,
+      "peak_dbfs": -0.5000006792333399
     },
     {
       "name": "filter_ladder",
@@ -58,29 +58,29 @@
       "peak_dbfs": -4.2776735864813675
     }
   ],
-  "mean_alias_residual_db": -18.22659120330102,
+  "mean_alias_residual_db": -18.329545212009645,
   "area_values": {
-    "mean_alias_residual_db": -18.22659120330102,
-    "worst_click_onset_db": -16.492725940874582,
+    "mean_alias_residual_db": -18.329545212009645,
+    "worst_click_onset_db": -8.406170363007025,
     "filter_runaway_peak_dbfs": -1.747457502886414,
     "drift_sideband_db": -41.03260448454271,
     "cutoff_zipper_db": -39.70668623377617,
-    "cpu_ms_per_block_16voice": 2.9742,
+    "cpu_ms_per_block_16voice": 2.97826,
     "trap_phonk_depth_score": 81.55000000000001
   },
   "areas": {
     "oscillator_aliasing": {
       "metric": "mean_alias_residual_db",
-      "value": -18.22659120330102,
+      "value": -18.329545212009645,
       "goal": -32.0,
-      "defect_db_or_units": 13.77340879669898,
+      "defect_db_or_units": 13.670454787990355,
       "higher_is_better": false
     },
     "envelope_voice_clicks": {
       "metric": "worst_click_onset_db",
-      "value": -16.492725940874582,
+      "value": -8.406170363007025,
       "goal": -28.0,
-      "defect_db_or_units": 11.507274059125418,
+      "defect_db_or_units": 19.593829636992975,
       "higher_is_better": false
     },
     "filter_stability": {
@@ -106,7 +106,7 @@
     },
     "cpu": {
       "metric": "cpu_ms_per_block_16voice",
-      "value": 2.9742,
+      "value": 2.97826,
       "goal": 4.5,
       "defect_db_or_units": 0.0,
       "higher_is_better": false
@@ -119,7 +119,7 @@
       "higher_is_better": true
     }
   },
-  "weakest_area": "oscillator_aliasing",
-  "weakest_defect": 13.77340879669898,
-  "phonk_alias_residual_db": -0.20853644154866927
+  "weakest_area": "envelope_voice_clicks",
+  "weakest_defect": 19.593829636992975,
+  "phonk_alias_residual_db": -0.517398467674541
 }
