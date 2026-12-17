@@ -283,6 +283,8 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
 
     const auto bankSnapshot = bank;
     const TrapPatch p = buildPatch();
+    const int patchEngine = p.engine;
+    const bool phonk808Bus = patchEngine == 4 || patchEngine == 22;
 
     for (int i = 0; i < synth.getNumVoices(); ++i)
         if (auto* v = dynamic_cast<TrapVoice*> (synth.getVoice (i)))
@@ -291,10 +293,13 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
             v->setSamples (bankSnapshot);
         }
 
-    for (const auto meta : midi)
+    if (phonk808Bus)
     {
-        if (meta.getMessage().isNoteOn())
-            dirtCrushFadeSamples = juce::jmax (dirtCrushFadeSamples, int (std::round (0.005 * currentRate)));
+        for (const auto meta : midi)
+        {
+            if (meta.getMessage().isNoteOn())
+                dirtCrushFadeSamples = juce::jmax (dirtCrushFadeSamples, int (std::round (0.005 * currentRate)));
+        }
     }
 
     generateArp (midi, buffer.getNumSamples());
@@ -338,16 +343,17 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
         }
     }
 
-    const int engine = p.engine;
+    const int engine = patchEngine;
     if (dirt > 0.62f)
     {
         const int bits = juce::jmax (6, 14 - int (dirt * 10.f));
         const float crush = std::pow (2.f, float (bits));
         const int fadeLen = juce::jmax (1, int (std::round (0.005 * currentRate)));
+        const bool crushFadeIn = phonk808Bus;
         for (int i = 0; i < buffer.getNumSamples(); ++i)
         {
             float mix = 1.f;
-            if (dirtCrushFadeSamples > 0)
+            if (crushFadeIn && dirtCrushFadeSamples > 0)
             {
                 mix = 1.f - float (dirtCrushFadeSamples) / float (fadeLen);
                 --dirtCrushFadeSamples;
