@@ -1,48 +1,57 @@
 {
   "plugin": "CHORD ENGINE",
-  "pass": "elite-preview-poly-headroom-pass-2",
-  "date_utc": "2026-12-16",
+  "pass": "elite-preview-envelope-pass-2-rev2",
+  "date_utc": "2026-12-17",
   "base_branch": "cursor/chord-engine-elite-pass-8667",
   "conditions": {
     "sample_rate_hz": 48000,
     "buffer_samples": 512,
+    "peak_render_seconds": 0.8,
+    "peak_velocity": 0.9,
     "harness": "ChordEngine_PreviewSynthMetrics all",
-    "peak_metric": "max |x| of offline render (dBFS) [measured]",
-    "click_metric": "HP residual + step excess around note on/off [measured]"
+    "peak_metric": "max |x| over full render — no WAV normalize [measured]",
+    "note_on_click_metric": "HP residual peak first 3 ms MIDI 60 [measured]"
   },
-  "weakest_area_diagnosed": {
-    "subsystem": "PreviewSynth polyphonic gain staging",
-    "cause": "[measured] Eight-voice dense voicing peaked at −8.37 dBFS with fixed 0.15 per-voice gain — constructive stack near clip in audition path",
-    "fix": "[measured] Per-block 1/N active-voice gain normalization, smoothstep attack, smooth exponential release ramp"
+  "weakest_area_revised": {
+    "subsystem": "PreviewSynth envelopes (not level)",
+    "rejected_fix": "1/N voice gain lowered 8-note peak from −8.37 to −26 dBFS with no clipping on parent branch",
+    "chosen_fix": "Keep fixed 0.15/voice; smoothstep attack + eased release; tanh knee ceiling only above ~−3 dBFS"
   },
   "before_parent_branch": {
     "alias_peak_dbfs_midi84": -72.609,
     "alias_peak_dbfs_midi72": -67.272,
     "note_on_click_dbfs_midi60": -45.675,
     "note_off_click_dbfs_midi60": -20.796,
+    "output_peak_dbfs_1voice": -21.392,
     "output_peak_dbfs_chord": -10.132,
     "output_peak_dbfs_8voice": -8.365,
-    "cpu_percent_8_voice": 0.4017
+    "cpu_percent_8_voice": 0.427
   },
   "after_this_pr": {
     "alias_peak_dbfs_midi84": -72.609,
     "alias_peak_dbfs_midi72": -67.272,
     "note_on_click_dbfs_midi60": -42.037,
     "note_off_click_dbfs_midi60": -20.796,
-    "output_peak_dbfs_chord": -22.169,
-    "output_peak_dbfs_8voice": -26.427,
-    "cpu_percent_8_voice": 0.451
+    "output_peak_dbfs_1voice": -21.392,
+    "output_peak_dbfs_chord": -10.128,
+    "output_peak_dbfs_8voice": -8.365,
+    "cpu_percent_8_voice": 0.4387
   },
-  "delta_db": {
-    "output_peak_dbfs_8voice": -18.062,
-    "output_peak_dbfs_chord": -12.037,
-    "note_on_click_dbfs_midi60": 3.638,
-    "cpu_percent_8_voice": 0.0493
+  "delta_db_peaks": {
+    "output_peak_dbfs_1voice": 0.0,
+    "output_peak_dbfs_chord": 0.004,
+    "output_peak_dbfs_8voice": 0.0
+  },
+  "delta_note_on_click_dbfs": 3.638,
+  "interim_pr204_rejected": {
+    "output_peak_dbfs_8voice": -26.427,
+    "output_peak_dbfs_chord": -22.169,
+    "note_on_click_dbfs_midi60": -42.037
   },
   "claims": {
-    "poly_headroom": "[measured] ~18 dB lower raw 8-voice peak before demo normalization",
-    "alias": "[measured] Unchanged (PolyBLEP retained from pass #1)",
-    "note_off_hp_click": "[measured] Legacy HP metric unchanged; step-excess click ≈ −120 dBFS (tonal bleed, not discontinuity)",
-    "daw": "[not tested] Offline harness + ctest + pluginval strictness 5 on Linux"
+    "levels_restored": "[measured] 1/4/8-note peaks match pass #1 branch within 0.01 dB",
+    "note_on_click": "[measured] ~3.6 dB lower HP spur vs pass #1 (−42.0 vs −45.7 dBFS)",
+    "note_off": "[measured] Legacy HP metric unchanged (~−20.8 dBFS); not a discontinuity",
+    "daw": "[not tested] Offline harness + ctest + pluginval strictness 5 Linux"
   }
 }

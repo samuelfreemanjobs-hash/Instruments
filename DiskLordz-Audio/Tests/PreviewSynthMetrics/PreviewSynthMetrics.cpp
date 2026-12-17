@@ -230,6 +230,7 @@ struct Metrics
     double note_off_click_dbfs_midi60 = -120.0;
     double note_off_transient_excess_dbfs_midi60 = -120.0;
     double note_on_transient_excess_dbfs_midi60 = -120.0;
+    double output_peak_dbfs_1voice = -120.0;
     double output_peak_dbfs_chord = -120.0;
     double output_peak_dbfs_8voice = -120.0;
     double cpu_percent_8_voice = 0.0;
@@ -288,14 +289,20 @@ Metrics captureAll()
             ? 20.0f * static_cast<float>(std::log10(static_cast<double>(stepExcess)))
             : -120.0f;
 
+    constexpr double kPeakRenderSec = 0.8;
+    synth.reset();
+    constexpr int single[] = { 60 };
+    renderChord(synth, single, 1, 0.9f, kPeakRenderSec, mono);
+    m.output_peak_dbfs_1voice = measurePeakDbfs(mono);
+
     synth.reset();
     constexpr int chord[] = { 48, 52, 55, 60 };
-    renderChord(synth, chord, 4, 0.9f, 0.8, mono);
+    renderChord(synth, chord, 4, 0.9f, kPeakRenderSec, mono);
     m.output_peak_dbfs_chord = measurePeakDbfs(mono);
 
     synth.reset();
     constexpr int denseChord[] = { 52, 55, 58, 62, 65, 69, 72, 76 };
-    renderChord(synth, denseChord, 8, 0.9f, 0.8, mono);
+    renderChord(synth, denseChord, 8, 0.9f, kPeakRenderSec, mono);
     m.output_peak_dbfs_8voice = measurePeakDbfs(mono);
 
     m.cpu_percent_8_voice = benchmarkCpuPercentFullChord();
@@ -325,6 +332,44 @@ bool writeMonoWav(const juce::File& file, const std::vector<float>& mono, double
     return writer->writeFromAudioSampleBuffer(buf, 0, buf.getNumSamples());
 }
 
+void attenuateToCeilingOnly(std::vector<float>& mono, float ceilingDbfs)
+{
+    const float peak = std::pow(10.0f, measurePeakDbfs(mono) / 20.0f);
+    const float target = std::pow(10.0f, ceilingDbfs / 20.0f);
+    if (peak > target && peak > 1.0e-12f)
+    {
+        const float g = target / peak;
+        for (float& s : mono)
+            s *= g;
+    }
+}
+
+void exportRawPeakWavs()
+{
+    disklordz::chordengine::PreviewSynth synth;
+    synth.prepare(kSampleRate);
+    std::vector<float> mono;
+    constexpr double seconds = 0.8;
+    constexpr float velocity = 0.9f;
+
+    constexpr int single[] = { 60 };
+    renderChord(synth, single, 1, velocity, seconds, mono);
+    writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("raw_1voice.wav"), mono,
+                 kSampleRate);
+
+    synth.reset();
+    constexpr int chord4[] = { 48, 52, 55, 60 };
+    renderChord(synth, chord4, 4, velocity, seconds, mono);
+    writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("raw_4voice.wav"), mono,
+                 kSampleRate);
+
+    synth.reset();
+    constexpr int chord8[] = { 52, 55, 58, 62, 65, 69, 72, 76 };
+    renderChord(synth, chord8, 8, velocity, seconds, mono);
+    writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("raw_8voice.wav"), mono,
+                 kSampleRate);
+}
+
 void exportDemoWavs()
 {
     disklordz::chordengine::PreviewSynth synth;
@@ -332,34 +377,27 @@ void exportDemoWavs()
     std::vector<float> mono;
 
     renderNote(synth, 84, 0.9f, 3.0, mono);
+    attenuateToCeilingOnly(mono, -0.5f);
     writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("demo_single_c6.wav"), mono,
+                 kSampleRate);
+
+    synth.reset();
+    renderNote(synth, 60, 0.9f, 3.0, mono);
+    attenuateToCeilingOnly(mono, -0.5f);
+    writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("demo_single_a3.wav"), mono,
                  kSampleRate);
 
     synth.reset();
     constexpr int trapChord[] = { 45, 48, 51, 57 };
     renderChord(synth, trapChord, 4, 0.9f, 6.0, mono);
-    const float peak = std::pow(10.0f, measurePeakDbfs(mono) / 20.0f);
-    const float targetPeak = std::pow(10.0f, -0.5f / 20.0f);
-    if (peak > 1.0e-9f)
-    {
-        const float g = targetPeak / peak;
-        for (float& s : mono)
-            s *= g;
-    }
+    attenuateToCeilingOnly(mono, -0.5f);
     writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("demo_trap_chord.wav"), mono,
                  kSampleRate);
 
     synth.reset();
     constexpr int denseChord[] = { 52, 55, 58, 62, 65, 69, 72, 76 };
     renderChord(synth, denseChord, 8, 0.9f, 4.0, mono);
-    const float densePeak = std::pow(10.0f, measurePeakDbfs(mono) / 20.0f);
-    const float denseTarget = std::pow(10.0f, -0.5f / 20.0f);
-    if (densePeak > 1.0e-9f)
-    {
-        const float g = denseTarget / densePeak;
-        for (float& s : mono)
-            s *= g;
-    }
+    attenuateToCeilingOnly(mono, -0.5f);
     writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("demo_dense_8voice.wav"),
                  mono, kSampleRate);
 }
@@ -368,14 +406,21 @@ int main(int argc, char** argv)
 {
     if (argc < 2)
     {
-        std::fprintf(stderr, "Usage: %s all|export-wavs\n", argv[0]);
+        std::fprintf(stderr, "Usage: %s all|export-wavs|export-raw\n", argv[0]);
         return 1;
+    }
+
+    if (std::strcmp(argv[1], "export-raw") == 0)
+    {
+        exportRawPeakWavs();
+        std::printf("wrote raw_1voice.wav raw_4voice.wav raw_8voice.wav\n");
+        return 0;
     }
 
     if (std::strcmp(argv[1], "export-wavs") == 0)
     {
         exportDemoWavs();
-        std::printf("wrote demo_single_c6.wav demo_trap_chord.wav demo_dense_8voice.wav\n");
+        std::printf("wrote demo_single_c6.wav demo_single_a3.wav demo_trap_chord.wav demo_dense_8voice.wav\n");
         return 0;
     }
 
@@ -392,6 +437,7 @@ int main(int argc, char** argv)
     std::printf("note_on_transient_excess_dbfs_midi60=%.3f\n", m.note_on_transient_excess_dbfs_midi60);
     std::printf("note_off_transient_excess_dbfs_midi60=%.3f\n",
                 m.note_off_transient_excess_dbfs_midi60);
+    std::printf("output_peak_dbfs_1voice=%.3f\n", m.output_peak_dbfs_1voice);
     std::printf("output_peak_dbfs_chord=%.3f\n", m.output_peak_dbfs_chord);
     std::printf("output_peak_dbfs_8voice=%.3f\n", m.output_peak_dbfs_8voice);
     std::printf("cpu_percent_8_voice=%.4f\n", m.cpu_percent_8_voice);

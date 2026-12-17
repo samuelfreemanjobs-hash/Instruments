@@ -32,6 +32,18 @@ float bandLimitedSaw(float phase, float phaseInc) noexcept
     saw -= polyBlep(phase, phaseInc);
     return saw;
 }
+
+/** Gentle bus protection; unity below ~−3 dBFS, eases toward −0.5 dBFS ceiling. */
+float applyAuditionCeiling(float x) noexcept
+{
+    constexpr float ceiling = 0.9440608763310024f; // −0.5 dBFS
+    constexpr float knee = 0.707945784384f;          // ~−3 dBFS
+    const float ax = std::abs(x);
+    if (ax <= knee)
+        return x;
+    const float sign = x < 0.0f ? -1.0f : 1.0f;
+  return sign * std::tanh(ax / ceiling) * ceiling;
+}
 } // namespace
 
 void PreviewSynth::prepare(double sampleRate)
@@ -143,15 +155,6 @@ void PreviewSynth::render(juce::AudioBuffer<float>& buffer)
 
     for (int sample = 0; sample < numSamples; ++sample)
     {
-        int activeVoices = 0;
-        for (const auto& v : voices_)
-        {
-            if (v.active)
-                ++activeVoices;
-        }
-        const float polyGain =
-            kVoiceBaseGain / static_cast<float>(std::max(1, activeVoices));
-
         float out = 0.0f;
         for (auto& v : voices_)
         {
@@ -204,8 +207,10 @@ void PreviewSynth::render(juce::AudioBuffer<float>& buffer)
             if (v.phase >= 1.0f)
                 v.phase -= 1.0f;
             const float tone = 0.65f * saw + 0.35f * sine;
-            out += tone * v.amp * polyGain;
+            out += tone * v.amp * kVoiceBaseGain;
         }
+
+        out = applyAuditionCeiling(out);
 
         for (int ch = 0; ch < numChannels; ++ch)
             buffer.setSample(ch, sample, out);

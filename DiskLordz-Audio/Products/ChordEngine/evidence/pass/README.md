@@ -1,29 +1,25 @@
-# CHORD ENGINE — elite pass #2 (preview poly headroom)
+# CHORD ENGINE — elite pass #2 (rev 2: envelopes, not 1/N gain)
 
-Pass #1 (PR #176 on `cursor/chord-engine-elite-pass-8667`) fixed oscillator aliasing and note-on attack. This pass targets the **remaining measurable weakness**: dense chord audition levels stacking toward 0 dBFS.
+## What changed after review
 
-## Diagnosis
+PR #204 originally scaled gain by `1/N` voices, dropping 8-note peaks **~18 dB** without fixing a real clip risk (parent branch peak **−8.37 dBFS**). That scaling was **removed**.
 
-| Metric | Before (pass #1 branch) | Issue |
-|--------|-------------------------|--------|
-| `output_peak_dbfs_8voice` | **−8.37 dBFS** | Weakest headroom bar — fixed 0.15 gain per voice |
-| `output_peak_dbfs_chord` (4-note) | −10.1 dBFS | Same root cause |
-| Alias MIDI 84/72 | −72.6 / −67.3 dBFS | Already elite — do not regress |
-| HP note-off “click” | ≈ −20.8 dBFS | **Not** a sample discontinuity (step-excess ≈ −120 dBFS) |
+**Kept:** smoothstep 4 ms attack, 5 ms eased exponential release, bus soft ceiling (tanh knee above ~−3 dBFS).
 
-## Fix
+## Raw peak table (0.8 s, velocity 0.9 — same window)
 
-- **1 / N active-voice gain** each sample (`kVoiceBaseGain / activeVoices`)
-- **Smoothstep attack** (4 ms) and **ramped exponential release** (5 ms ease-in)
+| Voices | Before (pass #1 branch) | After (this PR) |
+|--------|-------------------------|-----------------|
+| 1 | −21.39 dBFS | −21.39 dBFS |
+| 4 | −10.13 dBFS | −10.13 dBFS |
+| 8 | −8.37 dBFS | −8.37 dBFS |
+
+Note-on HP click (MIDI 60): **−45.68 → −42.04 dBFS** (same metric as `metrics.json`).
 
 ## Reproduce
 
 ```bash
-cmake -B DiskLordz-Audio/Build/Linux -S DiskLordz-Audio -DCMAKE_BUILD_TYPE=Release
-cmake --build DiskLordz-Audio/Build/Linux --target ChordEngine_PreviewSynthMetrics
-./DiskLordz-Audio/Build/Linux/ChordEngine_PreviewSynthMetrics all
-python3 DiskLordz-Audio/Products/ChordEngine/evidence/pass/generate_plots.py \
-  --evidence-dir DiskLordz-Audio/Products/ChordEngine/evidence/pass
+./Products/ChordEngine/evidence/pass/run_measurements.sh
 ```
 
-Demos under `wavs/after/` are peak-normalized to **−0.5 dBFS** for listening checks.
+Plots use **metrics.json** and **un-normalized** `raw_*voice.wav` files (demo WAVs only attenuate if above −0.5 dBFS).
