@@ -107,10 +107,18 @@ def render_probe(out: Path, probe: Path, midi: int, hold: float) -> None:
 
 
 def render_preset(out: Path, index: int, midi: int = 40, hold: float = 2.0) -> None:
-    tmp = out.parent / f"_preset_{index}.json"
+    import tempfile
+
     bank = json.loads((ROOT / "assets" / "factory" / "preset_bank.json").read_text())
-    tmp.write_text(json.dumps(bank["presets"][index]), encoding="utf-8")
-    render_probe(out, tmp, midi, hold)
+    with tempfile.NamedTemporaryFile(
+        mode="w", suffix=".json", delete=False, encoding="utf-8"
+    ) as tmp:
+        tmp.write(json.dumps(bank["presets"][index]))
+        tmp_path = Path(tmp.name)
+    try:
+        render_probe(out, tmp_path, midi, hold)
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 
 def analyze(path: Path) -> dict:
