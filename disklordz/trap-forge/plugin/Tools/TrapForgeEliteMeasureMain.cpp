@@ -13,6 +13,22 @@
 namespace
 {
 
+constexpr float kSnareAttackWindowStartS = 0.0f;
+constexpr float kSnareAttackWindowEndS = 0.08f;
+
+void enforceEvidencePeakDbfs (std::vector<float>& mono, float peakDbfs)
+{
+    float peak = 0.0f;
+    for (float s : mono)
+        peak = std::max (peak, std::abs (s));
+    const float targetLin = std::pow (10.0f, peakDbfs / 20.0f);
+    if (peak <= 1.0e-8f)
+        return;
+    const float scale = targetLin / peak;
+    for (float& s : mono)
+        s *= scale;
+}
+
 bool writeMonoWav (const juce::File& file, const std::vector<float>& mono, double sampleRate)
 {
     juce::WavAudioFormat format;
@@ -27,7 +43,7 @@ bool writeMonoWav (const juce::File& file, const std::vector<float>& mono, doubl
 
     juce::AudioBuffer<float> buffer (1, static_cast<int> (mono.size()));
     std::copy (mono.begin(), mono.end(), buffer.getWritePointer (0));
-  return writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+    return writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
 }
 
 trapforge::TrapForgePreset findPreset (const juce::Array<trapforge::TrapForgePreset>& presets, const juce::String& name)
@@ -41,6 +57,62 @@ trapforge::TrapForgePreset findPreset (const juce::Array<trapforge::TrapForgePre
 void printJsonLine (const juce::String& key, double value)
 {
     std::cout << "  \"" << key << "\": " << value << ",\n";
+}
+
+void printSnareBandMetrics (const std::vector<float>& snareMono, double sampleRate)
+{
+    printJsonLine ("snare_band_body_200hz_dbfs",
+                   trapforge::elite::bandRmsDbfsInTimeWindow (snareMono,
+                                                              sampleRate,
+                                                              kSnareAttackWindowStartS,
+                                                              kSnareAttackWindowEndS,
+                                                              160.0f,
+                                                              240.0f));
+    printJsonLine ("snare_band_wire_1p5_4k_dbfs",
+                   trapforge::elite::bandRmsDbfsInTimeWindow (snareMono,
+                                                              sampleRate,
+                                                              kSnareAttackWindowStartS,
+                                                              kSnareAttackWindowEndS,
+                                                              1500.0f,
+                                                              4000.0f));
+    printJsonLine ("snare_band_hiss_above_8k_dbfs",
+                   trapforge::elite::bandRmsDbfsInTimeWindow (snareMono,
+                                                              sampleRate,
+                                                              kSnareAttackWindowStartS,
+                                                              kSnareAttackWindowEndS,
+                                                              8000.0f,
+                                                              16000.0f));
+    printJsonLine ("snare_wire_peak_prominence_1p5_4k_db",
+                   trapforge::elite::wirePeakProminenceDb (snareMono,
+                                                           sampleRate,
+                                                           kSnareAttackWindowStartS,
+                                                           kSnareAttackWindowEndS,
+                                                           1500.0f,
+                                                           4000.0f,
+                                                           450.0f,
+                                                           950.0f));
+}
+
+double measureSnareOnlyCpuPct (const trapforge::TrapForgePreset& snare,
+                               double sampleRate,
+                               int blockSize,
+                               bool useLegacyFlat)
+{
+    constexpr int kSnareIters = 2400;
+    const auto t0 = std::chrono::steady_clock::now();
+    double acc = 0.0;
+    for (int i = 0; i < kSnareIters; ++i)
+    {
+        const auto mono = useLegacyFlat ? trapforge::renderSnareLegacyFlatNoise (snare, sampleRate, 1.0f)
+                                        : trapforge::renderDrumMono (snare, sampleRate, 1.0f);
+        for (float s : mono)
+            acc += std::abs (s);
+    }
+    const auto t1 = std::chrono::steady_clock::now();
+    const double nsPerRender =
+        std::chrono::duration<double, std::nano> (t1 - t0).count() / static_cast<double> (kSnareIters);
+    const double blockBudgetNs = static_cast<double> (blockSize) / sampleRate * 1.0e9;
+    return (nsPerRender / blockBudgetNs) * 100.0;
 }
 
 } // namespace
@@ -66,9 +138,16 @@ int main (int argc, char** argv)
     const auto glide808 = findPreset (presets, "MIKE808_GLIDE");
     const auto snare = findPreset (presets, "SOUTHSIDE_SNARE");
 
-    const auto kickMono = trapforge::renderDrumMono (kick, sampleRate, 1.0f);
-    const auto glideMono = trapforge::renderDrumMono (glide808, sampleRate, 1.0f);
-    const auto snareMono = trapforge::renderDrumMono (snare, sampleRate, 1.0f);
+    auto kickMono = trapforge::renderDrumMono (kick, sampleRate, 1.0f);
+    auto glideMono = trapforge::renderDrumMono (glide808, sampleRate, 1.0f);
+    auto snareMono =
+        baselineTag ? trapforge::renderSnareLegacyFlatNoise (snare, sampleRate, 1.0f)
+                    : trapforge::renderDrumMono (snare, sampleRate, 1.0f);
+
+    constexpr float kEvidencePeakDbfs = -0.5f;
+    enforceEvidencePeakDbfs (kickMono, kEvidencePeakDbfs);
+    enforceEvidencePeakDbfs (glideMono, kEvidencePeakDbfs);
+    enforceEvidencePeakDbfs (snareMono, kEvidencePeakDbfs);
 
     const float glideTarget = glide808.rootHz * std::pow (2.0f, glide808.glideSemi / 12.0f);
     const float legacyGlideJump = trapforge::elite::computeGlideDfdtJumpHzPerS (sampleRate,
@@ -87,7 +166,6 @@ int main (int argc, char** argv)
     const float kickAliasDb = trapforge::elite::fundamentalToAliasRatioDb (kickMono, sampleRate, 40.0f, 200.0f, 8000.0f);
     const float glideAliasDb = trapforge::elite::fundamentalToAliasRatioDb (glideMono, sampleRate, 60.0f, 180.0f, 6000.0f);
 
-    // Offline CPU proxy: sum |sample| on full preset renders (prepareToPlay path).
     const auto t0 = std::chrono::steady_clock::now();
     constexpr int kCpuIters = 800;
     double acc = 0.0;
@@ -98,9 +176,10 @@ int main (int argc, char** argv)
     const auto t1 = std::chrono::steady_clock::now();
     const double renderNs = std::chrono::duration<double, std::nano> (t1 - t0).count();
     const double nsPerVoice = renderNs / static_cast<double> (kCpuIters * presets.size());
-    const double voicesPerBlock = 1.0;
     const double blockBudgetNs = static_cast<double> (blockSize) / sampleRate * 1.0e9;
-    const double cpuPct = (nsPerVoice * voicesPerBlock / blockBudgetNs) * 100.0;
+    const double cpuPct = (nsPerVoice * blockBudgetNs > 0.0 ? (nsPerVoice / blockBudgetNs) * 100.0 : 0.0);
+
+    const double snareOnlyCpuPct = measureSnareOnlyCpuPct (snare, sampleRate, blockSize, baselineTag);
 
     const juce::File dir (outDir);
     dir.createDirectory();
@@ -113,6 +192,8 @@ int main (int argc, char** argv)
     std::cout << "  \"tag\": \"" << tag.toStdString() << "\",\n";
     std::cout << "  \"sample_rate_hz\": " << sampleRate << ",\n";
     std::cout << "  \"buffer\": " << blockSize << ",\n";
+    std::cout << "  \"snare_attack_window_s\": ["
+              << kSnareAttackWindowStartS << ", " << kSnareAttackWindowEndS << "],\n";
     printJsonLine ("kick_peak_dbfs", kickMetrics.peakDbfs);
     printJsonLine ("kick_max_sample_jump", kickMetrics.maxSampleJump);
     printJsonLine ("kick_alias_above_8k_vs_fund_db", kickAliasDb);
@@ -122,15 +203,14 @@ int main (int argc, char** argv)
     printJsonLine ("smooth_glide_analytic_dfdt_jump_hz_per_s", 0.0);
     printJsonLine ("glide_max_sample_jump", glideMetrics.maxSampleJump);
     printJsonLine ("glide_alias_above_6k_vs_fund_db", glideAliasDb);
+    printJsonLine ("snare_peak_dbfs", snareMetrics.peakDbfs);
     printJsonLine ("snare_alias_above_4k_norm_db", snareMetrics.aliasEnergyAbove4kDb);
-    const float snareSnapToBodyDb =
-        trapforge::elite::bandEnergyRatioDb (snareMono, sampleRate, 2500.0f, 8000.0f, 120.0f, 350.0f);
-    const float snareOnsetJumpNorm =
-        trapforge::elite::attackOnsetMaxJumpNormalized (snareMono, sampleRate, 0.002f);
-    printJsonLine ("snare_snap_2p5k_8k_vs_body_120_350_db", snareSnapToBodyDb);
-    printJsonLine ("snare_onset_max_jump_normalized", snareOnsetJumpNorm);
+    printSnareBandMetrics (snareMono, sampleRate);
+    printJsonLine ("snare_onset_max_jump_normalized",
+                   trapforge::elite::attackOnsetMaxJumpNormalized (snareMono, sampleRate, 0.002f));
     printJsonLine ("offline_render_ns_per_voice", nsPerVoice);
     printJsonLine ("estimated_cpu_pct_48k_512_one_voice", cpuPct);
+    printJsonLine ("snare_only_cpu_pct_48k_512", snareOnlyCpuPct);
     std::cout << "  \"tx_drive_applied_in_render\": 1\n";
     std::cout << "}\n";
 

@@ -3,57 +3,87 @@
   "pass": "2-snare-spectral",
   "sample_rate_hz": 48000,
   "buffer_samples": 512,
-  "primary_fix": "layered_phonk_snare_bandlimited_snap",
+  "snare_attack_window_s": [
+    0.0,
+    0.08
+  ],
+  "evidence_peak_dbfs_target": -0.5,
+  "primary_fix": "phonk_wire_resonance_snap_transient",
   "measured": {
     "before": {
       "tag": "before",
       "sample_rate_hz": 48000,
       "buffer": 512,
-      "kick_peak_dbfs": -0.0999999,
-      "kick_max_sample_jump": 0.438017,
+      "snare_attack_window_s": [
+        0,
+        0.08
+      ],
+      "kick_peak_dbfs": -0.5,
+      "kick_max_sample_jump": 0.418303,
       "kick_alias_above_8k_vs_fund_db": -54.3438,
       "legacy_glide_dfdt_jump_hz_per_s": 429.375,
-      "glide_end_window_max_jump": 0.0361999,
+      "glide_end_window_max_jump": 0.0345706,
       "glide_end_window_max_jump_normalized": 0.0366241,
       "smooth_glide_analytic_dfdt_jump_hz_per_s": 0,
-      "glide_max_sample_jump": 0.0361999,
+      "glide_max_sample_jump": 0.0345706,
       "glide_alias_above_6k_vs_fund_db": -53.0375,
-      "snare_alias_above_4k_norm_db": -0.388623,
-      "offline_render_ns_per_voice": 3168920.0,
-      "estimated_cpu_pct_48k_512_one_voice": 29.7086,
-      "tx_drive_applied_in_render": 1,
-      "snare_snap_2p5k_8k_vs_body_120_350_db": 15.21614997843538,
-      "snare_onset_max_jump_normalized": 1.9716628857092007
+      "snare_peak_dbfs": -0.5,
+      "snare_alias_above_4k_norm_db": -0.799796,
+      "snare_band_body_200hz_dbfs": -37.991,
+      "snare_band_wire_1p5_4k_dbfs": -25.7441,
+      "snare_band_hiss_above_8k_dbfs": -20.2899,
+      "snare_wire_peak_prominence_1p5_4k_db": 8.15168,
+      "snare_onset_max_jump_normalized": 1.97166,
+      "offline_render_ns_per_voice": 3424260.0,
+      "estimated_cpu_pct_48k_512_one_voice": 32.1024,
+      "snare_only_cpu_pct_48k_512": 6.52525,
+      "tx_drive_applied_in_render": 1
     },
     "after": {
       "tag": "after",
       "sample_rate_hz": 48000,
       "buffer": 512,
-      "kick_peak_dbfs": -0.0999999,
-      "kick_max_sample_jump": 0.438017,
+      "snare_attack_window_s": [
+        0,
+        0.08
+      ],
+      "kick_peak_dbfs": -0.5,
+      "kick_max_sample_jump": 0.418303,
       "kick_alias_above_8k_vs_fund_db": -54.3438,
       "legacy_glide_dfdt_jump_hz_per_s": 429.375,
-      "glide_end_window_max_jump": 0.0361999,
+      "glide_end_window_max_jump": 0.0345706,
       "glide_end_window_max_jump_normalized": 0.0366241,
       "smooth_glide_analytic_dfdt_jump_hz_per_s": 0,
-      "glide_max_sample_jump": 0.0361999,
+      "glide_max_sample_jump": 0.0345706,
       "glide_alias_above_6k_vs_fund_db": -53.0375,
-      "snare_alias_above_4k_norm_db": -2.44406,
-      "snare_snap_2p5k_8k_vs_body_120_350_db": -6.34595,
-      "snare_onset_max_jump_normalized": 0.179256,
-      "offline_render_ns_per_voice": 3485590.0,
-      "estimated_cpu_pct_48k_512_one_voice": 32.6774,
+      "snare_peak_dbfs": -0.5,
+      "snare_alias_above_4k_norm_db": -22.5851,
+      "snare_band_body_200hz_dbfs": -16.1789,
+      "snare_band_wire_1p5_4k_dbfs": -27.4222,
+      "snare_band_hiss_above_8k_dbfs": -42.2536,
+      "snare_wire_peak_prominence_1p5_4k_db": 20.7327,
+      "snare_onset_max_jump_normalized": 0.564811,
+      "offline_render_ns_per_voice": 3423670.0,
+      "estimated_cpu_pct_48k_512_one_voice": 32.0969,
+      "snare_only_cpu_pct_48k_512": 13.6678,
       "tx_drive_applied_in_render": 1
     },
     "delta": {
-      "snare_alias_above_4k_norm_db": -2.055437,
-      "snare_snap_2p5k_8k_vs_body_120_350_db": -21.56209997843538,
-      "snare_onset_max_jump_normalized": -1.7924068857092006,
-      "estimated_cpu_pct_48k_512_one_voice": 2.968799999999998
+      "snare_peak_dbfs": 0.0,
+      "snare_band_body_200hz_dbfs": 21.8121,
+      "snare_band_wire_1p5_4k_dbfs": -1.6781000000000006,
+      "snare_band_hiss_above_8k_dbfs": -21.9637,
+      "snare_wire_peak_prominence_1p5_4k_db": 12.58102,
+      "snare_alias_above_4k_norm_db": -21.785304,
+      "snare_onset_max_jump_normalized": -1.406849,
+      "estimated_cpu_pct_48k_512_one_voice": -0.005500000000004945,
+      "snare_only_cpu_pct_48k_512": 7.14255
     }
   },
   "notes": [
-    "snare_alias_above_4k_norm_db is sqrt(HF energy above 4 kHz / total) in dB (lower = less harsh broadband HF).",
-    "snare_snap_2p5k_8k_vs_body_120_350_db is snap-band vs body-band energy ratio (higher = more underground snap vs thunk)."
+    "Band RMS values are measured on the 0\u201380 ms attack window, scaled to \u22120.5 dBFS peak before FFT.",
+    "snare_wire_peak_prominence_1p5_4k_db is wire-band peak vs 450\u2013950 Hz mean (dB); flat noise stays near 0.",
+    "Spectrum PNG uses the same \u22120.5 dBFS scaling and fixed y-axis so the ~2 kHz wire bump stays visible.",
+    "demo_snare_*.wav files are re-encoded at exactly \u22120.5 dBFS peak (24-bit PCM) after measure; JUCE export was ~0.3 dB hot."
   ]
 }

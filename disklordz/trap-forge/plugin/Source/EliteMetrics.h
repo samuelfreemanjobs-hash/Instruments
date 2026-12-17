@@ -56,4 +56,22 @@ float bandEnergyRatioDb (const std::vector<float>& mono,
 /** Max |Δsample| in the first ±winSeconds around the hit, divided by local peak in that window. */
 float attackOnsetMaxJumpNormalized (const std::vector<float>& mono, double sampleRate, float winSeconds);
 
+/** RMS of band-limited energy in [t0,t1]s, reported in dBFS (linear 1.0 = 0 dBFS). */
+float bandRmsDbfsInTimeWindow (const std::vector<float>& mono,
+                               double sampleRate,
+                               float windowStartS,
+                               float windowEndS,
+                               float fLowHz,
+                               float fHighHz);
+
+/** Peak magnitude in wire band minus mean magnitude in reference band (dB), same window. */
+float wirePeakProminenceDb (const std::vector<float>& mono,
+                            double sampleRate,
+                            float windowStartS,
+                            float windowEndS,
+                            float wireLowHz,
+                            float wireHighHz,
+                            float refLowHz,
+                            float refHighHz);
+
 } // namespace trapforge::elite

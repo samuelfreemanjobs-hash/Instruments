@@ -58,7 +58,7 @@ juce::Array<TrapForgePreset> loadFactoryPresets()
     const juce::String presets[] = {
         R"({"name":"METRO_THUMP_KICK","cat":"KICK","rootHz":52,"pitchMod":48,"pitchDecay":0.035,"amp":{"attack":0.001,"decay":0.28,"sustain":0,"release":0.3},"tx":{"drive":40,"ceiling":-0.1}})",
         R"({"name":"MIKE808_GLIDE","cat":"808","rootHz":47,"glideMs":120,"glideSemi":7,"glideInterval":7,"glideExponent":2.2,"amp":{"attack":0.003,"decay":0.8,"sustain":0.85,"release":1.2},"tx":{"drive":68,"ceiling":-0.1}})",
-        R"({"name":"SOUTHSIDE_SNARE","cat":"SNARE","rootHz":185,"pitchMod":8,"pitchDecay":0.02,"amp":{"attack":0.001,"decay":0.18,"sustain":0.05,"release":0.22},"tx":{"drive":30,"noise":75,"ceiling":-0.2}})",
+        R"({"name":"SOUTHSIDE_SNARE","cat":"SNARE","rootHz":185,"pitchMod":8,"pitchDecay":0.02,"amp":{"attack":0.001,"decay":0.18,"sustain":0.05,"release":0.22},"tx":{"drive":30,"noise":75,"ceiling":-0.5}})",
     };
     for (const auto& s : presets)
     {

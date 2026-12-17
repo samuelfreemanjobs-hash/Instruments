@@ -38,7 +38,12 @@ float maxSampleToSampleJump (const std::vector<float>& mono)
 
 float aliasEnergyAboveHzDb (const std::vector<float>& mono, double sampleRate, double minHz)
 {
-    const std::size_t n = mono.size();
+    constexpr std::size_t kMaxFftLen = 8192;
+    std::vector<float> slice = mono;
+    if (slice.size() > kMaxFftLen)
+        slice.assign (mono.begin(), mono.begin() + static_cast<std::ptrdiff_t> (kMaxFftLen));
+
+    const std::size_t n = slice.size();
     if (n < 64)
         return -120.0f;
 
@@ -46,12 +51,13 @@ float aliasEnergyAboveHzDb (const std::vector<float>& mono, double sampleRate, d
     for (std::size_t i = 0; i < n; ++i)
     {
         const float w = 0.5f * (1.0f - std::cos ((2.0f * float (M_PI) * static_cast<float> (i)) / static_cast<float> (n - 1)));
-        windowed[i] = mono[i] * w;
+        windowed[i] = slice[i] * w;
     }
 
     double aliasEnergy = 0.0;
     double totalEnergy = 0.0;
-    for (std::size_t k = 0; k < n; ++k)
+    const std::size_t kMax = n / 2;
+    for (std::size_t k = 0; k < kMax; ++k)
     {
         double re = 0.0;
         double im = 0.0;
@@ -230,6 +236,107 @@ float glideEndWindowMaxJumpNormalized (const std::vector<float>& mono, double sa
     if (localPeak <= 1.0e-8f)
         return 0.0f;
     return glideEndWindowMaxJump (mono, sampleRate, glideMs) / localPeak;
+}
+
+std::vector<float> sliceTimeWindow (const std::vector<float>& mono, double sampleRate, float t0, float t1)
+{
+    const int i0 = std::max (0, static_cast<int> (std::floor (t0 * sampleRate)));
+    const int i1 = std::min (static_cast<int> (mono.size()), static_cast<int> (std::ceil (t1 * sampleRate)));
+    if (i1 <= i0)
+        return {};
+    return std::vector<float> (mono.begin() + i0, mono.begin() + i1);
+}
+
+float bandRmsDbfsInTimeWindow (const std::vector<float>& mono,
+                               double sampleRate,
+                               float windowStartS,
+                               float windowEndS,
+                               float fLowHz,
+                               float fHighHz)
+{
+    auto seg = sliceTimeWindow (mono, sampleRate, windowStartS, windowEndS);
+    const std::size_t n = seg.size();
+    if (n < 64)
+        return -120.0f;
+
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        const float w = 0.5f * (1.0f - std::cos ((2.0f * float (M_PI) * static_cast<float> (i)) / static_cast<float> (n - 1)));
+        seg[i] *= w;
+    }
+
+    auto kOf = [n, sampleRate] (float f) -> std::size_t
+    {
+        return static_cast<std::size_t> (std::round (f * static_cast<float> (n) / static_cast<float> (sampleRate)));
+    };
+
+    const float energy = bandBinEnergy (seg, kOf (fLowHz), kOf (fHighHz));
+    if (energy <= 1.0e-24f)
+        return -120.0f;
+    const float rms = std::sqrt (energy) / static_cast<float> (n);
+    return linearToDbfs (rms);
+}
+
+float wirePeakProminenceDb (const std::vector<float>& mono,
+                            double sampleRate,
+                            float windowStartS,
+                            float windowEndS,
+                            float wireLowHz,
+                            float wireHighHz,
+                            float refLowHz,
+                            float refHighHz)
+{
+    auto seg = sliceTimeWindow (mono, sampleRate, windowStartS, windowEndS);
+    const std::size_t n = seg.size();
+    if (n < 64)
+        return -120.0f;
+
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        const float w = 0.5f * (1.0f - std::cos ((2.0f * float (M_PI) * static_cast<float> (i)) / static_cast<float> (n - 1)));
+        seg[i] *= w;
+    }
+
+    auto binMag = [&] (std::size_t k) -> double
+    {
+        double re = 0.0;
+        double im = 0.0;
+        for (std::size_t i = 0; i < n; ++i)
+        {
+            const double ang = -2.0 * M_PI * static_cast<double> (k) * static_cast<double> (i) / static_cast<double> (n);
+            re += static_cast<double> (seg[i]) * std::cos (ang);
+            im += static_cast<double> (seg[i]) * std::sin (ang);
+        }
+        return std::sqrt (re * re + im * im);
+    };
+
+    auto kOf = [n, sampleRate] (float f) -> std::size_t
+    {
+        return static_cast<std::size_t> (std::round (f * static_cast<float> (n) / static_cast<float> (sampleRate)));
+    };
+
+    const std::size_t wLo = kOf (wireLowHz);
+    const std::size_t wHi = kOf (wireHighHz);
+    const std::size_t rLo = kOf (refLowHz);
+    const std::size_t rHi = kOf (refHighHz);
+
+    double wirePeak = 0.0;
+    for (std::size_t k = wLo; k <= wHi && k < n / 2; ++k)
+        wirePeak = std::max (wirePeak, binMag (k));
+
+    double refSum = 0.0;
+    int refCount = 0;
+    for (std::size_t k = rLo; k <= rHi && k < n / 2; ++k)
+    {
+        refSum += binMag (k);
+        ++refCount;
+    }
+    if (wirePeak <= 1.0e-24 || refCount <= 0)
+        return -120.0f;
+    const double refMean = refSum / static_cast<double> (refCount);
+    if (refMean <= 1.0e-24)
+        return -120.0f;
+    return linearToDbfs (static_cast<float> (wirePeak / refMean));
 }
 
 RenderMetrics analyzeMonoRender (const std::vector<float>& mono, double sampleRate, float glideMs)
