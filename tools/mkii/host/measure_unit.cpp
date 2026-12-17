@@ -91,6 +91,13 @@ int main(int argc, char **argv) {
     params.push_back(static_cast<int32_t>(std::strtol(argv[i], nullptr, 10)));
   }
 
+  Osc oscBench;
+  primeOsc(oscBench);
+  if (!params.empty()) {
+    setAllParams(oscBench, static_cast<int>(params.size()), params.data());
+  }
+  const float cpuNs = benchCpuNsPerSample(oscBench, note);
+
   Osc osc;
   primeOsc(osc);
   if (!params.empty()) {
@@ -125,7 +132,6 @@ int main(int argc, char **argv) {
 
   const size_t steady = static_cast<size_t>(kFs * 0.35f);
   const float dc = measureDc(buf, std::min(steady, buf.size()));
-  const float cpuNs = benchCpuNsPerSample(osc, note);
 
   std::printf(
       "{\"note\":%u,\"frames\":%u,\"dc\":%.8e,\"peak\":%.6f,"

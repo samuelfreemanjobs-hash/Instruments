@@ -135,6 +135,7 @@ public:
     w_cur_ = w_tgt_;
     }
     phase_ = 0U;
+    wt_lp_ = 0.0f;
     filt_env_ = 0.65f + reso_ * 0.25f;
     if (env_stage_ == 0 || env_stage_ == 4) {
     env_stage_ = 1;

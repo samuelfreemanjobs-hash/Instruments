@@ -86,6 +86,7 @@ public:
     lp2_ = 0.0f;
     lp3_ = 0.0f;
     lp4_ = 0.0f;
+    pwm_width_ = 0.52f;
     updateSustain();
     w0_ = 0.0f;
     host_cut_ = 1.0f;
@@ -191,13 +192,23 @@ w_tgt_ = w0_ * k_w_scale;
 
     float sig = 0.0f;
     if (env_stage_ != 0) {
-      const float width =
+      const float hz = w_cur_ * (k_fs * (1.0f / 4294967296.0f));
+      float width_tgt =
           0.52f - warm * 0.08f + sh101_lfo(pwm_lfo_) * pwm_depth_ * 0.14f;
-      const float pulse = sh101_pulse(phase_, w, width);
+      if (width_tgt < 0.08f) {
+        width_tgt = 0.08f;
+      }
+      if (width_tgt > 0.92f) {
+        width_tgt = 0.92f;
+      }
+      const float pwm_slew = fminf(0.35f, 1200.0f / fmaxf(hz, 80.0f));
+      pwm_width_ += (width_tgt - pwm_width_) * pwm_slew;
+      const float pulse = sh101_pulse(phase_, w, pwm_width_);
       const float sub = sh101_pulse(phase_sub_, w_sub, 0.5f);
       const float saw = sh101_saw(phase_, w) * saw_mix_ * (0.25f + warm * 0.35f);
 
-      const float fm_idx = hollow_ * fm_env_ * (1.2f + hollow_mix * 2.4f);
+      float fm_idx = hollow_ * fm_env_ * (1.2f + hollow_mix * 2.4f);
+      fm_idx *= fminf(1.0f, 2200.0f / fmaxf(hz, 120.0f));
       const float mod = sh101_sin(phase_mod_) * fm_idx;
       float car = (float)phase_ * (1.0f / 4294967296.0f) * k_two_pi;
       car += mod * (0.35f + hollow_mix * 0.45f);
@@ -254,6 +265,7 @@ private:
   float lp2_;
   float lp3_;
   float lp4_;
+  float pwm_width_;
 
   float sh101_norm100(uint16_t value) {
     if (value > 100U) {
@@ -278,7 +290,7 @@ private:
   }
 
   float sh101_saw(uint32_t phase, uint32_t w) {
-    return logue_blep_saw(phase, w);
+    return logue_blep_saw_soft_os2(phase, w, 0.4f);
   }
 
   float sh101_pulse(uint32_t phase, uint32_t w, float width) {

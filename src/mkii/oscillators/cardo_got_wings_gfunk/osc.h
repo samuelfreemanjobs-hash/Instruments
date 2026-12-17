@@ -186,8 +186,9 @@ w_tgt_ = w0_ * k_w_scale;
       mid_lp2_ += g_mid * (mid_lp1_ - mid_lp2_);
       mid = mid_lp2_ * mid_lvl_ * (0.5f + vibe_ * 0.35f);
 
+      const float hz_pitch = w_cur_ * (k_fs * (1.0f / 4294967296.0f));
       sig = sub + mid;
-      sig = cardo_velvet_chorus(sig);
+      sig = cardo_velvet_chorus(sig, hz_pitch);
       sig = cardo_glow(sig);
 
       const float master_cut = 70.0f + host_cut * (180.0f + velvet_ * 2200.0f);
@@ -263,8 +264,7 @@ private:
   }
 
   float cardo_soft_saw(uint32_t phase, uint32_t w) {
-    const float s = logue_blep_saw(phase, w);
-    return tanhf(s * 0.55f);
+    return logue_blep_saw_soft_os2(phase, w, 0.55f);
   }
 
   float cardo_one_pole_g(float hz) {
@@ -285,8 +285,9 @@ private:
     return tanhf(in * g) * (1.0f / (1.0f + glow_ * 0.22f));
   }
 
-  float cardo_velvet_chorus(float in) {
-    const float depth = velvet_ * 0.35f;
+  float cardo_velvet_chorus(float in, float hz_pitch) {
+    float depth = velvet_ * 0.35f;
+    depth *= fminf(1.0f, hz_pitch / 95.0f);
     if (depth < 0.02f) {
       return in;
     }

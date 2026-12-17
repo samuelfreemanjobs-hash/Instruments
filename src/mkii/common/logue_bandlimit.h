@@ -58,3 +58,23 @@ static inline float logue_blep_pulse(uint32_t phase, uint32_t w, float width) {
 static inline float logue_blep_square(uint32_t phase, uint32_t w) {
   return logue_blep_pulse(phase, w, 0.5f);
 }
+
+/** Continuous soft clip (no tanh); drive shapes amount of rounding. */
+static inline float logue_soft_saturate(float x, float drive) {
+  const float s = x * drive;
+  return s / (1.0f + fabsf(s));
+}
+
+/**
+ * Halfband-style 2× BLEP saw then mild saturation — band-limits waveshaping
+ * that would otherwise fold (tanh on a naive saw).
+ */
+static inline float logue_blep_saw_soft_os2(uint32_t phase, uint32_t w, float drive) {
+  const uint32_t wh = w >> 1;
+  const float s =
+      0.5f * (logue_blep_saw(phase, w) + logue_blep_saw(phase + wh, w));
+  if (drive < 0.01f) {
+    return s;
+  }
+  return logue_soft_saturate(s, drive);
+}

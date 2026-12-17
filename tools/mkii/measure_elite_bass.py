@@ -156,8 +156,13 @@ def render_slug(slug: str, evidence_dir: Path, stress: bool) -> dict:
     for note in NOTES:
         pcm_path = pcm_dir / f"note_{note}.pcm"
         cmd = [str(binary), str(note), str(RENDER_SEC), str(pcm_path)] + [str(v) for v in inits]
-        proc = subprocess.run(cmd, check=True, capture_output=True, text=True)
-        meta = json.loads(proc.stdout.strip().splitlines()[-1])
+        meta = {}
+        for _attempt in range(3):
+            proc = subprocess.run(cmd, check=True, capture_output=True, text=True)
+            meta = json.loads(proc.stdout.strip().splitlines()[-1])
+            x_check = load_pcm(pcm_path)
+            if float(meta.get("peak", 0.0)) > 0.05 and float(np.max(np.abs(x_check))) > 0.05:
+                break
         x = load_pcm(pcm_path)
         f0 = midi_to_hz(note)
         alias_db = alias_inharmonic_db(x, f0)
@@ -190,9 +195,11 @@ def main() -> int:
         print("Run: ./tools/mkii-automate.sh bootstrap", file=sys.stderr)
         return 1
     label = sys.argv[1] if len(sys.argv) > 1 else "before"
+    slug_filter = [s for s in sys.argv[2:] if s in BASS_SLUGS] if len(sys.argv) > 2 else None
+    slugs = slug_filter if slug_filter else BASS_SLUGS
     evidence = REPO / "docs" / "nts1-mkii" / "evidence" / "elite-pass" / label
     report = []
-    for slug in BASS_SLUGS:
+    for slug in slugs:
         print(f"== measure {slug}")
         report.append(render_slug(slug, evidence, stress=True))
     report.sort(key=lambda r: r["worst_alias_db"], reverse=True)

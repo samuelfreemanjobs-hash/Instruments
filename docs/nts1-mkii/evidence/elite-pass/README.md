@@ -21,3 +21,13 @@ Host offline renders (48 kHz) via `tools/mkii/measure_elite_bass.py` — same `O
 | sh101_babyface_bass | +0.86 dB @ 84 | +0.83 dB @ 84 | small gain |
 
 Listen: `before/` vs `after/` WAV folders per slug (`note_84.wav` for high-note checks).
+
+## Follow-up pass (PR #188)
+
+Renders: `followup-before/` → `followup-after/` (same stress preset, 1.25 s, FFT window from 0.35 s). Plots: `plots/*_followup.png` (shared linear dB axis, not normalized per trace). Summary: `followup-comparison.json`.
+
+| Unit | Change | Worst inharmonic alias | CPU max (ns/sample) |
+|------|--------|------------------------|---------------------|
+| cardo_got_wings_gfunk | 2× PolyBLEP soft saw + pitch-scaled chorus | 16.83 dB @36 → **15.91 dB @36** | 90.1 → **77.1** |
+| sh101_babyface_bass | PWM width slew, pitch-scaled FM, 2× soft saw | 0.83 dB @84 → **0.63 dB @84** | 48.6 → **56.3** (2× saw cost) |
+| ensoniq_eps1_memphis_bass | `wt_lp_` reset on noteOn; CPU bucketing attempted, reverted | 4.75 dB @48 → **−19.7 dB @84** (metric worst note) | 25.7 → **26.1** (no reliable CPU win without alias loss) |
