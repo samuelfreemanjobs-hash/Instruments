@@ -127,7 +127,7 @@ def main() -> int:
     print(
         f"ok drive matrix mean {mean_delta:.2f} dB median {median_delta:.2f} dB; "
         f"filter self-osc {filter_legacy:.1f}% -> {filter_elite:.1f}%; "
-        f"pass3 voice steal Δ {steal_delta:.1f} dB, note-on hygiene Δ {hygiene_delta:.1f} dB"
+        f"pass3 voice steal delta {steal_delta:.1f} dB, note-on hygiene delta {hygiene_delta:.1f} dB"
     )
     return 0
 
