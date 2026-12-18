@@ -31,7 +31,8 @@ public:
     float process (float input, float cutoffNorm, float resonanceNorm) noexcept
     {
         return processInternal (input, cutoffNorm, resonanceNorm, coefficientSlew_,
-                                cutoffState_, resonanceState_, ic1eq_, ic2eq_);
+                                cutoffState_, resonanceState_, ic1eq_, ic2eq_,
+                                false, sampleRate_, cutoffSlewCoeff_);
     }
 
     /** Pre–elite hand-rolled ZDF with heavy tanh in the feedback path. */
@@ -40,25 +41,26 @@ public:
     {
         float cState = cutoffNorm;
         float rState = resonanceNorm;
+        const float coef = 1.0f - std::exp (-1.0f / (0.0035f * static_cast<float> (sampleRate)));
         return processInternal (input, cutoffNorm, resonanceNorm, false, cState, rState, ic1eq, ic2eq,
-                                true, sampleRate);
+                                true, sampleRate, coef);
     }
 
 private:
     static float processInternal (float input, float cutoffNorm, float resonanceNorm,
                                   bool slew, float& cState, float& rState,
                                   float& ic1eq, float& ic2eq,
-                                  bool legacyFeedback = false,
-                                  double sampleRate = 44100.0) noexcept
+                                  bool legacyFeedback,
+                                  double sampleRate,
+                                  float slewCoeff) noexcept
     {
         cutoffNorm = std::clamp (cutoffNorm, 0.0f, 1.0f);
         resonanceNorm = std::clamp (resonanceNorm, 0.0f, 1.0f);
 
         if (slew)
         {
-            const float coef = 1.0f - std::exp (-1.0f / (0.0035f * static_cast<float> (sampleRate)));
-            cState += (cutoffNorm - cState) * coef;
-            rState += (resonanceNorm - rState) * coef;
+            cState += (cutoffNorm - cState) * slewCoeff;
+            rState += (resonanceNorm - rState) * slewCoeff;
         }
         else
         {
