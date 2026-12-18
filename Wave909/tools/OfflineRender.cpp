@@ -77,10 +77,13 @@ int main (int argc, char** argv)
         processor->processBlock (buffer, midi);
 
         for (int ch = 0; ch < 2; ++ch)
-            capture.copyFrom (ch, offset, buffer, ch, 0, numThisBlock);
+            for (int s = 0; s < numThisBlock; ++s)
+                capture.setSample (ch, offset + s, buffer.getSample (ch, s));
     }
 
     outFile.getParentDirectory().createDirectory();
+    if (outFile.existsAsFile())
+        outFile.deleteFile();
 
     juce::WavAudioFormat wav;
     std::unique_ptr<juce::FileOutputStream> stream (outFile.createOutputStream());

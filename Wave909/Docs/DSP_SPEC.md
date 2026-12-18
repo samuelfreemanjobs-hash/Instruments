@@ -30,7 +30,7 @@ Output gain + soft limiter
 
 **Alternatives:** Runtime FFT resynthesis (higher CPU). **Tradeoff:** Fixed bank, extensible later with import.
 
-**Anti-aliasing:** Cubic interpolation + band-limited wave construction (harmonic series capped by table length).
+**Anti-aliasing:** Cubic interpolation + band-limited harmonic construction; five mip levels selected from playback phase increment (elite pass).
 
 ## Filter
 
