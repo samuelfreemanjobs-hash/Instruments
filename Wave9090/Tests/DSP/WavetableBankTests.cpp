@@ -61,7 +61,7 @@ int main()
         return EXIT_FAILURE;
     }
 
-    const float morph = bank.sampleMorph (0.25, 0.5f);
+    const float morph = bank.sampleMorph (0.25, 0.5f, 440.0 / 48000.0);
     if (! std::isfinite (morph))
     {
         std::cerr << "non-finite morph sample\n";
