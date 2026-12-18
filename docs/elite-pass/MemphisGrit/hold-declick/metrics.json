@@ -1,0 +1,19 @@
+{
+  "sample_rate_hz": 48000,
+  "lofi_tone_hz": 540.0,
+  "hold_edge_hf_deriv_rms_dbfs_before": -61.782331263306716,
+  "hold_edge_air_deriv_rms_dbfs_before": -61.87919191482743,
+  "hold_max_step_dbfs_before": 1.2146021765599844,
+  "hold_edge_hf_deriv_rms_dbfs_after": -66.35563028040917,
+  "hold_edge_air_deriv_rms_dbfs_after": -75.55631612109653,
+  "hold_max_step_dbfs_after": -11.929530089335241,
+  "lofi_sweep_click_deriv_rms_dbfs_before": -61.70552622962568,
+  "lofi_sweep_click_max_step_dbfs_before": 0.5208388422846082,
+  "lofi_sweep_click_deriv_rms_dbfs_after": -65.58390671665006,
+  "lofi_sweep_click_max_step_dbfs_after": -10.959911335539513,
+  "hold_edge_hf_deriv_rms_dbfs_delta_db": -4.573299017102457,
+  "hold_edge_air_deriv_rms_dbfs_delta_db": -13.677124206269099,
+  "hold_max_step_dbfs_delta_db": -13.144132265895225,
+  "lofi_sweep_click_deriv_rms_dbfs_delta_db": -3.87838048702438,
+  "lofi_sweep_click_max_step_dbfs_delta_db": -11.48075017782412
+}

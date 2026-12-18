@@ -6,6 +6,7 @@
  *   DRY ─────────────────────────────────────────┐
  *                                                 ├── MIX → OUTPUT trim → ceiling
  *   WET  → mid emphasis → 4× OS tanh drive → bit crush → lo-fi LP → sample-hold decimation
+ *        (4-sample crossfade when the hold stage latches a new plateau — de-clicks lo-fi edges)
  */
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
@@ -67,4 +68,7 @@ private:
   std::vector<float> holdValues_;
   std::vector<float> hpState_;
   std::vector<float> decimLpState_;
+  std::vector<int> holdXfadeLeft_;
+  std::vector<float> holdXfadeFrom_;
+  static constexpr int kHoldCrossfadeSamples = 4;
 };

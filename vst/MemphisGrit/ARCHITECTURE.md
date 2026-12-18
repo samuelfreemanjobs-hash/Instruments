@@ -15,7 +15,7 @@ VST3: `vst/MemphisGrit/build/MemphisGrit_artefacts/Release/VST3/Memphis Grit.vst
 
 ```
 Input → (bypass? gain/ceiling only)
-     → MemphisGritDsp: mid emphasis → **4× polyphase IIR oversampled** tanh drive → quantize → **lo-fi LP** → hold-decimate → **per-sample** mix/gain → output trim (smoothers advanced per sample)
+     → MemphisGritDsp: mid emphasis → **4× polyphase IIR oversampled** tanh drive → quantize → **lo-fi LP** → hold-decimate (**4-sample hold crossfade**) → **per-sample** mix/gain → output trim
 ```
 
 ## Realtime / latency
