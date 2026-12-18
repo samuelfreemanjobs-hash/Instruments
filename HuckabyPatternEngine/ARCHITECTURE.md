@@ -46,7 +46,7 @@ Each track reads **sorted** `.mid` / `.midi` files from a folder:
 1. **Transport / timing**
    - The sequencer advances on **16th-note steps** derived from BPM.
    - **Internal transport mode** uses the `internal_bpm` + `internal_play` parameters.
-   - When internal transport is off, the sequencer follows the host playhead (`AudioPlayHead`).
+   - When internal transport is off, the sequencer **locks** `globalTickIndex` / `sampleCounter` to `AudioPlayHead::timeInSamples` each block (and on play-edge) so patterns stay on the host 16th grid.
 
 2. **Pattern layer**
    - Each track stores a compact **bitmask** of enabled steps (`uint64_t`), edited on a **piano-roll style strip** (horizontal = step time, vertical bar height = hit velocity) or **loaded from MIDI**.

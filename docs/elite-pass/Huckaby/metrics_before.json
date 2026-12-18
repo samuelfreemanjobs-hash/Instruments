@@ -1,0 +1,18 @@
+{
+  "phase": "before",
+  "sample_rate_hz": 48000.0,
+  "block_size": 512,
+  "bpm": 120.0,
+  "timing": {
+    "host_phase_error_samples_max": 18000.0,
+    "host_phase_error_ms_max": 375.0,
+    "internal_onset_jitter_samples_max": 0.0,
+    "internal_onset_jitter_ms_max": 0.0
+  },
+  "audio": {
+    "trigger_click_peak_dbfs": -13.9631,
+    "gain_zipper_hf_peak_dbfs": -11.2503,
+    "alias_peak_dbfs_relative": -120.0
+  },
+  "cpu_microseconds_per_block_median": 2.0
+}

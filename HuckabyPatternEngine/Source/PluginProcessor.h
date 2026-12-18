@@ -83,8 +83,13 @@ public:
     /** Playhead step for this track's loop (message/UI thread; -1 if not playing). */
     int getTransportStepForTrack(int trackIndex) const noexcept;
 
+    /** Offline elite-pass measurement harness (not for realtime use). */
+    double getSampleCounterForTest() const noexcept { return sampleCounter; }
+    int64_t getGlobalTickIndexForTest() const noexcept { return globalTickIndex; }
 
 private:
+    void syncSequencerFromHostTimeline() noexcept;
+
     struct TrackParams final
     {
         std::atomic<float>* length { nullptr };
@@ -162,6 +167,8 @@ private:
     std::atomic<int64_t> playheadGlobalTick { 0 };
 
     juce::ThreadPool loadPool { 1 };
+
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> masterGainLinear;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(HuckabyAudioProcessor)
 };
