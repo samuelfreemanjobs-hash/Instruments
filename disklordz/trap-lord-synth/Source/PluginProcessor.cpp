@@ -283,6 +283,8 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
 
     const auto bankSnapshot = bank;
     const TrapPatch p = buildPatch();
+    const int patchEngine = p.engine;
+    const bool phonk808Bus = patchEngine == 4 || patchEngine == 22;
 
     for (int i = 0; i < synth.getNumVoices(); ++i)
         if (auto* v = dynamic_cast<TrapVoice*> (synth.getVoice (i)))
@@ -290,6 +292,15 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
             v->setPatch (p);
             v->setSamples (bankSnapshot);
         }
+
+    if (phonk808Bus)
+    {
+        for (const auto meta : midi)
+        {
+            if (meta.getMessage().isNoteOn())
+                dirtCrushFadeSamples = juce::jmax (dirtCrushFadeSamples, int (std::round (0.005 * currentRate)));
+        }
+    }
 
     generateArp (midi, buffer.getNumSamples());
     synth.renderNextBlock (buffer, midi, 0, buffer.getNumSamples());
@@ -332,19 +343,31 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
         }
     }
 
+    const int engine = patchEngine;
     if (dirt > 0.62f)
     {
         const int bits = juce::jmax (6, 14 - int (dirt * 10.f));
         const float crush = std::pow (2.f, float (bits));
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+        const int fadeLen = juce::jmax (1, int (std::round (0.005 * currentRate)));
+        const bool crushFadeIn = phonk808Bus;
+        for (int i = 0; i < buffer.getNumSamples(); ++i)
         {
-            auto* d = buffer.getWritePointer (ch);
-            for (int i = 0; i < buffer.getNumSamples(); ++i)
-                d[i] = std::round (d[i] * crush) / crush;
+            float mix = 1.f;
+            if (crushFadeIn && dirtCrushFadeSamples > 0)
+            {
+                mix = 1.f - float (dirtCrushFadeSamples) / float (fadeLen);
+                --dirtCrushFadeSamples;
+            }
+            for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+            {
+                auto* d = buffer.getWritePointer (ch);
+                const float dry = d[i];
+                const float crushed = std::round (dry * crush) / crush;
+                d[i] = dry * (1.f - mix) + crushed * mix;
+            }
         }
     }
 
-    const int engine = p.engine;
     const float rotaryDepth = juce::jlimit (0.f, 1.f, move * 0.7f + (engine == 1 ? 0.35f : 0.f));
     if (rotaryDepth > 0.01f)
         applyRotary (buffer, rotaryDepth);
@@ -573,12 +596,49 @@ bool TrapLordSynthAudioProcessor::renderNoteOffline (int midiNote,
         part.clear();
         juce::MidiBuffer blockMidi;
         if (pos == 0)
-        {
-            blockMidi.addEvent (juce::MidiMessage::controllerEvent (1, 1, 127), 0);
             blockMidi.addEvent (juce::MidiMessage::noteOn (1, midiNote, (juce::uint8) velocity), 0);
-        }
         if (pos <= noteOffSample && pos + len > noteOffSample)
             blockMidi.addEvent (juce::MidiMessage::noteOff (1, midiNote), noteOffSample - pos);
+        processBlock (part, blockMidi);
+        for (int ch = 0; ch < 2; ++ch)
+            buffer.copyFrom (ch, pos, part, ch, 0, len);
+    }
+
+    finishOfflineRender();
+    return true;
+}
+
+bool TrapLordSynthAudioProcessor::renderNoteWithCutoffRamp (int midiNote,
+                                                              int velocity,
+                                                              juce::AudioBuffer<float>& buffer,
+                                                              double sampleRate,
+                                                              float startCutoffHz,
+                                                              float endCutoffHz)
+{
+    buffer.clear();
+    const int total = buffer.getNumSamples();
+    prepareOfflineRender (sampleRate);
+    for (int vi = 0; vi < synth.getNumVoices(); ++vi)
+        if (auto* v = dynamic_cast<TrapVoice*> (synth.getVoice (vi)))
+            v->reset();
+
+    if (auto* cutoff = state.getParameter ("cutoff"))
+        cutoff->setValueNotifyingHost (cutoff->convertTo0to1 (startCutoffHz));
+
+    for (int pos = 0; pos < total; pos += 512)
+    {
+        const int len = juce::jmin (512, total - pos);
+        const float t = float (pos) / float (juce::jmax (1, total - 1));
+        const float cut = startCutoffHz + (endCutoffHz - startCutoffHz) * t;
+        if (auto* cutoff = state.getParameter ("cutoff"))
+            cutoff->setValueNotifyingHost (cutoff->convertTo0to1 (cut));
+
+        juce::AudioBuffer<float> part (2, len);
+        part.clear();
+        juce::MidiBuffer blockMidi;
+        if (pos == 0)
+            blockMidi.addEvent (juce::MidiMessage::noteOn (1, midiNote, (juce::uint8) velocity), 0);
+
         processBlock (part, blockMidi);
         for (int ch = 0; ch < 2; ++ch)
             buffer.copyFrom (ch, pos, part, ch, 0, len);
