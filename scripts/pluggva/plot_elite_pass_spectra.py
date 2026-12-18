@@ -4,8 +4,6 @@
 from __future__ import annotations
 
 import json
-import struct
-import wave
 from pathlib import Path
 
 import matplotlib
@@ -13,6 +11,7 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 import numpy as np
+import wave
 
 REPO = Path(__file__).resolve().parents[2]
 ELITE_DIR = REPO / "PluggVA" / "Docs" / "elite-pass"
@@ -24,7 +23,8 @@ def read_mono_wav(path: Path) -> tuple[np.ndarray, int]:
         sr = wf.getframerate()
         n = wf.getnframes()
         raw = wf.readframes(n)
-    if wf.getsampwidth() == 2:
+        sampwidth = wf.getsampwidth()
+    if sampwidth == 2:
         samples = np.frombuffer(raw, dtype=np.int16).astype(np.float64) / 32768.0
     else:
         raise ValueError(f"unsupported width in {path}")
@@ -61,6 +61,42 @@ def spectrum_db(samples: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray]:
     return freqs, 20.0 * np.log10(mag)
 
 
+def plot_drive_matrix_heatmap(matrix_path: Path, out_path: Path) -> None:
+    data = json.loads(matrix_path.read_text())
+    notes = data["midi_notes"]
+    drives = data["drive_norms"]
+    cells = data["hf_alias_vs_signal_db"]
+
+    grid = np.full((len(drives), len(notes)), np.nan)
+    for j, note in enumerate(notes):
+        for i, drive in enumerate(drives):
+            key = f"{note}_{drive}"
+            if key in cells:
+                grid[i, j] = cells[key]["delta_db"]
+
+    fig, ax = plt.subplots(figsize=(11, 4.5), dpi=120)
+    im = ax.imshow(
+        grid,
+        aspect="auto",
+        origin="lower",
+        cmap="RdYlGn",
+        vmin=-1.0,
+        vmax=8.0,
+        extent=[notes[0] - 0.5, notes[-1] + 0.5, -0.5, len(drives) - 0.5],
+    )
+    ax.set_xlabel("MIDI note")
+    ax.set_ylabel("Drive amount index")
+    ax.set_yticks(range(len(drives)))
+    ax.set_yticklabels([f"{d:.2f}" for d in drives])
+    ax.set_title("HF alias vs signal improvement (elite − PR #173), dB")
+    cbar = fig.colorbar(im, ax=ax, label="Δ HF alias ratio (dB)")
+    cbar.ax.axhline(2.0, color="white", linewidth=0.8, linestyle="--")
+    fig.tight_layout()
+    fig.savefig(out_path)
+    plt.close(fig)
+    print(f"wrote {out_path}")
+
+
 def main() -> None:
     ELITE_DIR.mkdir(parents=True, exist_ok=True)
     pairs = [
@@ -68,11 +104,11 @@ def main() -> None:
             "spectrum_drive_before_after.png",
             ELITE_DIR / "demo_before_drive_legacy_E5_mono.wav",
             ELITE_DIR / "demo_after_drive_oversampled_E5_mono.wav",
-            "Before (legacy 1× tanh drive)",
-            "After (2× oversampled drive)",
+            "Before (PR #173 hold 2× drive)",
+            "After (half-band 2×/4× + ADAA drive)",
             "Plugg VA — E5 saw + drive 0.88",
-            "inharmonic_suppression_db_legacy",
-            "inharmonic_suppression_db_oversampled",
+            "inharmonic_suppression_db_pass173",
+            "inharmonic_suppression_db_elite",
             "inharmonic suppression",
             (200, 18000),
         ),
@@ -90,21 +126,26 @@ def main() -> None:
         ),
     ]
 
-    metrics = {}
+    metrics: dict = {}
     metrics_path = ELITE_DIR / "measurements.json"
     if metrics_path.exists():
         metrics = json.loads(metrics_path.read_text())
 
-    # Refresh drive ratios from WAVs (ground truth for committed artifacts).
-    f0 = 329.63
+    f0 = 659.26
     before_wav = ELITE_DIR / "demo_before_drive_legacy_E5_mono.wav"
     after_wav = ELITE_DIR / "demo_after_drive_oversampled_E5_mono.wav"
     if before_wav.exists() and after_wav.exists():
         b, srb = read_mono_wav(before_wav)
         a, _ = read_mono_wav(after_wav)
-        metrics["harmonic_alias_ratio_db_legacy"] = harmonic_alias_ratio_db(b, srb, f0)
-        metrics["harmonic_alias_ratio_db_oversampled"] = harmonic_alias_ratio_db(a, srb, f0)
+        metrics["harmonic_alias_ratio_db_pass173"] = harmonic_alias_ratio_db(b, srb, f0)
+        metrics["harmonic_alias_ratio_db_elite"] = harmonic_alias_ratio_db(a, srb, f0)
         metrics_path.write_text(json.dumps(metrics, indent=2) + "\n")
+
+    matrix_path = ELITE_DIR / "drive_matrix.json"
+    if matrix_path.exists():
+        plot_drive_matrix_heatmap(
+            matrix_path, ELITE_DIR / "drive_matrix_delta_heatmap.png"
+        )
 
     for (
         fname,
@@ -126,21 +167,34 @@ def main() -> None:
         xb, yb = spectrum_db(fb, srb)
         xa, ya = spectrum_db(fa, sra)
 
-        fig, ax = plt.subplots(figsize=(10, 5), dpi=120)
-        ax.plot(xb, yb, label=before_label, color="#e45756", alpha=0.85)
-        ax.plot(xa, ya, label=after_label, color="#4c78a8", alpha=0.85)
-        ax.set_xlim(*xlim)
-        ax.set_ylim(max(np.max(yb), np.max(ya)) - 80, np.max(yb) + 6)
-        ax.set_xlabel("Frequency (Hz)")
-        ax.set_ylabel("Magnitude (dB)")
-        ax.set_title(title + " (offline measurement)")
-        ax.grid(True, alpha=0.25)
-        ax.legend(loc="upper right")
+        ymax = max(np.max(yb), np.max(ya))
+        fig, axes = plt.subplots(2, 1, figsize=(10, 7), dpi=120, sharex=True)
+
+        axes[0].plot(xb, yb, label=before_label, color="#e45756", alpha=0.9)
+        axes[0].plot(xa, ya, label=after_label, color="#4c78a8", alpha=0.9)
+        axes[0].set_xlim(*xlim)
+        axes[0].set_ylim(ymax - 80, ymax + 6)
+        axes[0].set_ylabel("Magnitude (dB)")
+        axes[0].set_title(title + " (offline measurement)")
+        axes[0].grid(True, alpha=0.25)
+        axes[0].legend(loc="upper right")
+
+        # Difference panel — makes regressions/improvements visible.
+        ydiff = ya - yb
+        axes[1].plot(xa, ydiff, color="#2a9d8f", linewidth=1.0)
+        axes[1].axhline(0.0, color="#666666", linewidth=0.8)
+        axes[1].set_xlim(*xlim)
+        ymin = float(np.percentile(ydiff, 2))
+        ymaxd = float(np.percentile(ydiff, 98))
+        pad = max(3.0, (ymaxd - ymin) * 0.15)
+        axes[1].set_ylim(ymin - pad, ymaxd + pad)
+        axes[1].set_xlabel("Frequency (Hz)")
+        axes[1].set_ylabel("After − before (dB)")
+        axes[1].grid(True, alpha=0.25)
+
         if key_b in metrics and key_a in metrics:
-            txt = (
-                f"{metric_label}: {metrics[key_b]:.1f} dB → {metrics[key_a]:.1f} dB"
-            )
-            ax.text(0.02, 0.02, txt, transform=ax.transAxes, fontsize=9, va="bottom")
+            txt = f"{metric_label}: {metrics[key_b]:.1f} dB → {metrics[key_a]:.1f} dB"
+            axes[0].text(0.02, 0.02, txt, transform=axes[0].transAxes, fontsize=9, va="bottom")
         out = ELITE_DIR / fname
         fig.tight_layout()
         fig.savefig(out)

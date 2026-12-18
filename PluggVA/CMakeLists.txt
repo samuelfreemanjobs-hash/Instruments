@@ -61,6 +61,16 @@ add_executable (PluggVAEliteMeasurements Tests/DSP/EliteMeasurements.cpp
 
 target_include_directories (PluggVAEliteMeasurements PRIVATE Source)
 target_compile_features (PluggVAEliteMeasurements PRIVATE cxx_std_20)
+target_link_libraries (PluggVAEliteMeasurements
+    PRIVATE
+        juce::juce_dsp
+        juce::juce_audio_basics
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+        juce::juce_recommended_lto_flags
+)
+target_compile_definitions (PluggVAEliteMeasurements PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
 
 add_test (NAME PluggVAEliteMeasurements COMMAND PluggVAEliteMeasurements
     ${CMAKE_CURRENT_SOURCE_DIR}/Docs/elite-pass)

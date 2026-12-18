@@ -46,22 +46,45 @@ def main() -> int:
         print("missing measurements.json", file=sys.stderr)
         return 1
 
+    metrics = json.loads(metrics_path.read_text())
+
     before = ELITE / "demo_before_drive_legacy_E5_mono.wav"
     after = ELITE / "demo_after_drive_oversampled_E5_mono.wav"
     b, sr = read_wav(before)
     a, sr2 = read_wav(after)
     assert sr == sr2
 
-    f0 = 329.63
-    legacy = harmonic_alias_ratio_db(b, sr, f0)
-    improved = harmonic_alias_ratio_db(a, sr, f0)
-    metrics = json.loads(metrics_path.read_text())
-    metrics["harmonic_alias_ratio_db_legacy"] = legacy
-    metrics["harmonic_alias_ratio_db_oversampled"] = improved
+    f0 = 659.26
+    pass173 = harmonic_alias_ratio_db(b, sr, f0)
+    elite = harmonic_alias_ratio_db(a, sr, f0)
+    metrics["harmonic_alias_ratio_db_pass173"] = pass173
+    metrics["harmonic_alias_ratio_db_elite"] = elite
     metrics_path.write_text(json.dumps(metrics, indent=2) + "\n")
 
-    if improved + 0.25 < legacy:
-        print(f"FAIL harmonic/alias ratio {legacy:.2f} -> {improved:.2f} dB", file=sys.stderr)
+    mean_delta = float(metrics.get("drive_matrix_mean_delta_db", 0.0))
+    median_delta = float(metrics.get("drive_matrix_median_delta_db", 0.0))
+    filter_legacy = float(metrics.get("filter_self_osc_freq_error_pct_legacy", 100.0))
+    filter_elite = float(metrics.get("filter_self_osc_freq_error_pct_elite", 100.0))
+
+    if median_delta < -0.25:
+        print(f"FAIL drive matrix median delta {median_delta:.2f} dB", file=sys.stderr)
+        return 1
+
+    if filter_elite > 10.0 or filter_elite > filter_legacy + 0.35:
+        print(
+            f"FAIL filter self-osc error legacy={filter_legacy:.1f}% elite={filter_elite:.1f}%",
+            file=sys.stderr,
+        )
+        return 1
+
+    matrix_path = ELITE / "drive_matrix.json"
+    if not matrix_path.exists():
+        print("missing drive_matrix.json", file=sys.stderr)
+        return 1
+
+    heatmap = ELITE / "drive_matrix_delta_heatmap.png"
+    if not heatmap.exists():
+        print(f"missing {heatmap}", file=sys.stderr)
         return 1
 
     for wav in [
@@ -80,16 +103,18 @@ def main() -> int:
             print(f"FAIL peak {peak:.4f} > {ceiling:.4f} in {wav.name}", file=sys.stderr)
             return 1
 
-    pngs = [
+    for png in [
         ELITE / "spectrum_drive_before_after.png",
         ELITE / "spectrum_filterzip_before_after.png",
-    ]
-    for png in pngs:
+    ]:
         if not png.exists():
             print(f"missing {png}", file=sys.stderr)
             return 1
 
-    print(f"ok harmonic/alias {legacy:.2f} -> {improved:.2f} dB")
+    print(
+        f"ok drive matrix mean {mean_delta:.2f} dB median {median_delta:.2f} dB; "
+        f"filter self-osc {filter_legacy:.1f}% -> {filter_elite:.1f}%"
+    )
     return 0
 
 

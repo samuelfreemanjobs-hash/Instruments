@@ -187,33 +187,216 @@ double inharmonicSuppressionDb (const std::vector<double>& mag, float f0Hz, int 
     return harmonicPeakDb - worstSpurDb;
 }
 
-std::vector<float> renderDriveStress (bool legacyDrive)
+enum class DriveRenderMode
+{
+    pass173,
+    elite
+};
+
+std::vector<float> renderDriveStress (DriveRenderMode mode, int midiNote, float driveNorm, bool musicalChain)
 {
     pluggva::dsp::PolyBlepOscillator osc;
     pluggva::dsp::ZdfLowpass filter;
     pluggva::dsp::OversampledDrive drive;
+    pluggva::dsp::OversampledDrive drive173;
 
     osc.prepare (kSr);
     filter.prepare (kSr);
+    drive.prepare (kSr);
+    drive173.prepare (kSr);
 
-    const float f0 = midiToHz (76); // E5 — hot trap lead register
+    const float f0 = midiToHz (midiNote);
     osc.setFrequency (f0);
+    drive.setFundamentalHz (f0);
+    drive173.setFundamentalHz (f0);
 
     constexpr int kSamples = kFftSize + static_cast<int> (kSr * 0.25);
     std::vector<float> mono (static_cast<std::size_t> (kSamples), 0.0f);
 
+    double sinePhase = 0.0;
+    const double sineInc = static_cast<double> (f0) / kSr;
+
     for (int i = 0; i < kSamples; ++i)
     {
-        float s = osc.process (pluggva::Waveform::saw, 0.42f) * 0.85f;
-        s = filter.process (s, 0.92f, 0.12f);
-        if (legacyDrive)
-            s = pluggva::dsp::OversampledDrive::legacyProcess (s, 0.88f);
+        float s = 0.0f;
+        if (musicalChain)
+        {
+            s = osc.process (pluggva::Waveform::saw, 0.42f) * 0.85f;
+            s = filter.process (s, 0.92f, 0.12f);
+        }
         else
-            s = drive.process (s, 0.88f);
+        {
+            s = static_cast<float> (std::sin (sinePhase * 6.283185307)) * 0.82f;
+            sinePhase += sineInc;
+            if (sinePhase >= 1.0)
+                sinePhase -= 1.0;
+        }
+
+        if (mode == DriveRenderMode::pass173)
+            s = drive173.pass173Process (s, driveNorm);
+        else
+            s = drive.process (s, driveNorm);
         mono[static_cast<std::size_t> (i)] = s;
     }
 
     return mono;
+}
+
+double hfAliasSpurDb (const std::vector<double>& mag, float f0Hz) noexcept
+{
+    double harmonicPeak = 1e-12;
+    double worstAlias = 1e-12;
+    for (std::size_t bin = 1; bin < mag.size(); ++bin)
+    {
+        const double hz = binToHz (bin);
+        if (hz < 4000.0 || hz > kSr * 0.48)
+            continue;
+
+        bool nearHarmonic = false;
+        for (int h = 1; h <= 32; ++h)
+        {
+            const double target = static_cast<double> (f0Hz) * static_cast<double> (h);
+            if (std::abs (hz - target) / std::max (target, 1.0) < 0.025)
+            {
+                nearHarmonic = true;
+                break;
+            }
+        }
+
+        if (nearHarmonic)
+            harmonicPeak = std::max (harmonicPeak, mag[bin]);
+        else
+            worstAlias = std::max (worstAlias, mag[bin]);
+    }
+    return 20.0 * std::log10 (harmonicPeak / worstAlias);
+}
+
+double aliasFloorDb (const std::vector<double>& mag, float f0Hz) noexcept
+{
+    double harmEnergy = 1e-18;
+    double aliasEnergy = 1e-18;
+    for (std::size_t bin = 1; bin < mag.size(); ++bin)
+    {
+        const double hz = binToHz (bin);
+        if (hz < 80.0 || hz > kSr * 0.48)
+            continue;
+
+        bool nearHarmonic = false;
+        for (int h = 1; h <= 24; ++h)
+        {
+            const double target = static_cast<double> (f0Hz) * static_cast<double> (h);
+            if (std::abs (hz - target) / std::max (target, 1.0) < 0.022)
+            {
+                nearHarmonic = true;
+                break;
+            }
+        }
+
+        const double pwr = mag[bin] * mag[bin];
+        if (nearHarmonic)
+            harmEnergy += pwr;
+        else
+            aliasEnergy += pwr;
+    }
+    return 10.0 * std::log10 (harmEnergy / aliasEnergy);
+}
+
+struct DriveMatrixSummary
+{
+    double meanDeltaDb = 0.0;
+    double medianDeltaDb = 0.0;
+    double worstBeforeDb = 0.0;
+    double worstAfterDb = 0.0;
+    int cells = 0;
+    int cellsImprovedDb2 = 0;
+};
+
+DriveMatrixSummary measureDriveMatrix (const std::string& outDir)
+{
+    const std::array<float, 5> driveLevels { 0.35f, 0.55f, 0.72f, 0.88f, 1.0f };
+    std::vector<double> deltas;
+    deltas.reserve (49 * driveLevels.size());
+
+    std::ofstream grid (outDir + "/drive_matrix.json");
+    grid << "{\n  \"midi_notes\": [";
+    bool firstNote = true;
+    for (int note = 36; note <= 84; ++note)
+    {
+        if (! firstNote)
+            grid << ',';
+        firstNote = false;
+        grid << note;
+    }
+    grid << "],\n  \"drive_norms\": [";
+    for (std::size_t d = 0; d < driveLevels.size(); ++d)
+    {
+        if (d > 0)
+            grid << ',';
+        grid << driveLevels[d];
+    }
+    grid << "],\n  \"hf_alias_vs_signal_db\": {\n";
+
+    DriveMatrixSummary summary {};
+
+    bool firstCell = true;
+    for (int note = 36; note <= 84; ++note)
+    {
+        const float f0 = midiToHz (note);
+        for (float driveNorm : driveLevels)
+        {
+            const auto before = renderDriveStress (DriveRenderMode::pass173, note, driveNorm, true);
+            const auto after = renderDriveStress (DriveRenderMode::elite, note, driveNorm, true);
+
+            auto tail = [] (const std::vector<float>& mono) {
+                return std::vector<float> (mono.end() - kFftSize, mono.end());
+            };
+
+            const auto beforeMag = magnitudeSpectrum (tail (before));
+            const auto afterMag = magnitudeSpectrum (tail (after));
+            const double beforeDb = hfAliasSpurDb (beforeMag, f0);
+            const double afterDb = hfAliasSpurDb (afterMag, f0);
+            const double delta = afterDb - beforeDb;
+            deltas.push_back (delta);
+            summary.cells++;
+
+            if (delta >= 2.0)
+                summary.cellsImprovedDb2++;
+
+            if (summary.cells == 1)
+            {
+                summary.worstBeforeDb = beforeDb;
+                summary.worstAfterDb = afterDb;
+            }
+            else
+            {
+                if (beforeDb < summary.worstBeforeDb)
+                    summary.worstBeforeDb = beforeDb;
+                if (afterDb < summary.worstAfterDb)
+                    summary.worstAfterDb = afterDb;
+            }
+
+            if (! firstCell)
+                grid << ",\n";
+            firstCell = false;
+            grid << "    \"" << note << "_" << driveNorm << "\": {"
+                 << "\"before_db\": " << beforeDb << ", \"after_db\": " << afterDb
+                 << ", \"delta_db\": " << delta << " }";
+        }
+    }
+
+    grid << "\n  }\n}\n";
+
+    if (! deltas.empty())
+    {
+        std::sort (deltas.begin(), deltas.end());
+        summary.medianDeltaDb = deltas[deltas.size() / 2];
+        double sum = 0.0;
+        for (double d : deltas)
+            sum += d;
+        summary.meanDeltaDb = sum / static_cast<double> (deltas.size());
+    }
+
+    return summary;
 }
 
 std::vector<float> renderEnginePreset (const pluggva::SynthParams& params, int midiNote, double seconds)
@@ -329,10 +512,14 @@ double filterEnvZipperHfLfMarginDb (bool smoothCutoff)
     return 10.0 * std::log10 ((lf + 1e-18) / (hf + 1e-18));
 }
 
-double filterSelfOscErrorPct (float cutoffNorm, float resNorm)
+double filterSelfOscErrorPct (bool useLegacyHandRolled)
 {
+    constexpr float cutoffNorm = 0.82f;
+    constexpr float resNorm = 0.95f;
     pluggva::dsp::ZdfLowpass filter;
     filter.prepare (kSr);
+    float ic1 = 0.0f;
+    float ic2 = 0.0f;
 
     const float fcHz = 20.0f + std::pow (cutoffNorm, 2.2f) * 19800.0f;
     constexpr int kSamples = kFftSize;
@@ -342,17 +529,36 @@ double filterSelfOscErrorPct (float cutoffNorm, float resNorm)
     for (int i = 0; i < 4096; ++i)
     {
         const float n = (i % 13 == 0) ? 0.35f : 0.0f;
-        (void) filter.process (n, cutoffNorm, resNorm);
+        if (useLegacyHandRolled)
+            (void) pluggva::dsp::ZdfLowpass::legacyProcess (n, cutoffNorm, resNorm, kSr, ic1, ic2);
+        else
+            (void) filter.process (n, cutoffNorm, resNorm);
     }
 
     for (int i = 0; i < kSamples; ++i)
-        mono[static_cast<std::size_t> (i)] = filter.process (0.0f, cutoffNorm, resNorm);
+    {
+        if (useLegacyHandRolled)
+            mono[static_cast<std::size_t> (i)] = pluggva::dsp::ZdfLowpass::legacyProcess (0.0f, cutoffNorm, resNorm, kSr, ic1, ic2);
+        else
+            mono[static_cast<std::size_t> (i)] = filter.process (0.0f, cutoffNorm, resNorm);
+    }
 
     const auto mag = magnitudeSpectrum (mono);
+    const double fLo = static_cast<double> (fcHz) * 0.65;
+    const double fHi = std::min (kSr * 0.48, static_cast<double> (fcHz) * 1.35);
     std::size_t peakBin = 1;
-    for (std::size_t b = 2; b < mag.size() / 4; ++b)
-        if (mag[b] > mag[peakBin])
+    double peakMag = 0.0;
+    for (std::size_t b = 2; b < mag.size(); ++b)
+    {
+        const double hz = binToHz (b);
+        if (hz < fLo || hz > fHi)
+            continue;
+        if (mag[b] > peakMag)
+        {
+            peakMag = mag[b];
             peakBin = b;
+        }
+    }
 
     const double measured = binToHz (peakBin);
     const double err = 100.0 * std::abs (measured - fcHz) / fcHz;
@@ -377,8 +583,10 @@ int main (int argc, char** argv)
 
     try
     {
-        const auto legacyMono = renderDriveStress (true);
-        const auto osMono = renderDriveStress (false);
+        const auto matrix = measureDriveMatrix (outDir);
+
+        const auto legacyMono = renderDriveStress (DriveRenderMode::pass173, 76, 0.88f, true);
+        const auto osMono = renderDriveStress (DriveRenderMode::elite, 76, 0.88f, true);
 
         const float f0 = midiToHz (76);
         auto steadyTail = [] (const std::vector<float>& mono) {
@@ -405,7 +613,8 @@ int main (int argc, char** argv)
 
         const double cpuUs = cpuMicrosecondsPerSample (stress, 16, 3.0);
         const double clickDb = noteOnClickDb (stress, 60);
-        const double filterErr = filterSelfOscErrorPct (0.82f, 0.95f);
+        const double filterErrLegacy = filterSelfOscErrorPct (true);
+        const double filterErrElite = filterSelfOscErrorPct (false);
         const double zipperLegacy = filterEnvZipperHfLfMarginDb (false);
         const double zipperSmooth = filterEnvZipperHfLfMarginDb (true);
 
@@ -437,26 +646,38 @@ int main (int argc, char** argv)
 
         std::ofstream report (outDir + "/measurements.json");
         report << "{\n"
+               << "  \"focus\": \"drive_aliasing\",\n"
                << "  \"drive_stress_note\": 76,\n"
                << "  \"drive_norm\": 0.88,\n"
-               << "  \"harmonic_alias_ratio_db_legacy\": " << harmRatioLegacy << ",\n"
-               << "  \"harmonic_alias_ratio_db_oversampled\": " << harmRatioOs << ",\n"
-               << "  \"inharmonic_suppression_db_legacy\": " << legacyInharm << ",\n"
-               << "  \"inharmonic_suppression_db_oversampled\": " << osInharm << ",\n"
+               << "  \"harmonic_alias_ratio_db_pass173\": " << harmRatioLegacy << ",\n"
+               << "  \"harmonic_alias_ratio_db_elite\": " << harmRatioOs << ",\n"
+               << "  \"harmonic_alias_delta_db_e5\": " << (harmRatioOs - harmRatioLegacy) << ",\n"
+               << "  \"inharmonic_suppression_db_pass173\": " << legacyInharm << ",\n"
+               << "  \"inharmonic_suppression_db_elite\": " << osInharm << ",\n"
+               << "  \"drive_matrix_mean_delta_db\": " << matrix.meanDeltaDb << ",\n"
+               << "  \"drive_matrix_median_delta_db\": " << matrix.medianDeltaDb << ",\n"
+               << "  \"drive_matrix_worst_before_db\": " << matrix.worstBeforeDb << ",\n"
+               << "  \"drive_matrix_worst_after_db\": " << matrix.worstAfterDb << ",\n"
+               << "  \"drive_matrix_cells_improved_2db\": " << matrix.cellsImprovedDb2 << ",\n"
+               << "  \"drive_matrix_cells\": " << matrix.cells << ",\n"
                << "  \"cpu_us_per_sample_16v_3s\": " << cpuUs << ",\n"
                << "  \"note_on_max_jump_db\": " << clickDb << ",\n"
-               << "  \"filter_self_osc_freq_error_pct\": " << filterErr << ",\n"
+               << "  \"filter_self_osc_freq_error_pct_legacy\": " << filterErrLegacy << ",\n"
+               << "  \"filter_self_osc_freq_error_pct_elite\": " << filterErrElite << ",\n"
                << "  \"filter_env_hf_lf_margin_db_unsmoothed\": " << zipperLegacy << ",\n"
                << "  \"filter_env_hf_lf_margin_db_smoothed\": " << zipperSmooth << "\n"
                << "}\n";
 
-        std::cout << "drive_inharmonic_legacy_db=" << legacyInharm << '\n'
-                  << "drive_inharmonic_oversampled_db=" << osInharm << '\n'
+        std::cout << "drive_matrix_mean_delta_db=" << matrix.meanDeltaDb << '\n'
+                  << "drive_matrix_median_delta_db=" << matrix.medianDeltaDb << '\n'
+                  << "drive_inharmonic_pass173_db=" << legacyInharm << '\n'
+                  << "drive_inharmonic_elite_db=" << osInharm << '\n'
                   << "filter_zipper_unsmoothed_db=" << zipperLegacy << '\n'
                   << "filter_zipper_smoothed_db=" << zipperSmooth << '\n'
                   << "cpu_us_per_sample=" << cpuUs << '\n'
                   << "note_on_click_jump_db=" << clickDb << '\n'
-                  << "filter_self_osc_err_pct=" << filterErr << '\n';
+                  << "filter_self_osc_err_pct_legacy=" << filterErrLegacy << '\n'
+                  << "filter_self_osc_err_pct_elite=" << filterErrElite << '\n';
 
         return EXIT_SUCCESS;
     }
