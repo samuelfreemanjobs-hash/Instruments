@@ -162,6 +162,7 @@ def render_wav(
     velocity: int = 100,
     seconds: float = 1.0,
     sr: float = SR,
+    mode: str | None = None,
 ) -> None:
     out.parent.mkdir(parents=True, exist_ok=True)
     cmd = [
@@ -173,6 +174,8 @@ def render_wav(
         str(seconds),
         str(int(sr)),
     ]
+    if mode:
+        cmd.append(mode)
     subprocess.run(cmd, check=True, capture_output=True, text=True)
 
 
@@ -207,6 +210,7 @@ SCENARIOS = [
     Scenario("subzero_808", 0, 36, 1.0, "Sub-Zero 808 destructive"),
     Scenario("pluck_click", 2, 60, 0.25, "Fast pluck onset click probe"),
     Scenario("darkbell_c5", 3, 72, 1.0, "Golden parity preset3"),
+    Scenario("voice_steal_poly17", 0, 36, 0.5, "16-voice hold + 17th steal"),
 ]
 
 
@@ -227,7 +231,8 @@ def run_suite(tag: str) -> dict:
 
     for sc in SCENARIOS:
         wav_path = wav_dir / f"{sc.id}.wav"
-        render_wav(wav_path, sc.program, sc.note, seconds=sc.seconds)
+        mode = "poly17hold" if sc.id == "voice_steal_poly17" else None
+        render_wav(wav_path, sc.program, sc.note, seconds=sc.seconds, mode=mode)
         x, sr = read_wav_mono(wav_path)
         # normalize peak to -0.5 dBFS for fair spectral compare
         pk = float(np.max(np.abs(x)))
@@ -239,7 +244,8 @@ def run_suite(tag: str) -> dict:
         alias_db = inharmonic_alias_peak_db(x, sr, f0)
         hf_alias_db = hf_alias_band_dbfs(x, sr)
         thd = thd_percent(x, sr, f0)
-        click_db = click_peak_db(x, sr) if sc.id == "pluck_click" else None
+        measure_click = sc.id in ("pluck_click", "voice_steal_poly17")
+        click_db = click_peak_db(x, sr, window_ms=10.0 if sc.id == "voice_steal_poly17" else 3.0) if measure_click else None
         pk_db = peak_dbfs(x)
 
         freqs, db = spectrum_db(steady_slice(x, sr), sr)

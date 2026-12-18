@@ -1,0 +1,145 @@
+{
+  "plugin": "WAVE-909",
+  "pass": 2,
+  "branch_base": "cursor/wave909-elite-sound-quality-fe47",
+  "measurement": {
+    "sample_rate_hz": 48000,
+    "block_size": 512
+  },
+  "before": {
+    "cpu_pct_one_instance_16voice": 15.93,
+    "scenarios": {
+      "wt_high_darkbell_c7": {
+        "inharmonic_alias_peak_dbfs": -22.378263479875756,
+        "hf_alias_band_peak_dbfs": -17.34973912218071,
+        "click_delta_peak_dbfs": null,
+        "thd_percent": 62.28640613512541
+      },
+      "wt_high_metallic_c7": {
+        "inharmonic_alias_peak_dbfs": -36.6399965725769,
+        "hf_alias_band_peak_dbfs": -36.68182967622219,
+        "click_delta_peak_dbfs": null,
+        "thd_percent": 28.355068896203097
+      },
+      "drive_phonk_cowbell": {
+        "inharmonic_alias_peak_dbfs": -18.62350575366577,
+        "hf_alias_band_peak_dbfs": -36.84154948935583,
+        "click_delta_peak_dbfs": null,
+        "thd_percent": 17.2914995383838
+      },
+      "subzero_808": {
+        "inharmonic_alias_peak_dbfs": -19.95221236773161,
+        "hf_alias_band_peak_dbfs": -52.806147314020826,
+        "click_delta_peak_dbfs": null,
+        "thd_percent": 37.93342476662603
+      },
+      "pluck_click": {
+        "inharmonic_alias_peak_dbfs": -54.16408877846593,
+        "hf_alias_band_peak_dbfs": -58.01219081563907,
+        "click_delta_peak_dbfs": -29.118526685039043,
+        "thd_percent": 46.464364990101394
+      },
+      "darkbell_c5": {
+        "inharmonic_alias_peak_dbfs": -16.61660895480098,
+        "hf_alias_band_peak_dbfs": -16.61660895480098,
+        "click_delta_peak_dbfs": null,
+        "thd_percent": 48.124439921249724
+      },
+      "voice_steal_poly17": {
+        "inharmonic_alias_peak_dbfs": -19.056202065386895,
+        "hf_alias_band_peak_dbfs": -53.64202396628927,
+        "click_delta_peak_dbfs": -1.0073106477142693,
+        "thd_percent": 469.16554853798
+      }
+    }
+  },
+  "after": {
+    "cpu_pct_one_instance_16voice": 16.27,
+    "scenarios": {
+      "wt_high_darkbell_c7": {
+        "inharmonic_alias_peak_dbfs": -22.37217422894346,
+        "hf_alias_band_peak_dbfs": -17.32320506765532,
+        "click_delta_peak_dbfs": null,
+        "thd_percent": 62.26041966141834
+      },
+      "wt_high_metallic_c7": {
+        "inharmonic_alias_peak_dbfs": -36.62947067781847,
+        "hf_alias_band_peak_dbfs": -36.641026359495875,
+        "click_delta_peak_dbfs": null,
+        "thd_percent": 28.069322148812226
+      },
+      "drive_phonk_cowbell": {
+        "inharmonic_alias_peak_dbfs": -17.89697348424499,
+        "hf_alias_band_peak_dbfs": -36.9679761001798,
+        "click_delta_peak_dbfs": null,
+        "thd_percent": 16.94171137854112
+      },
+      "subzero_808": {
+        "inharmonic_alias_peak_dbfs": -19.95058515008417,
+        "hf_alias_band_peak_dbfs": -52.80453906674922,
+        "click_delta_peak_dbfs": null,
+        "thd_percent": 37.93502968034994
+      },
+      "pluck_click": {
+        "inharmonic_alias_peak_dbfs": -53.894865664840324,
+        "hf_alias_band_peak_dbfs": -57.74309553752591,
+        "click_delta_peak_dbfs": -30.9452450350934,
+        "thd_percent": 46.466174694422406
+      },
+      "darkbell_c5": {
+        "inharmonic_alias_peak_dbfs": -16.59985494747631,
+        "hf_alias_band_peak_dbfs": -16.59985494747631,
+        "click_delta_peak_dbfs": null,
+        "thd_percent": 48.10576045763705
+      },
+      "voice_steal_poly17": {
+        "inharmonic_alias_peak_dbfs": -19.05609741119426,
+        "hf_alias_band_peak_dbfs": -53.641878302806596,
+        "click_delta_peak_dbfs": -8.222980856049437,
+        "thd_percent": 469.2824300463303
+      }
+    }
+  },
+  "deltas": {
+    "wt_high_darkbell_c7": {
+      "inharmonic_alias_delta_db": 0.01,
+      "hf_alias_band_delta_db": 0.03
+    },
+    "wt_high_metallic_c7": {
+      "inharmonic_alias_delta_db": 0.01,
+      "hf_alias_band_delta_db": 0.04
+    },
+    "drive_phonk_cowbell": {
+      "inharmonic_alias_delta_db": 0.73,
+      "hf_alias_band_delta_db": -0.13
+    },
+    "subzero_808": {
+      "inharmonic_alias_delta_db": 0.0,
+      "hf_alias_band_delta_db": 0.0
+    },
+    "pluck_click": {
+      "inharmonic_alias_delta_db": 0.27,
+      "hf_alias_band_delta_db": 0.27,
+      "click_delta_delta_db": 0.0,
+      "click_delta_db": -1.83
+    },
+    "darkbell_c5": {
+      "inharmonic_alias_delta_db": 0.02,
+      "hf_alias_band_delta_db": 0.02
+    },
+    "voice_steal_poly17": {
+      "inharmonic_alias_delta_db": 0.0,
+      "hf_alias_band_delta_db": 0.0,
+      "click_delta_delta_db": 0.0,
+      "click_delta_db": -7.22
+    }
+  },
+  "poly17_simultaneous_click_10ms": {
+    "before_dbfs": -1.01,
+    "after_dbfs": -6.79
+  },
+  "weakest_area_addressed": {
+    "diagnosis": "Hard polyphonic onsets and voice-steal resets caused >\u22121 dBFS sample-to-sample deltas on trap chord/steal probes; filter envelope retargeted ZDF coefficients every sample without smoothing.",
+    "fix": "3 ms onset ramp per voice; quietest-voice steal with 8 ms crossfade; ~120 Hz normalized-cutoff smoothing + resetWithCutoff on note-on."
+  }
+}

@@ -40,6 +40,8 @@ public:
 
     bool isActive() const noexcept { return stage_ != Stage::idle; }
 
+    float getLevel() const noexcept { return level_; }
+
     float process() noexcept
     {
         switch (stage_)
