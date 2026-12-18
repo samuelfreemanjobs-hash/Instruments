@@ -1,125 +1,6 @@
 {
   "wave9090": [
     {
-      "name": "Southside Sub (1210)",
-      "category": "TRAP",
-      "params": {
-        "wtPosition": 0.5891105926408932,
-        "filterCutoff": 0.25948856686009575,
-        "filterRes": 0.1289785201382692,
-        "subLevel": 0.9791105926408932,
-        "drive": 0.40944957260482856,
-        "crush": 0.18248978117837328,
-        "ampAttack": 0.002,
-        "ampDecay": 0.47159085348807656,
-        "ampSustain": 0.9689785201382691,
-        "ampRelease": 0.3115596580838629,
-        "glideMs": 95.04481606121072
-      }
-    },
-    {
-      "name": "Metro Sub (1210)",
-      "category": "TRAP",
-      "params": {
-        "wtPosition": 0.5899857763171755,
-        "filterCutoff": 0.2590943576838239,
-        "filterRes": 0.12920243879323315,
-        "subLevel": 0.9799857763171755,
-        "drive": 0.40989467018704007,
-        "crush": 0.18333932646537857,
-        "ampAttack": 0.002,
-        "ampDecay": 0.47127548614705905,
-        "ampSustain": 0.9692024387932331,
-        "ampRelease": 0.3119157361496321,
-        "glideMs": 95.06010787637682
-      }
-    },
-    {
-      "name": "Carti Bell Pluck (1210)",
-      "category": "TRAP",
-      "params": {
-        "wtPosition": 0.7312674080789026,
-        "filterCutoff": 0.6586220330901873,
-        "filterRes": 0.3894417968961268,
-        "filtEnvAmt": 0.8494417968961268,
-        "ampAttack": 0.001,
-        "ampDecay": 0.07589762647214983,
-        "ampSustain": 0.00944179689612678,
-        "ampRelease": 0.2525148875204855,
-        "glideMs": 34.081920876282624,
-        "stereoWidth": 0.22
-      }
-    },
-    {
-      "name": "Nardo Bell Pluck (1210)",
-      "category": "TRAP",
-      "params": {
-        "wtPosition": 0.7321343594913061,
-        "filterCutoff": 0.6583742066425021,
-        "filterRes": 0.3895432401448428,
-        "filtEnvAmt": 0.8495432401448428,
-        "ampAttack": 0.001,
-        "ampDecay": 0.0756993653140017,
-        "ampSustain": 0.009543240144842827,
-        "ampRelease": 0.2529732420068493,
-        "glideMs": 34.0962796937399,
-        "stereoWidth": 0.22
-      }
-    },
-    {
-      "name": "Slime Slide (1210)",
-      "category": "TRAP",
-      "params": {
-        "wtPosition": 0.7729899419520879,
-        "detuneCents": -10.876864595899901,
-        "filterCutoff": 0.3981883065398323,
-        "filterRes": 0.3595938500470851,
-        "drive": 0.47183628182568527,
-        "subLevel": 0.552989941952088,
-        "ampDecay": 0.41055064523186585,
-        "ampSustain": 0.7295938500470851
-      }
-    },
-    {
-      "name": "Travis Hook (1210)",
-      "category": "TRAP",
-      "params": {
-        "wtPosition": 0.7136357212195819,
-        "wtScan": 0.18,
-        "filterCutoff": 0.5680883031963576,
-        "glideMs": 105.12035340401894,
-        "tapeWobble": 0.12,
-        "stereoWidth": 0.38,
-        "ampSustain": 0.6895980407622736
-      }
-    },
-    {
-      "name": "Phonk Haze (1210)",
-      "category": "TRAP",
-      "params": {
-        "wtPosition": 0.664648855354335,
-        "filterCutoff": 0.3680059111231769,
-        "crush": 0.4575548433865337,
-        "drive": 0.6332026631732711,
-        "filterDestructive": true,
-        "tapeWobble": 0.22,
-        "subLevel": 0.624648855354335
-      }
-    },
-    {
-      "name": "Drill Cut (1210)",
-      "category": "TRAP",
-      "params": {
-        "wtPosition": 0.8463316263964908,
-        "filterCutoff": 0.5280960536842992,
-        "filterRes": 0.5292567853887258,
-        "ampDecay": 0.12047684294743939,
-        "ampSustain": 0.00925678538872581,
-        "drive": 0.43484333135479,
-        "filtEnvAmt": 0.7292567853887257
-      }
-    },
-    {
       "name": "Southside Sub (1211)",
       "category": "TRAP",
       "params": {
@@ -951,102 +832,128 @@
         "drive": 0.43484333135479,
         "filtEnvAmt": 0.7104768429474394
       }
+    },
+    {
+      "name": "Southside Sub (1218)",
+      "category": "TRAP",
+      "params": {
+        "wtPosition": 0.5891105926408932,
+        "filterCutoff": 0.2796380066566027,
+        "filterRes": 0.1192884741127146,
+        "subLevel": 0.9694885668600957,
+        "drive": 0.4094885668600957,
+        "crush": 0.1912231501728365,
+        "ampAttack": 0.002,
+        "ampDecay": 0.4793533794145866,
+        "ampSustain": 0.9677104053252821,
+        "ampRelease": 0.3289785201382692,
+        "glideMs": 94.81009230688692
+      }
+    },
+    {
+      "name": "Metro Sub (1218)",
+      "category": "TRAP",
+      "params": {
+        "wtPosition": 0.5899857763171755,
+        "filterCutoff": 0.27909092078360714,
+        "filterRes": 0.11998862105374045,
+        "subLevel": 0.9690943576838238,
+        "drive": 0.40909435768382385,
+        "crush": 0.19150304849154143,
+        "ampAttack": 0.002,
+        "ampDecay": 0.4786565139457229,
+        "ampSustain": 0.9672727366268857,
+        "ampRelease": 0.3292024387932332,
+        "glideMs": 94.81810406336672
+      }
+    },
+    {
+      "name": "Carti Bell Pluck (1218)",
+      "category": "TRAP",
+      "params": {
+        "wtPosition": 0.7312674080789026,
+        "filterCutoff": 0.6782024017928108,
+        "filterRes": 0.38101392646312204,
+        "filtEnvAmt": 0.8308976264721498,
+        "ampAttack": 0.001,
+        "ampDecay": 0.08264904566757335,
+        "ampSustain": 0.0065619214342485495,
+        "ampRelease": 0.2694417968961268,
+        "glideMs": 33.83158496921092,
+        "stereoWidth": 0.22
+      }
+    },
+    {
+      "name": "Nardo Bell Pluck (1218)",
+      "category": "TRAP",
+      "params": {
+        "wtPosition": 0.7321343594913061,
+        "filterCutoff": 0.677541714764841,
+        "filterRes": 0.38170748759304485,
+        "filtEnvAmt": 0.8306993653140017,
+        "ampAttack": 0.001,
+        "ampDecay": 0.08197644925938656,
+        "ampSustain": 0.006033371811872762,
+        "ampRelease": 0.2695432401448428,
+        "glideMs": 33.84189794515411,
+        "stereoWidth": 0.22
+      }
+    },
+    {
+      "name": "Slime Slide (1218)",
+      "category": "TRAP",
+      "params": {
+        "wtPosition": 0.7729899419520879,
+        "detuneCents": -11.146946927137666,
+        "filterCutoff": 0.4168408557833388,
+        "filterRes": 0.3523919535616703,
+        "drive": 0.4681883065398323,
+        "subLevel": 0.5381883065398324,
+        "ampDecay": 0.4163199581990738,
+        "ampSustain": 0.725472684626671
+      }
+    },
+    {
+      "name": "Travis Hook (1218)",
+      "category": "TRAP",
+      "params": {
+        "wtPosition": 0.7136357212195819,
+        "wtScan": 0.18,
+        "filterCutoff": 0.586278308665907,
+        "glideMs": 104.8621442487889,
+        "tapeWobble": 0.12,
+        "stereoWidth": 0.38,
+        "ampSustain": 0.6850226469327257
+      }
+    },
+    {
+      "name": "Phonk Haze (1218)",
+      "category": "TRAP",
+      "params": {
+        "wtPosition": 0.664648855354335,
+        "filterCutoff": 0.38533374893237543,
+        "crush": 0.4619272046213093,
+        "drive": 0.6280059111231769,
+        "filterDestructive": true,
+        "tapeWobble": 0.22,
+        "subLevel": 0.6080059111231769
+      }
+    },
+    {
+      "name": "Drill Cut (1218)",
+      "category": "TRAP",
+      "params": {
+        "wtPosition": 0.8463316263964908,
+        "filterCutoff": 0.5435759528069208,
+        "filterRes": 0.5250653011171927,
+        "ampDecay": 0.12383456748688217,
+        "ampSustain": 0.002860762245536684,
+        "drive": 0.42809605368429926,
+        "filtEnvAmt": 0.7104768429474394
+      }
     }
   ],
   "pluggva": [
-    {
-      "name": "Trap Knife (1209)",
-      "category": "TRAP",
-      "params": {
-        "drive": 0.5273952628905348,
-        "filterRes": 0.4895583329377703,
-        "ampDecay": 0.13520990876072408,
-        "ampSustain": 0.03520990876072407,
-        "filtEnvAmt": 0.8504112369755634,
-        "crush": 0.15551571042579684
-      }
-    },
-    {
-      "name": "Whole Drift (1209)",
-      "category": "TRAP",
-      "params": {
-        "unisonAmount": 0.4863316263964909,
-        "glideMs": 144.90717996438622,
-        "filterCutoff": 0.6115709817359073,
-        "chorus": 0.36,
-        "ampSustain": 0.6138345674868821
-      }
-    },
-    {
-      "name": "Southside Sub (1210)",
-      "category": "TRAP",
-      "params": {
-        "osc1Wave": "saw",
-        "osc2Wave": "saw",
-        "subLevel": 0.9191105926408932,
-        "filterCutoff": 0.31948856686009575,
-        "drive": 0.3894495726048286,
-        "ampDecay": 0.4915908534880766,
-        "ampSustain": 0.8889785201382692,
-        "glideMs": 120.04481606121072
-      }
-    },
-    {
-      "name": "Memphis Undertow (1210)",
-      "category": "TRAP",
-      "params": {
-        "osc1Wave": "saw",
-        "osc2Wave": "saw",
-        "unisonAmount": 0.8888193976293274,
-        "osc2DetuneCents": -16.199251615561657,
-        "unisonSpreadCents": 28.067125696308604,
-        "subLevel": 0.6803937056476606,
-        "filterCutoff": 0.3689304658021302,
-        "drive": 0.34012050436000285
-      }
-    },
-    {
-      "name": "Carti Bell Pluck (1210)",
-      "category": "TRAP",
-      "params": {
-        "osc2Octave": 1,
-        "osc2DetuneCents": 9.795196595623372,
-        "filtEnvAmt": 0.8294417968961267,
-        "ampDecay": 0.06889762647214982,
-        "ampSustain": 0.00944179689612678,
-        "ampRelease": 0.2925148875204855,
-        "glideMs": 32.081920876282624,
-        "chorus": 0.28
-      }
-    },
-    {
-      "name": "Nardo Bell Pluck (1210)",
-      "category": "TRAP",
-      "params": {
-        "osc2Octave": 1,
-        "osc2DetuneCents": 9.790735719565038,
-        "filtEnvAmt": 0.8295432401448428,
-        "ampDecay": 0.0686993653140017,
-        "ampSustain": 0.009543240144842827,
-        "ampRelease": 0.29297324200684927,
-        "glideMs": 32.0962796937399,
-        "chorus": 0.28
-      }
-    },
-    {
-      "name": "Brick Wall (1210)",
-      "category": "TRAP",
-      "params": {
-        "osc1Wave": "saw",
-        "osc2Wave": "saw",
-        "unisonAmount": 0.9263293628501527,
-        "unisonSpreadCents": 30.11945508872634,
-        "chorus": 0.48,
-        "filterCutoff": 0.53809571752697,
-        "drive": 0.2722952518916471,
-        "glideMs": 75.11945508872634
-      }
-    },
     {
       "name": "Trap Knife (1210)",
       "category": "TRAP",
@@ -1791,6 +1698,99 @@
         "filterCutoff": 0.6035759528069208,
         "chorus": 0.36,
         "ampSustain": 0.6138345674868821
+      }
+    },
+    {
+      "name": "Southside Sub (1218)",
+      "category": "TRAP",
+      "params": {
+        "osc1Wave": "saw",
+        "osc2Wave": "saw",
+        "subLevel": 0.9094885668600957,
+        "filterCutoff": 0.3396380066566027,
+        "drive": 0.38948856686009575,
+        "ampDecay": 0.49935337941458663,
+        "ampSustain": 0.8877104053252821,
+        "glideMs": 119.81009230688692
+      }
+    },
+    {
+      "name": "Memphis Undertow (1218)",
+      "category": "TRAP",
+      "params": {
+        "osc1Wave": "saw",
+        "osc2Wave": "saw",
+        "unisonAmount": 0.8779177059360065,
+        "osc2DetuneCents": -15.992913298342112,
+        "unisonSpreadCents": 28.00708670165789,
+        "subLevel": 0.6689304658021302,
+        "filterCutoff": 0.3888193976293274,
+        "drive": 0.33893046580213015
+      }
+    },
+    {
+      "name": "Carti Bell Pluck (1218)",
+      "category": "TRAP",
+      "params": {
+        "osc2Octave": 1,
+        "osc2DetuneCents": 10.022813345420246,
+        "filtEnvAmt": 0.8108976264721498,
+        "ampDecay": 0.07564904566757334,
+        "ampSustain": 0.0065619214342485495,
+        "ampRelease": 0.3094417968961268,
+        "glideMs": 31.831584969210923,
+        "chorus": 0.28
+      }
+    },
+    {
+      "name": "Nardo Bell Pluck (1218)",
+      "category": "TRAP",
+      "params": {
+        "osc2Octave": 1,
+        "osc2DetuneCents": 10.03841847084351,
+        "filtEnvAmt": 0.8106993653140017,
+        "ampDecay": 0.07497644925938655,
+        "ampSustain": 0.006033371811872762,
+        "ampRelease": 0.3095432401448428,
+        "glideMs": 31.84189794515411,
+        "chorus": 0.28
+      }
+    },
+    {
+      "name": "Brick Wall (1218)",
+      "category": "TRAP",
+      "params": {
+        "osc1Wave": "saw",
+        "osc2Wave": "saw",
+        "unisonAmount": 0.9148409255685854,
+        "unisonSpreadCents": 30.064412930427793,
+        "chorus": 0.48,
+        "filterCutoff": 0.5563293628501527,
+        "drive": 0.2680957175269701,
+        "glideMs": 74.86131453404965
+      }
+    },
+    {
+      "name": "Trap Knife (1218)",
+      "category": "TRAP",
+      "params": {
+        "drive": 0.5080140462194542,
+        "filterRes": 0.4835680984574015,
+        "ampDecay": 0.13520990876072408,
+        "ampSustain": 0.04441256834063749,
+        "filtEnvAmt": 0.8504112369755634,
+        "crush": 0.16194791617221288
+      }
+    },
+    {
+      "name": "Whole Drift (1218)",
+      "category": "TRAP",
+      "params": {
+        "unisonAmount": 0.4722932093586027,
+        "glideMs": 144.90717996438622,
+        "filterCutoff": 0.6035759528069208,
+        "chorus": 0.36,
+        "ampSustain": 0.6228607622455367
       }
     }
   ],
