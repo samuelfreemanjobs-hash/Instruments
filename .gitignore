@@ -5,6 +5,7 @@ node_modules/
 .deps/
 _deps/
 build/
+compile_commands.json
 build-factory-gui/
 build-factory-gui-*/
 cmake-build-*/
