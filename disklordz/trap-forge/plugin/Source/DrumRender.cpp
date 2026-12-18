@@ -16,12 +16,65 @@ float adsr (float t, float a, float d, float s, float r, float gate)
     return 0.0f;
 }
 
+float smoothstep01 (float u)
+{
+    const float x = juce::jlimit (0.0f, 1.0f, u);
+    return x * x * (3.0f - 2.0f * x);
+}
+
+float glideShape (float t, float glideT, float glideExponent)
+{
+    if (glideT <= 0.0f)
+        return 1.0f;
+  const float u = juce::jlimit (0.0f, 1.0f, t / glideT);
+    return std::pow (smoothstep01 (u), glideExponent);
+}
+
+float applyTubeDriveOversampled (float x, float driveNorm)
+{
+    const float gain = 1.0f + driveNorm * 4.5f;
+    constexpr int os = 4;
+    const float step = 1.0f / static_cast<float> (os);
+    float accum = 0.0f;
+    float denorm = 1.0f / (1.0f + driveNorm * 4.5f);
+    for (int i = 0; i < os; ++i)
+    {
+        const float frac = (static_cast<float> (i) + 0.5f) * step;
+        const float driven = std::tanh ((x * gain) * (0.85f + 0.3f * frac));
+        accum += driven / denorm;
+    }
+    return accum / static_cast<float> (os);
+}
+
+void applyTxAndNormalizePeak (std::vector<float>& mono, const TrapForgePreset& p)
+{
+    if (mono.empty())
+        return;
+
+    for (float& s : mono)
+        s = applyTubeDriveOversampled (s, p.drive);
+
+    float peak = 0.0f;
+    for (float s : mono)
+        peak = std::max (peak, std::abs (s));
+
+    const float ceilingLin = std::pow (10.0f, p.outputCeilingDb / 20.0f);
+    if (peak > 1.0e-8f)
+    {
+        const float scale = juce::jmin (1.0f, ceilingLin / peak);
+        if (scale < 1.0f)
+            for (float& s : mono)
+                s *= scale;
+    }
+}
+
 std::vector<float> renderLayeredKick (const TrapForgePreset& p, double sr, float velocity)
 {
     const float dur = juce::jmax (0.15f, p.ampDecay + p.ampRelease + 0.05f);
     const int n = static_cast<int> (std::ceil (dur * sr));
     std::vector<float> mono (static_cast<std::size_t> (n), 0.0f);
     float phase = 0.0f;
+    float prevF0 = p.rootHz;
     for (int i = 0; i < n; ++i)
     {
         const float t = static_cast<float> (i / sr);
@@ -30,11 +83,14 @@ std::vector<float> renderLayeredKick (const TrapForgePreset& p, double sr, float
             t < 0.006f ? std::exp (-t / 0.00075f) * std::sin (2.0f * juce::MathConstants<float>::pi * 3200.0f * t) * ae : 0.0f;
         const float pitchEnv = std::exp (-t / p.pitchDecay);
         const float f0 = p.rootHz * std::pow (2.0f, (p.pitchMod * pitchEnv) / 12.0f);
-        phase += (2.0f * juce::MathConstants<float>::pi * f0) / static_cast<float> (sr);
+        const float instF0 = 0.5f * (f0 + prevF0);
+        phase += (2.0f * juce::MathConstants<float>::pi * instF0) / static_cast<float> (sr);
+        prevF0 = f0;
         const float body = std::sin (phase) * ae * 0.82f;
         const float sub = std::sin (phase * 0.5f) * ae * 0.45f;
         mono[static_cast<std::size_t> (i)] = (beater + body + sub) * velocity;
     }
+    applyTxAndNormalizePeak (mono, p);
     return mono;
 }
 
@@ -47,6 +103,7 @@ std::vector<float> render808 (const TrapForgePreset& p, double sr, float velocit
     const float glideT = p.glideMs / 1000.0f;
     const float target = f0 * std::pow (2.0f, p.glideSemi / 12.0f);
     float phase = 0.0f;
+    float prevFreq = f0;
     for (int i = 0; i < n; ++i)
     {
         const float t = static_cast<float> (i / sr);
@@ -54,12 +111,15 @@ std::vector<float> render808 (const TrapForgePreset& p, double sr, float velocit
         float freq = f0;
         if (glideT > 0.0f && std::abs (target - f0) > 0.01f)
         {
-            const float u = juce::jmin (1.0f, t / glideT);
-            freq = f0 + (target - f0) * std::pow (u, p.glideExponent);
+            const float shaped = glideShape (t, glideT, p.glideExponent);
+            freq = f0 + (target - f0) * shaped;
         }
-        phase += (2.0f * juce::MathConstants<float>::pi * freq) / static_cast<float> (sr);
+        const float instFreq = 0.5f * (freq + prevFreq);
+        phase += (2.0f * juce::MathConstants<float>::pi * instFreq) / static_cast<float> (sr);
+        prevFreq = freq;
         mono[static_cast<std::size_t> (i)] = std::sin (phase) * ae * velocity;
     }
+    applyTxAndNormalizePeak (mono, p);
     return mono;
 }
 
@@ -76,6 +136,7 @@ std::vector<float> renderSnare (const TrapForgePreset& p, double sr, float veloc
         const float noise = (rng.nextFloat() * 2.0f - 1.0f) * std::exp (-t / 0.045f);
         mono[static_cast<std::size_t> (i)] = noise * ae * velocity * 0.9f;
     }
+    applyTxAndNormalizePeak (mono, p);
     return mono;
 }
 

@@ -107,6 +107,8 @@ bool TrapForgeAudioProcessor::isBusesLayoutSupported (const BusesLayout& layouts
 
 void TrapForgeAudioProcessor::triggerVoice (float velocity)
 {
+    voices_.clear();
+
     if (currentProgram_ < 0 || currentProgram_ >= presetWaveforms_.size())
         return;
 
