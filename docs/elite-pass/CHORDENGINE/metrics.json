@@ -1,0 +1,49 @@
+{
+  "plugin": "CHORD ENGINE",
+  "pass": "elite-sound-quality-preview-synth",
+  "date_utc": "2026-12-13",
+  "conditions": {
+    "sample_rate_hz": 48000,
+    "buffer_samples": 512,
+    "os": "linux-cloud",
+    "harness": "DiskLordz-Audio/Build/Linux/ChordEngine_PreviewSynthMetrics all",
+    "click_metric": "high-pass residual peak (2ms note-on / 8ms note-off window) [measured]",
+    "alias_metric": "max FFT spur >4 kHz excluding harmonic guards, MIDI 84/72 steady tone [measured]"
+  },
+  "weakest_area_diagnosed": {
+    "subsystem": "PreviewSynth audition oscillator + amplitude envelope",
+    "cause": "[measured] Naive saw alias on upper chord tones; [measured] instantaneous amp on noteOn; [inferred] release coefficients were sample-count constants not tied to sample rate on main",
+    "fix": "PolyBLEP saw + 4 ms / 85 ms sample-rate exponential envelopes; noteOn starts amp at 0"
+  },
+  "before_main": {
+    "alias_peak_dbfs_midi84": -64.712,
+    "alias_peak_dbfs_midi72": -65.098,
+    "note_on_click_dbfs_midi60": -21.135,
+    "note_off_click_dbfs_midi60": -20.543,
+    "output_peak_dbfs_chord": -9.094,
+    "cpu_percent_8_voice": 0.4006
+  },
+  "after_this_pr": {
+    "alias_peak_dbfs_midi84": -72.609,
+    "alias_peak_dbfs_midi72": -67.272,
+    "note_on_click_dbfs_midi60": -45.675,
+    "note_off_click_dbfs_midi60": -20.796,
+    "output_peak_dbfs_chord": -10.132,
+    "cpu_percent_8_voice": 0.4095
+  },
+  "delta_db": {
+    "alias_peak_dbfs_midi84": -7.897,
+    "alias_peak_dbfs_midi72": -2.174,
+    "note_on_click_dbfs_midi60": -24.54,
+    "note_off_click_dbfs_midi60": -0.253,
+    "cpu_percent_8_voice": 0.0089
+  },
+  "claims": {
+    "alias_reduction_midi84_db": "[measured] ~7.9 dB lower alias spur at MIDI 84 (exceeds 3 dB bar)",
+    "note_on_click_reduction_db": "[measured] ~24.5 dB lower HP click energy on note-on",
+    "note_off": "[measured] No meaningful change in HP click metric; release already band-limited",
+    "filter_stereo_chorus": "[not applicable] Preview path is mono dual-osc with no filter/chorus in processor",
+    "strum_timing": "[not applicable] Strum/host timing unchanged (MIDI-only); not measured this pass",
+    "preset_depth": "[inferred] Progression/preset data unchanged; audition timbre only"
+  }
+}
