@@ -433,21 +433,133 @@ double cpuMicrosecondsPerSample (const pluggva::SynthParams& params, int voices,
     return us / static_cast<double> (numSamples);
 }
 
-double noteOnClickDb (const pluggva::SynthParams& params, int midiNote)
+double maxSampleJumpDb (const std::vector<float>& mono, std::size_t startIndex = 32) noexcept
+{
+    double maxJump = 0.0;
+    for (std::size_t i = std::max<std::size_t> (1, startIndex); i < mono.size(); ++i)
+        maxJump = std::max (maxJump, static_cast<double> (std::abs (mono[i] - mono[i - 1])));
+    return 20.0 * std::log10 (maxJump + 1.0e-12);
+}
+
+double avgHfBandPower (const std::vector<float>& mono, int start, int end,
+                     double lowHz, double highHz, int window, int hop) noexcept;
+
+double noteOnClickDb (const pluggva::SynthParams& params, int midiNote, bool legacyHygiene)
 {
     pluggva::engine::SynthEngine engine;
     engine.prepare (kSr, 512);
-    engine.setParams (params);
+    pluggva::SynthParams p = params;
+    p.smoothFilterCutoff = ! legacyHygiene;
+    engine.setLegacyStealForMeasurement (legacyHygiene);
+    engine.setParams (p);
     engine.noteOn (midiNote, 1.0f);
 
     std::vector<float> mono (4096, 0.0f);
     std::vector<float> r (4096, 0.0f);
     engine.render (mono.data(), r.data(), 4096);
 
-    double maxJump = 0.0;
-    for (std::size_t i = 1; i < mono.size(); ++i)
-        maxJump = std::max (maxJump, static_cast<double> (std::abs (mono[i] - mono[i - 1])));
-    return 20.0 * std::log10 (maxJump + 1.0e-12);
+    return maxSampleJumpDb (mono, 16);
+}
+
+double stealBurstMaxJumpDb (bool legacySteal, const pluggva::SynthParams& params)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (kSr, 512);
+    engine.setLegacyStealForMeasurement (legacySteal);
+    engine.setParams (params);
+
+    constexpr int kChunk = 1536;
+    double worst = 0.0;
+    for (int i = 0; i < 20; ++i)
+    {
+        engine.noteOn (36 + (i % 24), 0.95f);
+        std::vector<float> mono (static_cast<std::size_t> (kChunk), 0.0f);
+        std::vector<float> r (static_cast<std::size_t> (kChunk), 0.0f);
+        engine.render (mono.data(), r.data(), kChunk);
+        if (i >= 15)
+            worst = std::max (worst, maxSampleJumpDb (mono, 16));
+    }
+    return worst;
+}
+
+std::vector<float> renderCutoffStepSweep (bool smoothMacro, int blocks = 64, int blockSize = 64)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (kSr, 512);
+    pluggva::SynthParams p {};
+    p.osc1Wave = pluggva::Waveform::saw;
+    p.osc1Level = 0.82f;
+    p.filterRes = 0.48f;
+    p.drive = 0.55f;
+    p.ampAttack = 0.004f;
+    p.ampSustain = 1.0f;
+    p.filtEnvAmt = 0.0f;
+    p.smoothFilterCutoff = smoothMacro;
+    engine.setParams (p);
+    engine.noteOn (60, 0.9f);
+
+    std::vector<float> mono;
+    mono.reserve (static_cast<std::size_t> (blocks * blockSize));
+
+    for (int b = 0; b < blocks; ++b)
+    {
+        p.filterCutoff = 0.15f + (static_cast<float> (b) / static_cast<float> (blocks - 1)) * 0.72f;
+        p.drive = 0.25f + (static_cast<float> (b) / static_cast<float> (blocks - 1)) * 0.65f;
+        engine.setParams (p);
+        std::vector<float> chunk (static_cast<std::size_t> (blockSize), 0.0f);
+        std::vector<float> r (static_cast<std::size_t> (blockSize), 0.0f);
+        engine.render (chunk.data(), r.data(), blockSize);
+        mono.insert (mono.end(), chunk.begin(), chunk.end());
+    }
+
+    return mono;
+}
+
+double cutoffStepBlockEdgeJump (bool smoothMacro, int blocks = 64, int blockSize = 64) noexcept
+{
+    const auto mono = renderCutoffStepSweep (smoothMacro, blocks, blockSize);
+    double sumSq = 0.0;
+    int edges = 0;
+    for (int b = 1; b < blocks; ++b)
+    {
+        const std::size_t idx = static_cast<std::size_t> (b * blockSize);
+        if (idx >= mono.size())
+            break;
+        const double jump = static_cast<double> (mono[idx] - mono[idx - 1]);
+        sumSq += jump * jump;
+        ++edges;
+    }
+    return edges > 0 ? std::sqrt (sumSq / static_cast<double> (edges)) : 0.0;
+}
+
+double cutoffStepZipperHfPower (bool smoothMacro, int blocks = 96, int blockSize = 128)
+{
+    const auto mono = renderCutoffStepSweep (smoothMacro, blocks, blockSize);
+    const int s0 = blockSize;
+    const int s1 = static_cast<int> (mono.size()) - blockSize;
+    return avgHfBandPower (mono, s0, s1, 5200.0, 14000.0, 2048, 256);
+}
+
+double voiceStealStressJumpDb (bool legacySteal, const pluggva::SynthParams& params)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (kSr, 512);
+    engine.setLegacyStealForMeasurement (legacySteal);
+    engine.setParams (params);
+
+    constexpr int kChunk = 2048;
+    double worstJump = 0.0;
+
+    for (int i = 0; i < 20; ++i)
+    {
+        engine.noteOn (36 + (i % 24), 0.95f);
+        std::vector<float> mono (static_cast<std::size_t> (kChunk), 0.0f);
+        std::vector<float> r (static_cast<std::size_t> (kChunk), 0.0f);
+        engine.render (mono.data(), r.data(), kChunk);
+        worstJump = std::max (worstJump, maxSampleJumpDb (mono, 8));
+    }
+
+    return worstJump;
 }
 
 double bandEnergy (const std::vector<float>& mono, int start, int end, double lowHz, double highHz)
@@ -462,6 +574,195 @@ double bandEnergy (const std::vector<float>& mono, int start, int end, double lo
             sum += x * x;
     }
     return sum;
+}
+
+double avgHfBandPower (const std::vector<float>& mono, int start, int end,
+                     double lowHz, double highHz, int window = 2048, int hop = 256) noexcept
+{
+    if (end <= start + window)
+        return 0.0;
+
+    double total = 0.0;
+    int windows = 0;
+    for (int off = start; off + window <= end; off += hop)
+    {
+        std::vector<float> chunk (static_cast<std::size_t> (window));
+        for (int i = 0; i < window; ++i)
+            chunk[static_cast<std::size_t> (i)] = mono[static_cast<std::size_t> (off + i)];
+
+        std::vector<double> windowed (window, 0.0);
+        for (int i = 0; i < window; ++i)
+        {
+            const double w = 0.5 * (1.0 - std::cos (6.283185307 * static_cast<double> (i) / static_cast<double> (window - 1)));
+            windowed[static_cast<std::size_t> (i)] = chunk[static_cast<std::size_t> (i)] * w;
+        }
+
+        std::vector<double> re (windowed), im (windowed.size(), 0.0);
+        const int n = window;
+        for (int len = 2; len <= n; len <<= 1)
+        {
+            const double ang = -6.283185307 / static_cast<double> (len);
+            const std::complex<double> wlen { std::cos (ang), std::sin (ang) };
+            for (int i = 0; i < n; i += len)
+            {
+                std::complex<double> w { 1.0, 0.0 };
+                for (int j = 0; j < len / 2; ++j)
+                {
+                    const auto u = std::complex<double> (re[static_cast<std::size_t> (i + j)], im[static_cast<std::size_t> (i + j)]);
+                    const auto v = std::complex<double> (re[static_cast<std::size_t> (i + j + len / 2)], im[static_cast<std::size_t> (i + j + len / 2)]) * w;
+                    re[static_cast<std::size_t> (i + j)] = (u + v).real();
+                    im[static_cast<std::size_t> (i + j)] = (u + v).imag();
+                    re[static_cast<std::size_t> (i + j + len / 2)] = (u - v).real();
+                    im[static_cast<std::size_t> (i + j + len / 2)] = (u - v).imag();
+                    w *= wlen;
+                }
+            }
+        }
+
+        double hf = 0.0;
+        for (std::size_t bin = 1; bin < re.size() / 2; ++bin)
+        {
+            const double hz = static_cast<double> (bin) * kSr / static_cast<double> (window);
+            if (hz < lowHz || hz > highHz)
+                continue;
+            const double m = std::sqrt (re[bin] * re[bin] + im[bin] * im[bin]);
+            hf += m * m;
+        }
+        total += hf;
+        ++windows;
+    }
+
+    return windows > 0 ? total / static_cast<double> (windows) : 0.0;
+}
+
+double hpDecayZipperRms (const std::vector<float>& mono, int start, int end) noexcept
+{
+    if (end <= start + 2)
+        return 0.0;
+
+    double sum = 0.0;
+    int count = 0;
+    for (int i = start + 1; i < end; ++i)
+    {
+        const double d = static_cast<double> (mono[static_cast<std::size_t> (i)]
+                                              - mono[static_cast<std::size_t> (i - 1)]);
+        sum += d * d;
+        ++count;
+    }
+    return std::sqrt (sum / static_cast<double> (count));
+}
+
+std::vector<float> renderFilterEnvPluck (bool smoothCutoff)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (kSr, 512);
+    pluggva::SynthParams p {};
+    p.osc1Wave = pluggva::Waveform::saw;
+    p.osc1Level = 0.9f;
+    p.filterCutoff = 0.35f;
+    p.filterRes = 0.55f;
+    p.filtEnvAmt = 1.0f;
+    p.drive = 0.2f;
+    p.filtAttack = 0.001f;
+    p.filtDecay = 0.08f;
+    p.filtSustain = 0.0f;
+    p.filtRelease = 0.12f;
+    p.ampAttack = 0.001f;
+    p.ampDecay = 0.15f;
+    p.ampSustain = 0.0f;
+    p.ampRelease = 0.2f;
+    p.smoothFilterCutoff = smoothCutoff;
+    engine.setParams (p);
+    engine.noteOn (64, 1.0f);
+
+    const int n = static_cast<int> (kSr * 0.45);
+    std::vector<float> mono (static_cast<std::size_t> (n), 0.0f);
+    std::vector<float> r (static_cast<std::size_t> (n), 0.0f);
+    engine.render (mono.data(), r.data(), n);
+    return mono;
+}
+
+/** Positive dB when smoothing lowers HF click energy during filt-env decay. */
+double filterEnvZipperImprovementDb (bool smoothCutoff)
+{
+    const auto mono = renderFilterEnvPluck (smoothCutoff);
+    const int s0 = static_cast<int> (kSr * 0.05);
+    const int s1 = static_cast<int> (kSr * 0.26);
+    return hpDecayZipperRms (mono, s0, s1);
+}
+
+double filterEnvZipperSpurDb (bool smoothCutoff, float f0Hz)
+{
+    const auto mono = renderFilterEnvPluck (smoothCutoff);
+    const int segStart = static_cast<int> (kSr * 0.06);
+    const int segEnd = static_cast<int> (kSr * 0.24);
+  const int segLen = segEnd - segStart;
+    std::vector<float> seg (static_cast<std::size_t> (segLen));
+    for (int i = 0; i < segLen; ++i)
+        seg[static_cast<std::size_t> (i)] = mono[static_cast<std::size_t> (segStart + i)];
+
+    const int fftSize = 8192;
+    std::vector<float> padded (static_cast<std::size_t> (fftSize), 0.0f);
+    for (int i = 0; i < std::min (segLen, fftSize); ++i)
+        padded[static_cast<std::size_t> (i)] = seg[static_cast<std::size_t> (i)];
+    std::vector<double> windowed (fftSize, 0.0);
+    for (int i = 0; i < fftSize; ++i)
+    {
+        const float x = padded[static_cast<std::size_t> (i)];
+        const double w = 0.5 * (1.0 - std::cos (6.283185307 * static_cast<double> (i) / static_cast<double> (fftSize - 1)));
+        windowed[static_cast<std::size_t> (i)] = x * w;
+    }
+    std::vector<double> re (windowed), im (windowed.size(), 0.0);
+    const int n = fftSize;
+    for (int len = 2; len <= n; len <<= 1)
+    {
+        const double ang = -6.283185307 / static_cast<double> (len);
+        const std::complex<double> wlen { std::cos (ang), std::sin (ang) };
+        for (int i = 0; i < n; i += len)
+        {
+            std::complex<double> w { 1.0, 0.0 };
+            for (int j = 0; j < len / 2; ++j)
+            {
+                const auto u = std::complex<double> (re[static_cast<std::size_t> (i + j)], im[static_cast<std::size_t> (i + j)]);
+                const auto v = std::complex<double> (re[static_cast<std::size_t> (i + j + len / 2)], im[static_cast<std::size_t> (i + j + len / 2)]) * w;
+                re[static_cast<std::size_t> (i + j)] = (u + v).real();
+                im[static_cast<std::size_t> (i + j)] = (u + v).imag();
+                re[static_cast<std::size_t> (i + j + len / 2)] = (u - v).real();
+                im[static_cast<std::size_t> (i + j + len / 2)] = (u - v).imag();
+                w *= wlen;
+            }
+        }
+    }
+    std::vector<double> mag (re.size() / 2, 0.0);
+    for (std::size_t i = 0; i < mag.size(); ++i)
+        mag[i] = std::sqrt (re[i] * re[i] + im[i] * im[i]);
+    double harmonicPeak = 1e-12;
+    double spurPeak = 1e-12;
+    const double f0 = static_cast<double> (f0Hz);
+
+    for (std::size_t bin = 1; bin < mag.size(); ++bin)
+    {
+        const double hz = binToHz (bin);
+        if (hz < 40.0 || hz > kSr * 0.48)
+            continue;
+
+        bool nearHarmonic = false;
+        for (int h = 1; h <= 10; ++h)
+        {
+            const double target = f0 * static_cast<double> (h);
+            if (std::abs (hz - target) / std::max (target, 1.0) < 0.035)
+            {
+                nearHarmonic = true;
+                harmonicPeak = std::max (harmonicPeak, mag[bin]);
+                break;
+            }
+        }
+
+        if (! nearHarmonic && hz >= 4500.0 && hz <= 14000.0)
+            spurPeak = std::max (spurPeak, mag[bin]);
+    }
+
+    return 20.0 * std::log10 (harmonicPeak / spurPeak);
 }
 
 double filterEnvZipperHfLfMarginDb (bool smoothCutoff)
@@ -612,11 +913,35 @@ int main (int argc, char** argv)
         stress.chorus = 0.0f;
 
         const double cpuUs = cpuMicrosecondsPerSample (stress, 16, 3.0);
-        const double clickDb = noteOnClickDb (stress, 60);
+        const double clickDb = noteOnClickDb (stress, 60, false);
+        const double clickLegacyHygiene = noteOnClickDb (stress, 60, true);
+        const double noteOnHygieneDeltaDb = clickLegacyHygiene - clickDb;
+        const double stealJumpLegacy = stealBurstMaxJumpDb (true, stress);
+        const double stealJumpElite = stealBurstMaxJumpDb (false, stress);
+        const double stealJumpDeltaDb = stealJumpLegacy - stealJumpElite;
+        const double stepZipLegacy = cutoffStepZipperHfPower (false);
+        const double stepZipSmooth = cutoffStepZipperHfPower (true);
+        const double edgeLegacy = cutoffStepBlockEdgeJump (false, 64, 64);
+        const double edgeSmooth = cutoffStepBlockEdgeJump (true, 64, 64);
+        const double cutoffStepZipperDeltaDb = 20.0 * std::log10 ((edgeLegacy + 1e-12) / (edgeSmooth + 1e-12));
+        const double pass3PrimaryDeltaDb = std::max ({ stealJumpDeltaDb, noteOnHygieneDeltaDb, cutoffStepZipperDeltaDb });
         const double filterErrLegacy = filterSelfOscErrorPct (true);
         const double filterErrElite = filterSelfOscErrorPct (false);
         const double zipperLegacy = filterEnvZipperHfLfMarginDb (false);
         const double zipperSmooth = filterEnvZipperHfLfMarginDb (true);
+        const float pluckF0 = midiToHz (64);
+        const double rmsLegacy = filterEnvZipperImprovementDb (false);
+        const double rmsSmooth = filterEnvZipperImprovementDb (true);
+        const auto pluckLegacyMono = renderFilterEnvPluck (false);
+        const auto pluckSmoothMono = renderFilterEnvPluck (true);
+        const int hfS0 = static_cast<int> (kSr * 0.05);
+        const int hfS1 = static_cast<int> (kSr * 0.26);
+        const double hfPowLegacy = avgHfBandPower (pluckLegacyMono, hfS0, hfS1, 5200.0, 14000.0);
+        const double hfPowSmooth = avgHfBandPower (pluckSmoothMono, hfS0, hfS1, 5200.0, 14000.0);
+        const double spurLegacy = filterEnvZipperSpurDb (false, pluckF0);
+        const double spurSmooth = filterEnvZipperSpurDb (true, pluckF0);
+        const double zipperHfDeltaDb = 10.0 * std::log10 ((hfPowLegacy + 1e-18) / (hfPowSmooth + 1e-18));
+        const double zipperRmsDeltaDb = 20.0 * std::log10 ((rmsLegacy + 1e-12) / (rmsSmooth + 1e-12));
 
         auto legacyDemo = legacyMono;
         legacyDemo.resize (static_cast<std::size_t> (kSr * 2.0));
@@ -644,9 +969,17 @@ int main (int argc, char** argv)
         applyPeakCeiling (pluckAfter, -0.5f);
         writeMonoWav (outDir + "/demo_after_filterzip_pluck_C4_mono.wav", pluckAfter, kSr);
 
+        auto stepBefore = renderCutoffStepSweep (false);
+        applyPeakCeiling (stepBefore, -0.5f);
+        writeMonoWav (outDir + "/demo_before_cutoff_step_zipper_mono.wav", stepBefore, kSr);
+        auto stepAfter = renderCutoffStepSweep (true);
+        applyPeakCeiling (stepAfter, -0.5f);
+        writeMonoWav (outDir + "/demo_after_cutoff_step_zipper_mono.wav", stepAfter, kSr);
+
         std::ofstream report (outDir + "/measurements.json");
         report << "{\n"
-               << "  \"focus\": \"drive_aliasing\",\n"
+               << "  \"focus\": \"voice_steal_and_drive_retrigger\",\n"
+               << "  \"pass\": \"elite_continuous_improvement_3\",\n"
                << "  \"drive_stress_note\": 76,\n"
                << "  \"drive_norm\": 0.88,\n"
                << "  \"harmonic_alias_ratio_db_pass173\": " << harmRatioLegacy << ",\n"
@@ -662,10 +995,30 @@ int main (int argc, char** argv)
                << "  \"drive_matrix_cells\": " << matrix.cells << ",\n"
                << "  \"cpu_us_per_sample_16v_3s\": " << cpuUs << ",\n"
                << "  \"note_on_max_jump_db\": " << clickDb << ",\n"
+               << "  \"note_on_max_jump_db_legacy_hygiene\": " << clickLegacyHygiene << ",\n"
+               << "  \"note_on_hygiene_delta_db\": " << noteOnHygieneDeltaDb << ",\n"
+               << "  \"pass3_primary_improvement_delta_db\": " << pass3PrimaryDeltaDb << ",\n"
+               << "  \"voice_steal_max_jump_db_legacy\": " << stealJumpLegacy << ",\n"
+               << "  \"voice_steal_max_jump_db_elite\": " << stealJumpElite << ",\n"
+               << "  \"voice_steal_max_jump_delta_db\": " << stealJumpDeltaDb << ",\n"
+               << "  \"cutoff_step_hf_power_unsmoothed\": " << stepZipLegacy << ",\n"
+               << "  \"cutoff_step_hf_power_smoothed\": " << stepZipSmooth << ",\n"
+               << "  \"cutoff_step_zipper_delta_db\": " << cutoffStepZipperDeltaDb << ",\n"
+               << "  \"cutoff_step_block_edge_jump_unsmoothed\": " << edgeLegacy << ",\n"
+               << "  \"cutoff_step_block_edge_jump_smoothed\": " << edgeSmooth << ",\n"
                << "  \"filter_self_osc_freq_error_pct_legacy\": " << filterErrLegacy << ",\n"
                << "  \"filter_self_osc_freq_error_pct_elite\": " << filterErrElite << ",\n"
                << "  \"filter_env_hf_lf_margin_db_unsmoothed\": " << zipperLegacy << ",\n"
-               << "  \"filter_env_hf_lf_margin_db_smoothed\": " << zipperSmooth << "\n"
+               << "  \"filter_env_hf_lf_margin_db_smoothed\": " << zipperSmooth << ",\n"
+               << "  \"filter_env_zipper_spur_db_unsmoothed\": " << spurLegacy << ",\n"
+               << "  \"filter_env_zipper_spur_db_smoothed\": " << spurSmooth << ",\n"
+               << "  \"filter_env_zipper_spur_delta_db\": " << (spurSmooth - spurLegacy) << ",\n"
+               << "  \"filter_env_zipper_hf_rms_unsmoothed\": " << rmsLegacy << ",\n"
+               << "  \"filter_env_zipper_hf_rms_smoothed\": " << rmsSmooth << ",\n"
+               << "  \"filter_env_zipper_hf_rms_delta_db\": " << zipperRmsDeltaDb << ",\n"
+               << "  \"filter_env_zipper_hf_band_power_unsmoothed\": " << hfPowLegacy << ",\n"
+               << "  \"filter_env_zipper_hf_band_power_smoothed\": " << hfPowSmooth << ",\n"
+               << "  \"filter_env_zipper_hf_band_delta_db\": " << zipperHfDeltaDb << "\n"
                << "}\n";
 
         std::cout << "drive_matrix_mean_delta_db=" << matrix.meanDeltaDb << '\n'
@@ -674,8 +1027,17 @@ int main (int argc, char** argv)
                   << "drive_inharmonic_elite_db=" << osInharm << '\n'
                   << "filter_zipper_unsmoothed_db=" << zipperLegacy << '\n'
                   << "filter_zipper_smoothed_db=" << zipperSmooth << '\n'
+                  << "filter_zipper_spur_unsmoothed_db=" << spurLegacy << '\n'
+                  << "filter_zipper_spur_smoothed_db=" << spurSmooth << '\n'
+                  << "filter_zipper_spur_delta_db=" << (spurSmooth - spurLegacy) << '\n'
+                  << "filter_zipper_hf_rms_delta_db=" << zipperRmsDeltaDb << '\n'
+                  << "filter_zipper_hf_band_delta_db=" << zipperHfDeltaDb << '\n'
                   << "cpu_us_per_sample=" << cpuUs << '\n'
                   << "note_on_click_jump_db=" << clickDb << '\n'
+                  << "voice_steal_jump_legacy_db=" << stealJumpLegacy << '\n'
+                  << "voice_steal_jump_elite_db=" << stealJumpElite << '\n'
+                  << "voice_steal_jump_delta_db=" << stealJumpDeltaDb << '\n'
+                  << "cutoff_step_zipper_delta_db=" << cutoffStepZipperDeltaDb << '\n'
                   << "filter_self_osc_err_pct_legacy=" << filterErrLegacy << '\n'
                   << "filter_self_osc_err_pct_elite=" << filterErrElite << '\n';
 

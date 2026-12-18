@@ -24,6 +24,11 @@ public:
         voices_.setParams (p);
     }
 
+    void setLegacyStealForMeasurement (bool enabled) noexcept
+    {
+        voices_.setLegacyStealForMeasurement (enabled);
+    }
+
     void noteOn (int note, float velocity) noexcept
     {
         voices_.noteOn (note, velocity);

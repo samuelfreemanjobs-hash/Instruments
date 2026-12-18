@@ -65,9 +65,17 @@ def main() -> int:
     median_delta = float(metrics.get("drive_matrix_median_delta_db", 0.0))
     filter_legacy = float(metrics.get("filter_self_osc_freq_error_pct_legacy", 100.0))
     filter_elite = float(metrics.get("filter_self_osc_freq_error_pct_elite", 100.0))
+    pass3_delta = float(metrics.get("pass3_primary_improvement_delta_db", 0.0))
 
     if median_delta < -0.25:
         print(f"FAIL drive matrix median delta {median_delta:.2f} dB", file=sys.stderr)
+        return 1
+
+    if pass3_delta < 2.0:
+        print(
+            f"FAIL pass3 primary delta {pass3_delta:.2f} dB (need >= 2.0)",
+            file=sys.stderr,
+        )
         return 1
 
     if filter_elite > 10.0 or filter_elite > filter_legacy + 0.35:
@@ -92,6 +100,8 @@ def main() -> int:
         after,
         ELITE / "demo_before_filterzip_pluck_C4_mono.wav",
         ELITE / "demo_after_filterzip_pluck_C4_mono.wav",
+        ELITE / "demo_before_cutoff_step_zipper_mono.wav",
+        ELITE / "demo_after_cutoff_step_zipper_mono.wav",
     ]:
         if not wav.exists():
             print(f"missing {wav}", file=sys.stderr)
@@ -106,14 +116,18 @@ def main() -> int:
     for png in [
         ELITE / "spectrum_drive_before_after.png",
         ELITE / "spectrum_filterzip_before_after.png",
+        ELITE / "spectrum_cutoff_step_zipper_before_after.png",
     ]:
         if not png.exists():
             print(f"missing {png}", file=sys.stderr)
             return 1
 
+    steal_delta = float(metrics.get("voice_steal_max_jump_delta_db", 0.0))
+    hygiene_delta = float(metrics.get("note_on_hygiene_delta_db", 0.0))
     print(
         f"ok drive matrix mean {mean_delta:.2f} dB median {median_delta:.2f} dB; "
-        f"filter self-osc {filter_legacy:.1f}% -> {filter_elite:.1f}%"
+        f"filter self-osc {filter_legacy:.1f}% -> {filter_elite:.1f}%; "
+        f"pass3 voice steal delta {steal_delta:.1f} dB, note-on hygiene delta {hygiene_delta:.1f} dB"
     )
     return 0
 

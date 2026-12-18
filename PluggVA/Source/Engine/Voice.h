@@ -17,6 +17,11 @@ namespace pluggva::engine
 class Voice final
 {
 public:
+    void setLegacyDriveResetOnStart (bool enabled) noexcept
+    {
+        legacyDriveResetOnStart_ = enabled;
+    }
+
     void prepare (double sampleRate) noexcept
     {
         sampleRate_ = sampleRate;
@@ -28,6 +33,8 @@ public:
         osc2_.prepare (sampleRate);
         ampEnv_.setSampleRate (sampleRate);
         filtEnv_.setSampleRate (sampleRate);
+        cutoffSmoothCoeff_ = 1.0f - std::exp (-1.0f / (0.018f * static_cast<float> (sampleRate_)));
+        macroSmoothCoeff_ = 1.0f - std::exp (-1.0f / (0.040f * static_cast<float> (sampleRate_)));
     }
 
     void reset() noexcept
@@ -43,13 +50,28 @@ public:
         filtEnv_.reset();
         driftPhase_ = 0.0;
         subPhase_ = 0.0;
+        filtEnvCvState_ = 0.0f;
+        cutoffCvState_ = 0.68f;
+        macroCutoffState_ = 0.68f;
+        macroResState_ = 0.22f;
+        macroDriveState_ = 0.15f;
     }
 
     bool isActive() const noexcept { return active_; }
     int getNote() const noexcept { return note_; }
 
+    float stealPriority() const noexcept
+    {
+        if (! active_)
+            return -1.0f;
+        if (ampEnv_.isReleasing())
+            return ampEnv_.getLevel();
+        return 1.0f + ampEnv_.getLevel();
+    }
+
     void start (int midiNote, float velocity, const SynthParams& p, float startFreqHz) noexcept
     {
+        const bool wasActive = active_;
         note_ = midiNote;
         velocity_ = std::clamp (velocity, 0.0f, 1.0f);
         targetFreq_ = startFreqHz;
@@ -59,12 +81,28 @@ public:
         driftSeed_ = static_cast<float> ((midiNote * 7919) % 1000) * 0.001f;
         subPhase_ = 0.0;
 
-        driveStage_.reset();
+        if (wasActive)
+        {
+            ampEnv_.reset();
+            filtEnv_.reset();
+        }
+
+        if (legacyDriveResetOnStart_)
+            driveStage_.reset();
+
         for (auto& o : osc1Stack_)
             o.setFrequency (currentFreq_);
         osc2_.setFrequency (osc2Frequency (currentFreq_, p));
 
         applyParams (p);
+        if (! wasActive)
+        {
+            cutoffCvState_ = std::clamp (p.filterCutoff, 0.0f, 1.0f);
+            filtEnvCvState_ = 0.0f;
+        }
+
+        antiClickSamples_ = 0;
+
         ampEnv_.noteOn();
         filtEnv_.noteOn();
         active_ = true;
@@ -87,6 +125,12 @@ public:
         ampEnv_.setParams (p.ampAttack, p.ampDecay, p.ampSustain, p.ampRelease);
         filtEnv_.setParams (p.filtAttack, p.filtDecay, p.filtSustain, p.filtRelease);
         configureUnison();
+        if (! active_)
+        {
+            macroCutoffState_ = p.filterCutoff;
+            macroResState_ = p.filterRes;
+            macroDriveState_ = p.drive;
+        }
     }
 
     void render (float& outL, float& outR) noexcept
@@ -130,12 +174,44 @@ public:
         sample += sub;
 
         const float filtEnv = filtEnv_.process();
-        const float cutoff = std::clamp (params_.filterCutoff + filtEnv * params_.filtEnvAmt, 0.0f, 1.0f);
+        float envCutoff = filtEnv * params_.filtEnvAmt;
+        if (params_.smoothFilterCutoff)
+        {
+            filtEnvCvState_ += (envCutoff - filtEnvCvState_) * cutoffSmoothCoeff_;
+            envCutoff = filtEnvCvState_;
+        }
+        else
+        {
+            filtEnvCvState_ = envCutoff;
+        }
+
+        float macroCutoff = params_.filterCutoff;
+        float macroRes = params_.filterRes;
+        float macroDrive = params_.drive;
+        if (params_.smoothFilterCutoff)
+        {
+            macroCutoffState_ += (params_.filterCutoff - macroCutoffState_) * macroSmoothCoeff_;
+            macroResState_ += (params_.filterRes - macroResState_) * macroSmoothCoeff_;
+            macroDriveState_ += (params_.drive - macroDriveState_) * macroSmoothCoeff_;
+            macroCutoff = macroCutoffState_;
+            macroRes = macroResState_;
+            macroDrive = macroDriveState_;
+        }
+        else
+        {
+            macroCutoffState_ = params_.filterCutoff;
+            macroResState_ = params_.filterRes;
+            macroDriveState_ = params_.drive;
+        }
+
+        cutoffCvState_ = std::clamp (macroCutoff + envCutoff, 0.0f, 1.0f);
+        const float cutoff = cutoffCvState_;
+
         filter_.setCoefficientSlew (params_.smoothFilterCutoff);
-        sample = filter_.process (sample, cutoff, params_.filterRes);
+        sample = filter_.process (sample, cutoff, macroRes);
 
         driveStage_.setFundamentalHz (freq);
-        sample = driveStage_.process (sample, params_.drive);
+        sample = driveStage_.process (sample, macroDrive);
 
         if (params_.crush > 0.01f)
         {
@@ -143,7 +219,13 @@ public:
             sample = std::round (sample * steps) / steps;
         }
 
-        const float amp = ampEnv_.process() * velocity_;
+        float amp = ampEnv_.process() * velocity_;
+        if (params_.smoothFilterCutoff && antiClickSamples_ < kAntiClickSamples)
+        {
+            amp *= static_cast<float> (antiClickSamples_) / static_cast<float> (kAntiClickSamples);
+            ++antiClickSamples_;
+        }
+
         sample *= amp;
 
         if (! ampEnv_.isActive())
@@ -205,6 +287,16 @@ private:
     dsp::OversampledDrive driveStage_{};
     dsp::AdsrEnvelope ampEnv_{};
     dsp::AdsrEnvelope filtEnv_{};
+    float filtEnvCvState_ = 0.0f;
+    float cutoffCvState_ = 0.68f;
+    float cutoffSmoothCoeff_ = 0.02f;
+    float macroSmoothCoeff_ = 0.02f;
+    float macroCutoffState_ = 0.68f;
+    float macroResState_ = 0.22f;
+    float macroDriveState_ = 0.15f;
+    bool legacyDriveResetOnStart_ = false;
+    static constexpr int kAntiClickSamples = 112;
+    int antiClickSamples_ = kAntiClickSamples;
 };
 
 } // namespace pluggva::engine
