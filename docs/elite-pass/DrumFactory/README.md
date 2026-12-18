@@ -43,7 +43,18 @@ bash docs/elite-pass/DrumFactory/run_elite_pass.sh
 - Peak ceiling **−0.5 dBFS** per DiskLordz autonomous coder / factory rules
 - Python kit factory QA (`disklordz/lofi12-phonk-factory/scripts/drum_qa.py`) remains separate; this pass targets the **VST export engine** used in PR #134 kit lane.
 
+## Tuning pass (PR stacked on #177)
+
+808 settled fundamental (0.32–0.48 s window, parabolic autocorrelation) is enforced in `MemphisPhonkEngineContracts` (±0.5 Hz vs `endFreq` across export tuning variants).
+
+| Kick f0 @ 44 Hz target | Before (legacy 0.08–0.28 s window) | After (settled window + engine) |
+|------------------------|-------------------------------------|----------------------------------|
+| Error (Hz) | 6.85 | **0.33** |
+
+Evidence: `metrics_tuning.json`, `spectrum_kick_fundamental_tuning.png`, `wav_tuning_before/` / `wav_tuning_after/`.
+
+Engine changes: analytic phase for exponential pitch sweep, click fade-in gate, pre-tanh lowpass on kick cassette chain.
+
 ## Not claimed here
 
-- No in-DAW validation (offline only)
-- 808 sub pitch error (~7 Hz) — not improved this pass; candidate for a follow-up elite pass
+- Not DAW-tested (offline export engine + ctest only)
