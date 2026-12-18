@@ -1,4 +1,4 @@
-# Plugg VA — elite sound pass evidence (stacked hard pass)
+# Plugg VA — elite sound pass evidence (stacked passes)
 
 Offline measurements only (**not DAW-tested**). Regenerate:
 
@@ -9,10 +9,21 @@ python3 scripts/pluggva/plot_elite_pass_spectra.py
 ctest --test-dir build -R PluggVAElitePassVerify --output-on-failure
 ```
 
-## Focus
+## Focus (latest: continuous improvement pass #3)
 
-1. **Drive aliasing (primary)** — PR #173 hold 2× tanh vs **JUCE equiripple half-band 2×/4×** (pitch-aware) on the production drive stage.
-2. **Filter resonance tracking (secondary)** — hand-rolled ZDF feedback/(`k`) tuning for high-res self-osc frequency accuracy (~5% vs prior flawed probe; legacy tanh-heavy path retained in `ZdfLowpass::legacyProcess` for A/B).
+**Blockwise parameter zipper + note-on clicks** — `PluginProcessor` still pushes cutoff/res/drive once per host buffer; per-block steps used to click. Pass #3 bundles **timbre hygiene** behind `SynthParams::smoothFilterCutoff` (default on):
+
+- ~2.5 ms output anti-click ramp on note on / retrigger
+- ~40 ms macro slew for cutoff / resonance / drive inside `Voice`
+- ~18 ms slew on filter-env cutoff contribution only
+- Smarter voice steal (quietest/releasing voice) with envelope-only retrigger (no drive-state hard reset)
+
+Primary metric: `cutoff_step_zipper_delta_db` (HF block-edge jump, 64-sample host steps). Also captures note-on / steal regression guards.
+
+Earlier stacked work (still exercised by this harness):
+
+1. **Drive aliasing** — PR #173 hold 2× tanh vs **JUCE equiripple half-band 2×/4×** (pitch-aware) on the production drive stage.
+2. **Filter resonance tracking** — hand-rolled ZDF feedback/(`k`) tuning for high-res self-osc (legacy path in `ZdfLowpass::legacyProcess` for A/B).
 
 ## Drive matrix
 

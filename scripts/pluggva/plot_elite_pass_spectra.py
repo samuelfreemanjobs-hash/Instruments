@@ -116,13 +116,25 @@ def main() -> None:
             "spectrum_filterzip_before_after.png",
             ELITE_DIR / "demo_before_filterzip_pluck_C4_mono.wav",
             ELITE_DIR / "demo_after_filterzip_pluck_C4_mono.wav",
-            "Before (unsmoothed filter cutoff)",
-            "After (3.5 ms cutoff slew)",
+            "Before (instant filter CV)",
+            "After (14 ms filter CV slew)",
             "Plugg VA — C4 pluck, filt env 100%",
-            "filter_env_hf_lf_margin_db_unsmoothed",
-            "filter_env_hf_lf_margin_db_smoothed",
+            "filter_env_zipper_hf_band_power_unsmoothed",
+            "filter_env_zipper_hf_band_power_smoothed",
             "HF/LF margin",
             (80, 8000),
+        ),
+        (
+            "spectrum_cutoff_step_zipper_before_after.png",
+            ELITE_DIR / "demo_before_cutoff_step_zipper_mono.wav",
+            ELITE_DIR / "demo_after_cutoff_step_zipper_mono.wav",
+            "Before (hygiene off)",
+            "After (macro slew + anti-click)",
+            "Plugg VA — blockwise cutoff+drive steps (64 spb)",
+            "cutoff_step_block_edge_jump_unsmoothed",
+            "cutoff_step_block_edge_jump_smoothed",
+            "Block-edge jump",
+            (80, 12000),
         ),
     ]
 
@@ -193,7 +205,11 @@ def main() -> None:
         axes[1].grid(True, alpha=0.25)
 
         if key_b in metrics and key_a in metrics:
-            txt = f"{metric_label}: {metrics[key_b]:.1f} dB → {metrics[key_a]:.1f} dB"
+            delta_key = "cutoff_step_zipper_delta_db" if "cutoff_step" in fname else "filter_env_zipper_hf_band_delta_db"
+            if delta_key in metrics and ("filterzip" in fname or "cutoff_step" in fname):
+                txt = f"{metric_label}: Δ {metrics[delta_key]:.1f} dB HF (smoothed lower)"
+            else:
+                txt = f"{metric_label}: {metrics[key_b]:.1f} → {metrics[key_a]:.1f}"
             axes[0].text(0.02, 0.02, txt, transform=axes[0].transAxes, fontsize=9, va="bottom")
         out = ELITE_DIR / fname
         fig.tight_layout()

@@ -34,11 +34,18 @@ public:
                 v.applyParams (params_);
     }
 
+    void setLegacyStealForMeasurement (bool enabled) noexcept
+    {
+        legacySteal_ = enabled;
+        for (auto& v : voices_)
+            v.setLegacyDriveResetOnStart (enabled);
+    }
+
     void noteOn (int note, float velocity) noexcept
     {
         Voice* v = findFreeVoice();
         if (v == nullptr)
-            v = stealVoice();
+            v = legacySteal_ ? &voices_[0] : stealVoice();
 
         const float freq = static_cast<float> (440.0 * std::pow (2.0, (note - 69) / 12.0));
         v->start (note, velocity, params_, freq);
@@ -76,12 +83,24 @@ private:
 
     Voice* stealVoice() noexcept
     {
-        return &voices_[0];
+        Voice* best = &voices_[0];
+        float bestPri = best->stealPriority();
+        for (auto& v : voices_)
+        {
+            const float pri = v.stealPriority();
+            if (pri < bestPri)
+            {
+                bestPri = pri;
+                best = &v;
+            }
+        }
+        return best;
     }
 
     double sampleRate_ = 44100.0;
     SynthParams params_{};
     std::array<Voice, kMaxVoices> voices_{};
+    bool legacySteal_ = false;
 };
 
 } // namespace pluggva::engine
