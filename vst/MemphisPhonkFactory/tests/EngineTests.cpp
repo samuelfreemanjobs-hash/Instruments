@@ -4,6 +4,7 @@
 #include "Dsp/DrumPattern.h"
 #include "Dsp/KickPitchMeasure.h"
 #include "Dsp/MemphisPhonkEngine.h"
+#include "Dsp/VoiceSpectralChecks.h"
 #include "Dsp/PackExportOptions.h"
 
 static int failures = 0;
@@ -41,11 +42,20 @@ static constexpr float kCeilingLin = 0.944060876285209f;
 int main() {
   MemphisPhonkEngine engine(44100.0);
   const auto kick = engine.generateKick();
+  const auto closedHat = engine.generateHihat(0.09f, false);
   EXPECT(!kick.empty(), "kick should have samples");
   EXPECT(peak(kick) > 0.05f, "kick should be audible");
   EXPECT(peak(kick) <= kCeilingLin + 1.0e-4f, "kick peak <= -0.5 dBFS export ceiling");
   EXPECT(tailPeak(kick) < 0.08f, "kick tail faded (no hard chop near -22 dBFS)");
   EXPECT(std::abs(kick.back()) < 0.01f, "kick last sample near zero after tail fade");
+
+  EXPECT(!closedHat.empty(), "closed hat should have samples");
+  EXPECT(peak(closedHat) <= kCeilingLin + 1.0e-4f, "closed hat peak <= -0.5 dBFS export ceiling");
+  const float hatStep = VoiceSpectralChecks::maxSampleStepFirst(closedHat);
+  EXPECT(hatStep < 0.66f, "closed hat transient max step (first 256) below 0.66");
+  EXPECT(VoiceSpectralChecks::bandEnergyRelDb(closedHat, engine.getSampleRate(), 15000.0f,
+                                               22000.0f) < -32.0f,
+         "closed hat 15-22 kHz alias band below -32 dB rel (Occult Tape export)");
 
   {
     const float defaultF0 = KickPitchMeasure::estimateFundamentalHz(kick, engine.getSampleRate());
