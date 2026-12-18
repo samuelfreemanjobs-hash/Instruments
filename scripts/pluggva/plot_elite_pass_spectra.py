@@ -89,7 +89,7 @@ def plot_drive_matrix_heatmap(matrix_path: Path, out_path: Path) -> None:
     ax.set_yticks(range(len(drives)))
     ax.set_yticklabels([f"{d:.2f}" for d in drives])
     ax.set_title("HF alias vs signal improvement (elite − PR #173), dB")
-    cbar = fig.colorbar(im, ax=ax, label="Δ HF alias ratio (dB)")
+    cbar = fig.colorbar(im, ax=ax, label="Delta HF alias ratio (dB)")
     cbar.ax.axhline(2.0, color="white", linewidth=0.8, linestyle="--")
     fig.tight_layout()
     fig.savefig(out_path)
@@ -207,7 +207,7 @@ def main() -> None:
         if key_b in metrics and key_a in metrics:
             delta_key = "cutoff_step_zipper_delta_db" if "cutoff_step" in fname else "filter_env_zipper_hf_band_delta_db"
             if delta_key in metrics and ("filterzip" in fname or "cutoff_step" in fname):
-                txt = f"{metric_label}: Δ {metrics[delta_key]:.1f} dB HF (smoothed lower)"
+                txt = f"{metric_label}: delta {metrics[delta_key]:.1f} dB HF (smoothed lower)"
             else:
                 txt = f"{metric_label}: {metrics[key_b]:.1f} → {metrics[key_a]:.1f}"
             axes[0].text(0.02, 0.02, txt, transform=axes[0].transAxes, fontsize=9, va="bottom")
