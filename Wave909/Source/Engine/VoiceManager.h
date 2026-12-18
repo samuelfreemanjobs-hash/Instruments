@@ -78,7 +78,20 @@ private:
 
     Voice* stealVoice() noexcept
     {
-        return &voices_[0];
+        Voice* victim = &voices_[0];
+        float bestScore = victim->stealScore();
+
+        for (auto& v : voices_)
+        {
+            const float score = v.stealScore();
+            if (score >= 0.0f && (bestScore < 0.0f || score < bestScore))
+            {
+                bestScore = score;
+                victim = &v;
+            }
+        }
+
+        return victim;
     }
 
     double sampleRate_ = 44100.0;
