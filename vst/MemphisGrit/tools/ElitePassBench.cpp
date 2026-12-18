@@ -175,6 +175,92 @@ std::vector<float> renderPhonkStress(MemphisGritAudioProcessor& proc, int totalS
   return out;
 }
 
+/** Fast lo-fi ramp on 220 Hz Memphis bass (full wet) — hold/decimation automation zipper. */
+std::vector<float> renderLofiSweep(MemphisGritAudioProcessor& proc, int totalSamples) {
+  std::vector<float> out(static_cast<size_t>(totalSamples), 0.0f);
+  juce::MidiBuffer midi;
+  constexpr int kSweepBlock = 64;
+  juce::AudioBuffer<float> block(2, kSweepBlock);
+
+  setBool(proc, MemphisGritAudioProcessor::kParamBypass, false);
+  setParam(proc, MemphisGritAudioProcessor::kParamMix, 1.0f);
+  setParam(proc, MemphisGritAudioProcessor::kParamDrive, 0.55f);
+  setParam(proc, MemphisGritAudioProcessor::kParamMid, 0.62f);
+  setParam(proc, MemphisGritAudioProcessor::kParamOutputDb, -5.0f);
+
+  int written = 0;
+  int sampleIndex = 0;
+  while (written < totalSamples) {
+    const int n = juce::jmin(kSweepBlock, totalSamples - written);
+    const float t0 = static_cast<float>(sampleIndex) / static_cast<float>(kSampleRate);
+    const float lofi =
+        juce::jlimit(0.0f, 1.0f, juce::jmap(t0, 0.25f, 1.75f, 0.05f, 0.95f));
+    setParam(proc, MemphisGritAudioProcessor::kParamLofi, lofi);
+
+    for (int i = 0; i < n; ++i) {
+      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(kSampleRate);
+      const float x = 0.62f * std::sin(juce::MathConstants<float>::twoPi * 220.0f * t);
+      block.setSample(0, i, x);
+      block.setSample(1, i, x);
+    }
+    for (int i = n; i < kSweepBlock; ++i) {
+      block.clear(0, i, 1);
+      block.clear(1, i, 1);
+    }
+
+    proc.processBlock(block, midi);
+    for (int i = 0; i < n; ++i) {
+      out[static_cast<size_t>(written + i)] = block.getSample(0, i);
+    }
+    written += n;
+    sampleIndex += n;
+  }
+  return out;
+}
+
+/** Fast drive ramp on 220 Hz Memphis bass (full wet) — exposes wet-path drive zipper. */
+std::vector<float> renderDriveSweep(MemphisGritAudioProcessor& proc, int totalSamples) {
+  std::vector<float> out(static_cast<size_t>(totalSamples), 0.0f);
+  juce::MidiBuffer midi;
+  constexpr int kSweepBlock = 64;
+  juce::AudioBuffer<float> block(2, kSweepBlock);
+
+  setBool(proc, MemphisGritAudioProcessor::kParamBypass, false);
+  setParam(proc, MemphisGritAudioProcessor::kParamMix, 1.0f);
+  setParam(proc, MemphisGritAudioProcessor::kParamLofi, 0.58f);
+  setParam(proc, MemphisGritAudioProcessor::kParamMid, 0.74f);
+  setParam(proc, MemphisGritAudioProcessor::kParamOutputDb, -5.0f);
+
+  int written = 0;
+  int sampleIndex = 0;
+  while (written < totalSamples) {
+    const int n = juce::jmin(kSweepBlock, totalSamples - written);
+    const float t0 = static_cast<float>(sampleIndex) / static_cast<float>(kSampleRate);
+    const float drive =
+        juce::jlimit(0.0f, 1.0f, juce::jmap(t0, 0.25f, 1.75f, 0.12f, 0.98f));
+    setParam(proc, MemphisGritAudioProcessor::kParamDrive, drive);
+
+    for (int i = 0; i < n; ++i) {
+      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(kSampleRate);
+      const float x = 0.62f * std::sin(juce::MathConstants<float>::twoPi * 220.0f * t);
+      block.setSample(0, i, x);
+      block.setSample(1, i, x);
+    }
+    for (int i = n; i < kSweepBlock; ++i) {
+      block.clear(0, i, 1);
+      block.clear(1, i, 1);
+    }
+
+    proc.processBlock(block, midi);
+    for (int i = 0; i < n; ++i) {
+      out[static_cast<size_t>(written + i)] = block.getSample(0, i);
+    }
+    written += n;
+    sampleIndex += n;
+  }
+  return out;
+}
+
 /** Fast mix + lo-fi ramp while holding 220 Hz Memphis bass tone — exposes block-rate zipper. */
 std::vector<float> renderParamSweep(MemphisGritAudioProcessor& proc, int totalSamples) {
   std::vector<float> out(static_cast<size_t>(totalSamples), 0.0f);
@@ -251,7 +337,7 @@ int main(int argc, char** argv) {
   if (argc < 2) {
     std::fprintf(
         stderr,
-        "Usage: %s <out> [--cpu-only|--tone-1k <p>|--param-sweep <p>|--lofi-tone <p>]\n",
+        "Usage: %s <out> [--cpu-only|--tone-1k <p>|--param-sweep <p>|--drive-sweep <p>|--lofi-sweep <p>|--lofi-tone <p>]\n",
         argv[0]);
     return 2;
   }
@@ -259,6 +345,8 @@ int main(int argc, char** argv) {
   bool cpuOnly = false;
   const char* tone1kPath = nullptr;
   const char* paramSweepPath = nullptr;
+  const char* driveSweepPath = nullptr;
+  const char* lofiSweepPath = nullptr;
   const char* lofiTonePath = nullptr;
   for (int i = 2; i < argc; ++i) {
     if (std::strcmp(argv[i], "--cpu-only") == 0) {
@@ -267,6 +355,10 @@ int main(int argc, char** argv) {
       tone1kPath = argv[++i];
     } else if (std::strcmp(argv[i], "--param-sweep") == 0 && i + 1 < argc) {
       paramSweepPath = argv[++i];
+    } else if (std::strcmp(argv[i], "--drive-sweep") == 0 && i + 1 < argc) {
+      driveSweepPath = argv[++i];
+    } else if (std::strcmp(argv[i], "--lofi-sweep") == 0 && i + 1 < argc) {
+      lofiSweepPath = argv[++i];
     } else if (std::strcmp(argv[i], "--lofi-tone") == 0 && i + 1 < argc) {
       lofiTonePath = argv[++i];
     }
@@ -296,6 +388,14 @@ int main(int argc, char** argv) {
     if (paramSweepPath != nullptr) {
       const auto sweep = renderParamSweep(proc, total);
       writeWav(paramSweepPath, sweep);
+    }
+    if (driveSweepPath != nullptr) {
+      const auto sweep = renderDriveSweep(proc, total);
+      writeWav(driveSweepPath, sweep);
+    }
+    if (lofiSweepPath != nullptr) {
+      const auto sweep = renderLofiSweep(proc, total);
+      writeWav(lofiSweepPath, sweep);
     }
     if (lofiTonePath != nullptr) {
       const auto lofi = renderLofiTone(proc, total);

@@ -1,0 +1,5 @@
+latency_samples=4
+CPU: 111.20 us/block (512 samples @ 48000 Hz) = 1.043% realtime
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/hold-declick/phonk-stress-after.wav (192000 samples, peak 0.6684 linear)
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/hold-declick/lofi-sweep-after.wav (192000 samples, peak 0.6681 linear)
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/hold-declick/lofi-540-after.wav (192000 samples, peak 0.5308 linear)

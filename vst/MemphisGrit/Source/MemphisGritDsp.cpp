@@ -36,6 +36,8 @@ void MemphisGritDsp::prepare(double sampleRate, int maxBlockSize, int numChannel
   holdValues_.assign(static_cast<size_t>(numChannels_), 0.0f);
   hpState_.assign(static_cast<size_t>(numChannels_), 0.0f);
   decimLpState_.assign(static_cast<size_t>(numChannels_), 0.0f);
+  holdXfadeLeft_.assign(static_cast<size_t>(numChannels_), 0);
+  holdXfadeFrom_.assign(static_cast<size_t>(numChannels_), 0.0f);
 
   const float sr = static_cast<float>(sampleRate_);
   driveSmooth_.setTargetCoeff(kSmoothMs, sr);
@@ -62,6 +64,8 @@ void MemphisGritDsp::reset() {
   std::fill(holdValues_.begin(), holdValues_.end(), 0.0f);
   std::fill(hpState_.begin(), hpState_.end(), 0.0f);
   std::fill(decimLpState_.begin(), decimLpState_.end(), 0.0f);
+  std::fill(holdXfadeLeft_.begin(), holdXfadeLeft_.end(), 0);
+  std::fill(holdXfadeFrom_.begin(), holdXfadeFrom_.end(), 0.0f);
 }
 
 int MemphisGritDsp::getLatencySamples() const noexcept {
@@ -118,6 +122,8 @@ void MemphisGritDsp::runPostDecimation(float* samples, int numSamples, float lof
   int& holdCounter = holdCounters_[static_cast<size_t>(channel)];
   int& holdEvery = holdIntervals_[static_cast<size_t>(channel)];
   float& holdVal = holdValues_[static_cast<size_t>(channel)];
+  int& xfadeLeft = holdXfadeLeft_[static_cast<size_t>(channel)];
+  float& xfadeFrom = holdXfadeFrom_[static_cast<size_t>(channel)];
 
   const float lpA = decimLpCoeff(lofi, sampleRate_);
   float& lp = decimLpState_[static_cast<size_t>(channel)];
@@ -132,11 +138,25 @@ void MemphisGritDsp::runPostDecimation(float* samples, int numSamples, float lof
 
     if (holdCounter <= 0) {
       holdEvery = holdInterval(lofi);
-      holdVal = x;
+      if (holdEvery > 1) {
+        xfadeFrom = holdVal;
+        holdVal = x;
+        xfadeLeft = kHoldCrossfadeSamples;
+      } else {
+        holdVal = x;
+        xfadeLeft = 0;
+      }
       holdCounter = holdEvery;
     }
     if (holdEvery > 1) {
-      x = holdVal;
+      if (xfadeLeft > 0) {
+        const float denom = static_cast<float>(kHoldCrossfadeSamples);
+        const float t = 1.0f - static_cast<float>(xfadeLeft) / denom;
+        x = xfadeFrom + t * (holdVal - xfadeFrom);
+        --xfadeLeft;
+      } else {
+        x = holdVal;
+      }
     }
     --holdCounter;
 

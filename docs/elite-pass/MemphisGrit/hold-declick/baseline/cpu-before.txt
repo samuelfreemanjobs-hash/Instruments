@@ -1,0 +1,6 @@
+latency_samples=4
+CPU: 107.83 us/block (512 samples @ 48000 Hz) = 1.011% realtime
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/wet-per-sample/baseline/phonk-stress-before.wav (192000 samples, peak 0.6684 linear)
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/wet-per-sample/baseline/drive-3k5-before.wav (192000 samples, peak 0.6680 linear)
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/wet-per-sample/baseline/param-sweep-before.wav (192000 samples, peak 0.5956 linear)
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/wet-per-sample/baseline/lofi-540-before.wav (192000 samples, peak 0.5954 linear)
