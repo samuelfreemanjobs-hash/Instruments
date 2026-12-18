@@ -19,8 +19,8 @@
   "snare_band_hiss_above_8k_dbfs": -20.2899,
   "snare_wire_peak_prominence_1p5_4k_db": 8.15168,
   "snare_onset_max_jump_normalized": 1.97166,
-  "offline_render_ns_per_voice": 3.42426e+06,
-  "estimated_cpu_pct_48k_512_one_voice": 32.1024,
-  "snare_only_cpu_pct_48k_512": 6.52525,
+  "offline_render_ns_per_voice": 3.22531e+06,
+  "estimated_cpu_pct_48k_512_one_voice": 30.2373,
+  "snare_only_cpu_pct_48k_512": 6.53628,
   "tx_drive_applied_in_render": 1
 }

@@ -52,12 +52,22 @@ def scale_to_peak_dbfs(samples: np.ndarray, peak_dbfs: float) -> np.ndarray:
     return samples * (target / peak)
 
 
+def rfft_amplitude_dbfs(seg: np.ndarray) -> tuple[np.ndarray, float]:
+    """One-sided amplitude spectrum in dBFS (seg already peak-normalized in time)."""
+    win = np.hanning(len(seg))
+    spec = np.fft.rfft(seg * win)
+    window_sum = float(np.sum(win))
+    # Match parseval: single-sided bin amplitude for a -0.5 dBFS time peak stays <= 0 dBFS.
+    norm = window_sum / 2.0
+    mag = np.abs(spec) / max(norm, 1e-12)
+    return mag, window_sum
+
+
 def spectrum_dbfs_attack(samples: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray]:
     seg = scale_to_peak_dbfs(attack_window(samples, sr), EVIDENCE_PEAK_DBFS)
-    win = np.hanning(len(seg))
-    spec = np.abs(np.fft.rfft(seg * win))
+    mag, _ = rfft_amplitude_dbfs(seg)
     freqs = np.fft.rfftfreq(len(seg), 1.0 / sr)
-    dbfs = 20.0 * np.log10(spec + 1e-12)
+    dbfs = 20.0 * np.log10(np.maximum(mag, 1e-12))
     return freqs, dbfs
 
 
@@ -76,11 +86,10 @@ def write_mono_wav_24(path: Path, samples: np.ndarray, sr: int, peak_dbfs: float
 
 def band_rms_dbfs(samples: np.ndarray, sr: int, lo: float, hi: float) -> float:
     seg = scale_to_peak_dbfs(attack_window(samples, sr), EVIDENCE_PEAK_DBFS)
-    win = np.hanning(len(seg))
-    spec = np.abs(np.fft.rfft(seg * win))
+    mag, _ = rfft_amplitude_dbfs(seg)
     freqs = np.fft.rfftfreq(len(seg), 1.0 / sr)
     m = (freqs >= lo) & (freqs <= hi)
-    energy = float((spec[m] ** 2).sum())
+    energy = float((mag[m] ** 2).sum())
     if energy <= 1e-24:
         return -120.0
     rms = np.sqrt(energy) / len(seg)
@@ -120,7 +129,7 @@ def main() -> None:
         "notes": [
             "Band RMS values are measured on the 0–80 ms attack window, scaled to −0.5 dBFS peak before FFT.",
             "snare_wire_peak_prominence_1p5_4k_db is wire-band peak vs 450–950 Hz mean (dB); flat noise stays near 0.",
-            "Spectrum PNG uses the same −0.5 dBFS scaling and fixed y-axis so the ~2 kHz wire bump stays visible.",
+            "Spectrum PNG: Hann window, magnitude / (sum(window)/2), then 20·log10 → dBFS; fixed y-axis.",
             "demo_snare_*.wav files are re-encoded at exactly −0.5 dBFS peak (24-bit PCM) after measure; JUCE export was ~0.3 dB hot.",
         ],
     }

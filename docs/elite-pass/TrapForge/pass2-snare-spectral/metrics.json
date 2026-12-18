@@ -34,9 +34,9 @@
       "snare_band_hiss_above_8k_dbfs": -20.2899,
       "snare_wire_peak_prominence_1p5_4k_db": 8.15168,
       "snare_onset_max_jump_normalized": 1.97166,
-      "offline_render_ns_per_voice": 3424260.0,
-      "estimated_cpu_pct_48k_512_one_voice": 32.1024,
-      "snare_only_cpu_pct_48k_512": 6.52525,
+      "offline_render_ns_per_voice": 3225310.0,
+      "estimated_cpu_pct_48k_512_one_voice": 30.2373,
+      "snare_only_cpu_pct_48k_512": 6.53628,
       "tx_drive_applied_in_render": 1
     },
     "after": {
@@ -57,33 +57,33 @@
       "glide_max_sample_jump": 0.0345706,
       "glide_alias_above_6k_vs_fund_db": -53.0375,
       "snare_peak_dbfs": -0.5,
-      "snare_alias_above_4k_norm_db": -22.5851,
-      "snare_band_body_200hz_dbfs": -16.1789,
-      "snare_band_wire_1p5_4k_dbfs": -27.4222,
-      "snare_band_hiss_above_8k_dbfs": -42.2536,
-      "snare_wire_peak_prominence_1p5_4k_db": 20.7327,
-      "snare_onset_max_jump_normalized": 0.564811,
-      "offline_render_ns_per_voice": 3423670.0,
-      "estimated_cpu_pct_48k_512_one_voice": 32.0969,
-      "snare_only_cpu_pct_48k_512": 13.6678,
+      "snare_alias_above_4k_norm_db": -22.5848,
+      "snare_band_body_200hz_dbfs": -16.1787,
+      "snare_band_wire_1p5_4k_dbfs": -27.417,
+      "snare_band_hiss_above_8k_dbfs": -42.2557,
+      "snare_wire_peak_prominence_1p5_4k_db": 20.7779,
+      "snare_onset_max_jump_normalized": 0.564925,
+      "offline_render_ns_per_voice": 3225910.0,
+      "estimated_cpu_pct_48k_512_one_voice": 30.2429,
+      "snare_only_cpu_pct_48k_512": 7.97929,
       "tx_drive_applied_in_render": 1
     },
     "delta": {
       "snare_peak_dbfs": 0.0,
-      "snare_band_body_200hz_dbfs": 21.8121,
-      "snare_band_wire_1p5_4k_dbfs": -1.6781000000000006,
-      "snare_band_hiss_above_8k_dbfs": -21.9637,
-      "snare_wire_peak_prominence_1p5_4k_db": 12.58102,
-      "snare_alias_above_4k_norm_db": -21.785304,
-      "snare_onset_max_jump_normalized": -1.406849,
-      "estimated_cpu_pct_48k_512_one_voice": -0.005500000000004945,
-      "snare_only_cpu_pct_48k_512": 7.14255
+      "snare_band_body_200hz_dbfs": 21.8123,
+      "snare_band_wire_1p5_4k_dbfs": -1.672900000000002,
+      "snare_band_hiss_above_8k_dbfs": -21.965799999999998,
+      "snare_wire_peak_prominence_1p5_4k_db": 12.626219999999998,
+      "snare_alias_above_4k_norm_db": -21.785004,
+      "snare_onset_max_jump_normalized": -1.4067349999999998,
+      "estimated_cpu_pct_48k_512_one_voice": 0.005599999999997607,
+      "snare_only_cpu_pct_48k_512": 1.4430100000000001
     }
   },
   "notes": [
     "Band RMS values are measured on the 0\u201380 ms attack window, scaled to \u22120.5 dBFS peak before FFT.",
     "snare_wire_peak_prominence_1p5_4k_db is wire-band peak vs 450\u2013950 Hz mean (dB); flat noise stays near 0.",
-    "Spectrum PNG uses the same \u22120.5 dBFS scaling and fixed y-axis so the ~2 kHz wire bump stays visible.",
+    "Spectrum PNG: Hann window, magnitude / (sum(window)/2), then 20\u00b7log10 \u2192 dBFS; fixed y-axis.",
     "demo_snare_*.wav files are re-encoded at exactly \u22120.5 dBFS peak (24-bit PCM) after measure; JUCE export was ~0.3 dB hot."
   ]
 }
