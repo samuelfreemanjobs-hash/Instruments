@@ -1,0 +1,19 @@
+{
+  "category": "Bass",
+  "engine": 22,
+  "attack": 0.005,
+  "decay": 0.35,
+  "sustain": 0.55,
+  "release": 0.3,
+  "cutoff": 420,
+  "gain": 0.38,
+  "drive": 5.5,
+  "detune": 2,
+  "resonance": 0.55,
+  "filterType": 3,
+  "macroDirt": 0.9,
+  "macroDarkness": 0.4,
+  "reverb": 0,
+  "delay": 0,
+  "arp": false
+}

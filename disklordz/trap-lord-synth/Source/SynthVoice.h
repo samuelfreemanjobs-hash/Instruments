@@ -71,6 +71,7 @@ private:
     static float triangle (float p);
     static float ladderStep (float in, float& z1, float& z2, float& z3, float& z4, float g);
     static float dcBlockSample (float x, float& zIn, float& zOut);
+    float saturateDrive (float x);
 
     juce::ADSR env;
     juce::dsp::StateVariableTPTFilter<float> svf;
@@ -94,6 +95,7 @@ private:
     float voiceDrift = 0.f;
     float dcBlockIn = 0.f;
     float dcBlockOut = 0.f;
+    float driveOsPrev = 0.f;
     bool applyPostLfoHpf = false;
     float pitchTrackedCutoff (float baseHz) const;
     static constexpr double tau = juce::MathConstants<double>::twoPi;

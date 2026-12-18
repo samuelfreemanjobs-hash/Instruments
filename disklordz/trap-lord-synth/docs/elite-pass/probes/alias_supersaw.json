@@ -1,0 +1,19 @@
+{
+  "category": "Leads",
+  "engine": 0,
+  "attack": 0.02,
+  "decay": 0.2,
+  "sustain": 0.85,
+  "release": 0.25,
+  "cutoff": 14000,
+  "gain": 0.32,
+  "drive": 4.2,
+  "detune": 14,
+  "resonance": 0.35,
+  "filterType": 0,
+  "macroDirt": 0.75,
+  "macroDarkness": 0.15,
+  "reverb": 0,
+  "delay": 0,
+  "arp": false
+}
