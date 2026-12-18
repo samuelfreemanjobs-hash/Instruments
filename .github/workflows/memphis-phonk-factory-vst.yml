@@ -1,0 +1,131 @@
+name: Drum Factory VST (MemphisPhonkFactory)
+
+on:
+  workflow_dispatch:
+  pull_request:
+    branches: [main]
+    paths:
+      - "vst/MemphisPhonkFactory/**"
+      - "plugins/MemphisPhonkFactory/**"
+      - "shared/dsp/**"
+      - ".github/workflows/memphis-phonk-factory-vst.yml"
+      - "disklordz/lofi12-phonk-factory/**"
+  push:
+    branches:
+      - "cursor/phonk-kit-factory-products-0ecc"
+    paths:
+      - "vst/MemphisPhonkFactory/**"
+      - "plugins/MemphisPhonkFactory/**"
+      - "shared/dsp/**"
+      - ".github/workflows/memphis-phonk-factory-vst.yml"
+      - "disklordz/lofi12-phonk-factory/**"
+
+concurrency:
+  group: memphis-phonk-factory-vst-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  linux-engine-ctest:
+    name: Linux ctest (engine contracts)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: vst/MemphisPhonkFactory
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Linux dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential g++-12 libstdc++-12-dev libasound2-dev \
+            libfreetype6-dev libfontconfig1-dev libgl1-mesa-dev libx11-dev libxrandr-dev \
+            libxcursor-dev libxinerama-dev libxext-dev unzip xvfb
+
+      - name: Fetch JUCE 8.0.15
+        working-directory: ${{ github.workspace }}
+        run: |
+          git clone --branch 8.0.15 --depth 1 https://github.com/juce-framework/JUCE.git vst/JUCE
+
+      - name: Configure and build
+        run: |
+          cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-12
+          cmake --build build -j$(nproc) --target MemphisPhonkFactory_VST3 MemphisPhonkEngineTests
+
+      - name: Engine contract tests
+        run: ctest --test-dir build -R MemphisPhonkEngineContracts --output-on-failure
+
+      - name: pluginval (Linux, strictness 5)
+        working-directory: ${{ github.workspace }}
+        env:
+          CI: true
+        run: |
+          python3 scripts/vst/run_pluginval.py --install-only
+          xvfb-run -a python3 scripts/vst/run_pluginval.py --strictness 5 --discover vst/MemphisPhonkFactory/build
+
+  windows-vst3-artifact:
+    name: Windows x64 VST3 + pluginval
+    runs-on: windows-2022
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: vst/MemphisPhonkFactory
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch JUCE 8.0.15
+        working-directory: ${{ github.workspace }}
+        shell: pwsh
+        run: |
+          git clone --branch 8.0.15 --depth 1 https://github.com/juce-framework/JUCE.git vst/JUCE
+
+      - name: Configure (Visual Studio 2022 x64)
+        shell: pwsh
+        run: cmake -B build -G "Visual Studio 17 2022" -A x64
+
+      - name: Build VST3 and engine tests (Release)
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --target MemphisPhonkFactory_VST3 MemphisPhonkEngineTests -- /m
+
+      - name: Engine contract tests
+        shell: pwsh
+        run: ctest --test-dir build -C Release -R MemphisPhonkEngineContracts --output-on-failure
+
+      - name: Install pluginval (Windows)
+        working-directory: ${{ github.workspace }}
+        shell: pwsh
+        run: |
+          $ver = "1.0.4"
+          $url = "https://github.com/Tracktion/pluginval/releases/download/v$ver/pluginval_Windows.zip"
+          $zip = "$env:RUNNER_TEMP\pluginval.zip"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath "$env:RUNNER_TEMP\pluginval" -Force
+          $bin = Get-ChildItem -Path "$env:RUNNER_TEMP\pluginval" -Recurse -Filter "pluginval.exe" | Select-Object -First 1
+          if (-not $bin) { throw "pluginval.exe not found in release zip" }
+          "PLUGINVAL_BIN=$($bin.FullName)" | Out-File -FilePath $env:GITHUB_ENV -Append
+
+      - name: pluginval (Windows, strictness 5)
+        working-directory: ${{ github.workspace }}
+        env:
+          CI: true
+        shell: pwsh
+        run: python scripts/vst/run_pluginval.py --strictness 5 --discover vst/MemphisPhonkFactory/build
+
+      - name: Resolve VST3 bundle for artifact
+        id: vst3
+        shell: pwsh
+        run: |
+          $bundles = Get-ChildItem -Path build -Recurse -Filter "MemphisPhonkFactory.vst3" -Directory -ErrorAction SilentlyContinue
+          if (-not $bundles) {
+            Get-ChildItem -Path build -Recurse -Filter "*.vst3" -Directory | ForEach-Object { $_.FullName }
+            throw "MemphisPhonkFactory.vst3 bundle not found under build/"
+          }
+          "bundle_path=$($bundles[0].FullName)" >> $env:GITHUB_OUTPUT
+
+      - name: Upload Drum Factory Windows x64 VST3
+        uses: actions/upload-artifact@v4
+        with:
+          name: drum-factory-memphis-phonk-vst3-windows-x64
+          path: ${{ steps.vst3.outputs.bundle_path }}
+          if-no-files-found: error
