@@ -5,6 +5,7 @@
  */
 #include "processor.h"
 #include "unit_osc.h"
+#include "../../common/logue_bandlimit.h"
 
 #include <math.h>
 
@@ -186,8 +187,8 @@ w_tgt_ = w0_ * k_w_scale;
       const float base_w = 0.38f + pulse_width_ * 0.24f;
       const float width =
           base_w + larry_lfo(pwm_lfo_) * pwm_depth_ * (0.14f + vibe_ * 0.1f);
-      const float pulse_a = larry_pulse(phase_a_, width);
-      const float pulse_b = larry_pulse(phase_b_, 1.0f - width * 0.35f);
+      const float pulse_a = larry_pulse(phase_a_, w_a, width);
+      const float pulse_b = larry_pulse(phase_b_, w_b, 1.0f - width * 0.35f);
 
       const float phatt = 1.0f - fminf(space_ * 0.35f, 0.35f);
       sig = pulse_a * (0.58f + phatt * 0.15f) + pulse_b * (0.32f + rubber_ * 0.18f);
@@ -268,15 +269,8 @@ private:
     return (uint32_t)w;
   }
 
-  float larry_pulse(uint32_t phase, float width) {
-    if (width < 0.12f) {
-      width = 0.12f;
-    }
-    if (width > 0.88f) {
-      width = 0.88f;
-    }
-    const uint32_t th = (uint32_t)(width * 4294967295.0f);
-    return (phase < th) ? 1.0f : -1.0f;
+  float larry_pulse(uint32_t phase, uint32_t w, float width) {
+    return logue_blep_pulse(phase, w, width);
   }
 
   float larry_lfo(uint32_t ph) {

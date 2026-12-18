@@ -5,6 +5,7 @@
  */
 #include "processor.h"
 #include "unit_osc.h"
+#include "../../common/logue_bandlimit.h"
 
 #include <math.h>
 
@@ -180,11 +181,11 @@ w_tgt_ = w0_ * k_w_scale;
     float sig = 0.0f;
     if (env_stage_ != 0) {
       const float pwm = 0.48f + phatty_lfo(pwm_lfo_) * 0.12f * (0.3f + vibe_ * 0.5f);
-      const float osc1 = phatty_saw(phase1_) * (1.0f - osc_mix_ * 0.45f) +
-                         phatty_pulse(phase1_, pwm) * (osc_mix_ * 0.45f);
-      const float osc2 = phatty_saw(phase2_) * (1.0f - osc_mix_ * 0.35f) +
-                         phatty_square(phase2_) * (osc_mix_ * 0.35f);
-      const float sub = phatty_square(phase_sub_);
+      const float osc1 = phatty_saw(phase1_, w1) * (1.0f - osc_mix_ * 0.45f) +
+                         phatty_pulse(phase1_, w1, pwm) * (osc_mix_ * 0.45f);
+      const float osc2 = phatty_saw(phase2_, w2) * (1.0f - osc_mix_ * 0.35f) +
+                         phatty_square(phase2_, w2) * (osc_mix_ * 0.35f);
+      const float sub = phatty_square(phase_sub_, w_sub);
 
       const float clean = 1.0f - fminf(vibe_ * 0.95f, 1.0f);
       sig = osc1 * 0.52f + osc2 * (0.38f + detune_ * 0.15f);
@@ -260,23 +261,16 @@ private:
     return (uint32_t)w;
   }
 
-  float phatty_saw(uint32_t phase) {
-    return (float)(int32_t)(phase >> 1) * (1.0f / 2147483648.0f);
+  float phatty_saw(uint32_t phase, uint32_t w) {
+    return logue_blep_saw(phase, w);
   }
 
-  float phatty_square(uint32_t phase) {
-    return (phase & 0x80000000U) ? 1.0f : -1.0f;
+  float phatty_square(uint32_t phase, uint32_t w) {
+    return logue_blep_square(phase, w);
   }
 
-  float phatty_pulse(uint32_t phase, float width) {
-    if (width < 0.08f) {
-      width = 0.08f;
-    }
-    if (width > 0.92f) {
-      width = 0.92f;
-    }
-    const uint32_t th = (uint32_t)(width * 4294967295.0f);
-    return (phase < th) ? 1.0f : -1.0f;
+  float phatty_pulse(uint32_t phase, uint32_t w, float width) {
+    return logue_blep_pulse(phase, w, width);
   }
 
   float phatty_lfo(uint32_t ph) {

@@ -1,0 +1,114 @@
+[
+  {
+    "slug": "ensoniq_eps1_memphis_bass",
+    "worst_alias_db_before": 16.366001403183926,
+    "worst_alias_db_after": 0.0,
+    "delta_worst_alias_db": -16.366001403183926,
+    "cpu_ns_max_before": 20.31,
+    "cpu_ns_max_after": 25.78
+  },
+  {
+    "slug": "prophet5_funk_rnb_bass",
+    "worst_alias_db_before": -24.46257007484943,
+    "worst_alias_db_after": -27.696893411464536,
+    "delta_worst_alias_db": -3.2343233366151054,
+    "cpu_ns_max_before": 29.59,
+    "cpu_ns_max_after": 36.15
+  },
+  {
+    "slug": "west_coast_moog_funk",
+    "worst_alias_db_before": -13.175743584900925,
+    "worst_alias_db_after": -13.261489228338363,
+    "delta_worst_alias_db": -0.08574564343743774,
+    "cpu_ns_max_before": 40.3,
+    "cpu_ns_max_after": 45.65
+  },
+  {
+    "slug": "sh101_babyface_bass",
+    "worst_alias_db_before": 0.8641098850264481,
+    "worst_alias_db_after": 0.8308270056423213,
+    "delta_worst_alias_db": -0.033282879384126884,
+    "cpu_ns_max_before": 41.71,
+    "cpu_ns_max_after": 50.31
+  },
+  {
+    "slug": "larry_june_bay_cruise_bass",
+    "worst_alias_db_before": -6.088289148134312,
+    "worst_alias_db_after": -6.115771715174273,
+    "delta_worst_alias_db": -0.02748256703996077,
+    "cpu_ns_max_before": 43.03,
+    "cpu_ns_max_after": 48.9
+  },
+  {
+    "slug": "tr808_kick_phonk",
+    "worst_alias_db_before": 129.06726796633563,
+    "worst_alias_db_after": 129.06726796633563,
+    "delta_worst_alias_db": 0.0,
+    "cpu_ns_max_before": 50.77,
+    "cpu_ns_max_after": 31.58
+  },
+  {
+    "slug": "khalifa_haze_stoner_bass",
+    "worst_alias_db_before": 6.595850420723379,
+    "worst_alias_db_after": 6.595850420723379,
+    "delta_worst_alias_db": 0.0,
+    "cpu_ns_max_before": 69.18,
+    "cpu_ns_max_after": 92.88
+  },
+  {
+    "slug": "dx7_lately_bass",
+    "worst_alias_db_before": -26.513160399693632,
+    "worst_alias_db_after": -26.513160399693632,
+    "delta_worst_alias_db": 0.0,
+    "cpu_ns_max_before": 64.34,
+    "cpu_ns_max_after": 63.73
+  },
+  {
+    "slug": "dilla_type_bass",
+    "worst_alias_db_before": -29.353672791983364,
+    "worst_alias_db_after": -29.35362837324762,
+    "delta_worst_alias_db": 4.441873574378974e-05,
+    "cpu_ns_max_before": 86.9,
+    "cpu_ns_max_after": 90.19
+  },
+  {
+    "slug": "cardo_got_wings_gfunk",
+    "worst_alias_db_before": 16.829268883704795,
+    "worst_alias_db_after": 16.830789310130594,
+    "delta_worst_alias_db": 0.0015204264257988598,
+    "cpu_ns_max_before": 86.07,
+    "cpu_ns_max_after": 91.61
+  },
+  {
+    "slug": "juno_106_rnb_bass",
+    "worst_alias_db_before": -10.566920178512412,
+    "worst_alias_db_after": -10.539695679057528,
+    "delta_worst_alias_db": 0.027224499454883144,
+    "cpu_ns_max_before": 33.3,
+    "cpu_ns_max_after": 35.2
+  },
+  {
+    "slug": "moog_voyager_se1_squelch",
+    "worst_alias_db_before": -14.88775034833882,
+    "worst_alias_db_after": -14.788244757933306,
+    "delta_worst_alias_db": 0.09950559040551354,
+    "cpu_ns_max_before": 42.27,
+    "cpu_ns_max_after": 58.98
+  },
+  {
+    "slug": "juicy_j_three6_memphis_bass",
+    "worst_alias_db_before": 3.7676539635601825,
+    "worst_alias_db_after": 3.9988081577841337,
+    "delta_worst_alias_db": 0.23115419422395123,
+    "cpu_ns_max_before": 76.72,
+    "cpu_ns_max_after": 77.67
+  },
+  {
+    "slug": "moog_sub_phatty_bass",
+    "worst_alias_db_before": -0.6827583849869767,
+    "worst_alias_db_after": 3.3517393628725713,
+    "delta_worst_alias_db": 4.0344977478595485,
+    "cpu_ns_max_before": 47.82,
+    "cpu_ns_max_after": 57.02
+  }
+]

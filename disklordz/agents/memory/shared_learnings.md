@@ -241,3 +241,13 @@ Format and rules: [MEMORY.md](MEMORY.md).
 - **evidence:** regen_cnv_decay.py tmp.replace(dst); stderr Refusing to overwrite existing WAV
 - **confidence:** executed
 - **status:** active
+
+### L-0025 · mkII elite measure host
+- **date:** 2026-12-14
+- **area:** nts1,mkii
+- **when:** host offline osc measure
+- **lesson:** Use tools/mkii/measure_elite_bass.py with host stubs/unit_osc.h to render Osc::process on x86; ensoniq wt needed pitch-tracked LP not only PolyBLEP.
+- **do:** Run measure before/after; commit evidence WAVs under docs/nts1-mkii/evidence/elite-pass/.
+- **evidence:** docs/nts1-mkii/evidence/elite-pass/README.md
+- **confidence:** executed
+- **status:** active

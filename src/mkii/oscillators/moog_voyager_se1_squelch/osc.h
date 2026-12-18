@@ -5,6 +5,7 @@
  */
 #include "processor.h"
 #include "unit_osc.h"
+#include "../../common/logue_bandlimit.h"
 
 #include <math.h>
 
@@ -250,12 +251,12 @@ private:
     return (uint32_t)w;
   }
 
-  float voyager_saw(uint32_t phase) {
-    return (float)(int32_t)(phase >> 1) * (1.0f / 2147483648.0f);
+  float voyager_saw(uint32_t phase, uint32_t w) {
+    return logue_blep_saw(phase, w);
   }
 
-  float voyager_square(uint32_t phase) {
-    return (phase & 0x80000000U) ? 1.0f : -1.0f;
+  float voyager_square(uint32_t phase, uint32_t w) {
+    return logue_blep_square(phase, w);
   }
 
   float voyager_one_pole_g(float hz) {
@@ -311,14 +312,14 @@ private:
     float mix = 0.0f;
     for (uint32_t o = 0; o < 3; o++) {
       const uint32_t w_o = voyager_float_to_w(w_cur_ * ratios[o]);
-      const float saw = voyager_saw(phase_[o]);
-      const float sq = voyager_square(phase_[o]);
+      const float saw = voyager_saw(phase_[o], w_o);
+      const float sq = voyager_square(phase_[o], w_o);
       mix += (saw * (1.0f - square_ * 0.85f) + sq * (square_ * 0.85f)) * weights[o];
       phase_[o] += w_o;
     }
 
     const uint32_t w_sub = voyager_float_to_w(w_cur_ * 0.5f);
-    const float sub = voyager_square(phase_sub_) * sub_lvl_ * 0.5f;
+    const float sub = voyager_square(phase_sub_, w_sub) * sub_lvl_ * 0.5f;
     phase_sub_ += w_sub;
 
     return mix + sub;

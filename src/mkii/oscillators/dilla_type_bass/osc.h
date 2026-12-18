@@ -5,6 +5,7 @@
  */
 #include "processor.h"
 #include "unit_osc.h"
+#include "../../common/logue_bandlimit.h"
 
 #include <math.h>
 
@@ -192,7 +193,7 @@ w_tgt_ = w0_ * k_w_scale;
     float sig = 0.0f;
     if (env_stage_ != 0) {
       const float sine = dilla_sine(phase_);
-      const float saw = dilla_saw_soft(phase_);
+      const float saw = dilla_saw_soft(phase_, w);
       const float sub = dilla_sine(phase_sub_);
       const float pillow = 1.0f - fminf(vibe_ * 1.1f, 1.0f);
       const float thick = thick_ * (0.35f + vibe_ * 0.45f);
@@ -272,8 +273,8 @@ private:
     return (uint32_t)w;
   }
 
-  float dilla_saw_soft(uint32_t phase) {
-    const float s = (float)(int32_t)(phase >> 1) * (1.0f / 2147483648.0f);
+  float dilla_saw_soft(uint32_t phase, uint32_t w) {
+    const float s = logue_blep_saw(phase, w);
     return tanhf(s * 0.85f);
   }
 
