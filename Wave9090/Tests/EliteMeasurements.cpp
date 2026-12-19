@@ -7,6 +7,11 @@
 #include "Presets/FactoryPresets.h"
 #include "DSP/WavetableFft.h"
 #include "ElitePr192FiltEnvRender.h"
+#include "ElitePhonk808Render.h"
+#include "DSP/DestructiveStagePr202.h"
+#include "DSP/Oversampler2xPr202.h"
+#include "DSP/Effects/DestructiveStage.h"
+#include "DSP/Oversampler2x.h"
 #include "DSP/ZdfMultimodePr192.h"
 
 #include <array>
@@ -133,6 +138,56 @@ SpectrumStats analyseInharmonicsMultiFund (const std::vector<float>& x,
     s.worstInharmDb = worstDb;
     s.worstInharmHz = worstHz;
     return s;
+}
+
+/** Peak non-harmonic magnitude in 2.5–16 kHz (destructive decimator hash). */
+double measureHighBandAliasPeakDb (const std::vector<float>& x, double sr, double expectedFundHz)
+{
+    const std::size_t n = x.size();
+    if (n < 256)
+        return 0.0;
+
+    std::vector<std::complex<double>> spec (n);
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        const double w = blackmanHarris (n, i);
+        spec[i] = { static_cast<double> (x[i]) * w, 0.0 };
+    }
+    wave9090::dsp::fftRadix2 (spec);
+
+    const auto isHarmonicHz = [expectedFundHz, sr] (double hz) noexcept
+    {
+        if (hz < expectedFundHz * 0.85)
+            return true;
+        for (int h = 1; h <= 96; ++h)
+        {
+            const double hf = static_cast<double> (h) * expectedFundHz;
+            if (std::abs (hz - hf) < expectedFundHz * 0.02)
+                return true;
+        }
+        return false;
+    };
+
+    double fundMag = 0.0;
+    const std::size_t kFundCenter = static_cast<std::size_t> (std::lround (expectedFundHz * static_cast<double> (n) / sr));
+    for (std::size_t k = std::max (std::size_t { 1 }, kFundCenter > 3 ? kFundCenter - 3 : 1);
+         k < std::min (n / 2, kFundCenter + 4); ++k)
+        fundMag = std::max (fundMag, std::abs (spec[k]));
+    fundMag /= static_cast<double> (n);
+    const double fundDb = 20.0 * std::log10 (fundMag + 1.0e-12);
+
+    double aliasMag = 0.0;
+    const std::size_t kLo = static_cast<std::size_t> (2500.0 * static_cast<double> (n) / sr);
+    const std::size_t kHi = static_cast<std::size_t> (16000.0 * static_cast<double> (n) / sr);
+    for (std::size_t k = kLo; k < std::min (n / 2, kHi); ++k)
+    {
+        const double hz = static_cast<double> (k) * sr / static_cast<double> (n);
+        if (isHarmonicHz (hz))
+            continue;
+        aliasMag = std::max (aliasMag, std::abs (spec[k]) / static_cast<double> (n));
+    }
+  const double aliasDb = 20.0 * std::log10 (aliasMag + 1.0e-12);
+    return aliasDb - fundDb;
 }
 
 SpectrumStats analyseInharmonics (const std::vector<float>& x, double sr, double expectedFundHz)
@@ -537,11 +592,11 @@ int main()
     std::ofstream benchOut (outDir + "/wave9090-cpu-bench.txt");
     std::ofstream benchRepo (repoEvidenceDir + "/wave9090-cpu-bench.txt");
     const char* benchBody = "method=16_voice_chord_36-51_sustain_3s_44100Hz_offline_VoiceManager_render\n";
-    constexpr double kPriorPassBaselineUs = 7.94246;
+    constexpr double kPriorPassBaselineUs = 6.96308;
     benchOut << benchBody;
     benchRepo << benchBody;
-    benchOut << "before_us_per_sample_prior_pr202_commit=" << kPriorPassBaselineUs << '\n';
-    benchRepo << "before_us_per_sample_prior_pr202_commit=" << kPriorPassBaselineUs << '\n';
+    benchOut << "before_us_per_sample_prior_pass4_commit=" << kPriorPassBaselineUs << '\n';
+    benchRepo << "before_us_per_sample_prior_pass4_commit=" << kPriorPassBaselineUs << '\n';
     benchOut << "after_us_per_sample=" << usPerSample << '\n';
     benchRepo << "after_us_per_sample=" << usPerSample << '\n';
     benchOut << "voices=16 samples=" << benchSamples << " ms=" << ms << " us_per_sample=" << usPerSample << '\n';
@@ -603,6 +658,60 @@ int main()
     {
         std::cerr << "Filter pluck onset delta " << (afterMetrics.onsetMs - pr192Metrics.onsetMs)
                   << " ms exceeds 0.5 ms vs PR #192 baseline\n";
+        return EXIT_FAILURE;
+    }
+
+    constexpr int kPhonkSamples = 1 << 17;
+    const auto phonkBefore = wave9090::test::renderPhonk808DestructChain<wave9090::test::pr202::DestructiveStage,
+                                                                       wave9090::test::pr202::Oversampler2x> (
+        bank, sr, kPhonkSamples, true);
+    wave9090::engine::VoiceManager phonkEngine;
+    phonkEngine.prepare (sr);
+    phonkEngine.setParams (wave9090::test::makePhonk808Params());
+    phonkEngine.noteOn (36, 0.95f);
+    std::vector<float> phonkEngineL (static_cast<std::size_t> (kPhonkSamples), 0.0f);
+    std::vector<float> phonkEngineR (phonkEngineL.size(), 0.0f);
+    phonkEngine.render (phonkEngineL.data(), phonkEngineR.data(), kPhonkSamples);
+    std::vector<float> phonkAfter (phonkEngineL.size());
+    for (std::size_t i = 0; i < phonkAfter.size(); ++i)
+        phonkAfter[i] = 0.5f * (phonkEngineL[i] + phonkEngineR[i]);
+
+    const double phonkFundHz = static_cast<double> (midiToHz (36));
+    const double phonkAliasBefore = measureHighBandAliasPeakDb (phonkBefore, sr, phonkFundHz);
+    const double phonkAliasAfter = measureHighBandAliasPeakDb (phonkAfter, sr, phonkFundHz);
+
+    writeFftCsv (repoEvidenceDir + "/wave9090-destruct-aliasing-before.csv", phonkBefore, sr);
+    writeFftCsv (repoEvidenceDir + "/wave9090-destruct-aliasing-after.csv", phonkAfter, sr);
+    writeFftCsv (outDir + "/wave9090-destruct-aliasing-before.csv", phonkBefore, sr);
+    writeFftCsv (outDir + "/wave9090-destruct-aliasing-after.csv", phonkAfter, sr);
+
+    auto phonkBeforeWav = phonkBefore;
+    auto phonkAfterWav = phonkAfter;
+    normalizePeak (phonkBeforeWav, -0.5f);
+    normalizePeak (phonkAfterWav, -0.5f);
+    writeWavMono16 (repoEvidenceDir + "/audio/phonk-808-destruct-before.wav", phonkBeforeWav, static_cast<int> (sr));
+    writeWavMono16 (repoEvidenceDir + "/audio/phonk-808-destruct-after.wav", phonkAfterWav, static_cast<int> (sr));
+    writeWavMono16 (outDir + "/phonk-808-destruct-before.wav", phonkBeforeWav, static_cast<int> (sr));
+    writeWavMono16 (outDir + "/phonk-808-destruct-after.wav", phonkAfterWav, static_cast<int> (sr));
+
+    std::ofstream destructOut (outDir + "/wave9090-destruct-aliasing-report.txt");
+    std::ofstream destructRepo (repoEvidenceDir + "/wave9090-destruct-aliasing-report.txt");
+    auto destructLine = [&] (const std::string& line)
+    {
+        destructOut << line;
+        destructRepo << line;
+        std::cout << line;
+    };
+    destructLine ("# WAVE-9090 elite pass 4 — destructive 808 chain (PR #202 baseline vs VoiceManager)\n");
+    destructLine ("PHONK_BEFORE hf_alias_peak_vs_fund_dB=" + std::to_string (phonkAliasBefore) + '\n');
+    destructLine ("PHONK_AFTER hf_alias_peak_vs_fund_dB=" + std::to_string (phonkAliasAfter) + '\n');
+    destructLine ("delta_hf_alias_dB=" + std::to_string (phonkAliasAfter - phonkAliasBefore) + " (negative is better)\n");
+    destructLine ("demo_wav_before=audio/phonk-808-destruct-before.wav\n");
+    destructLine ("demo_wav_after=audio/phonk-808-destruct-after.wav\n");
+
+    if (phonkAliasAfter > phonkAliasBefore - 2.0)
+    {
+        std::cerr << "Destructive phonk HF alias target not met (delta=" << (phonkAliasAfter - phonkAliasBefore) << " dB)\n";
         return EXIT_FAILURE;
     }
 

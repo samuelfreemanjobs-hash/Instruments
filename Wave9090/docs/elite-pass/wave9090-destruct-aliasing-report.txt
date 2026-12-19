@@ -1,0 +1,6 @@
+# WAVE-9090 elite pass 4 — destructive 808 chain (PR #202 baseline vs VoiceManager)
+PHONK_BEFORE hf_alias_peak_vs_fund_dB=-46.882789
+PHONK_AFTER hf_alias_peak_vs_fund_dB=-48.990162
+delta_hf_alias_dB=-2.107372 (negative is better)
+demo_wav_before=audio/phonk-808-destruct-before.wav
+demo_wav_after=audio/phonk-808-destruct-after.wav
