@@ -42,8 +42,9 @@ float applyAuditionCeiling(float x) noexcept
     if (ax <= knee)
         return x;
     const float sign = x < 0.0f ? -1.0f : 1.0f;
-  return sign * std::tanh(ax / ceiling) * ceiling;
+    return sign * std::tanh(ax / ceiling) * ceiling;
 }
+
 } // namespace
 
 void PreviewSynth::prepare(double sampleRate)
@@ -92,6 +93,7 @@ void PreviewSynth::noteOn(int midiNote, float velocity)
     v.targetAmp = juce::jlimit(0.0f, 1.0f, velocity);
     v.amp = 0.0f;
     v.phase = 0.0f;
+    v.subPhase = 0.0f;
     v.releaseRamp = 0.0f;
     v.attackProgress = 0.0f;
 }
@@ -142,6 +144,28 @@ void PreviewSynth::releaseVoice(int midiNote)
             v.releaseRamp = 0.0f;
         }
     }
+}
+
+float PreviewSynth::renderVoiceSample(Voice& v) noexcept
+{
+    const float saw = bandLimitedSaw(v.phase, v.phaseInc);
+    const float sine = std::sin(v.phase * juce::MathConstants<float>::twoPi);
+    const float sub = std::sin(v.subPhase * juce::MathConstants<float>::twoPi);
+
+    v.phase += v.phaseInc;
+    if (v.phase >= 1.0f)
+        v.phase -= 1.0f;
+
+    v.subPhase += v.phaseInc * 0.5f;
+    if (v.subPhase >= 1.0f)
+        v.subPhase -= 1.0f;
+
+    const bool attackSettled =
+        v.releasing || v.attackProgress >= attackRampSamples_;
+    const float tone =
+        attackSettled ? (0.52f * saw + 0.28f * sine + 0.20f * sub)
+                      : (0.65f * saw + 0.35f * sine);
+    return tone * v.amp * kVoiceBaseGain;
 }
 
 void PreviewSynth::render(juce::AudioBuffer<float>& buffer)
@@ -200,14 +224,7 @@ void PreviewSynth::render(juce::AudioBuffer<float>& buffer)
                 continue;
             }
 
-            const float saw = bandLimitedSaw(v.phase, v.phaseInc);
-            const float sine = std::sin(v.phase * juce::MathConstants<float>::twoPi);
-
-            v.phase += v.phaseInc;
-            if (v.phase >= 1.0f)
-                v.phase -= 1.0f;
-            const float tone = 0.65f * saw + 0.35f * sine;
-            out += tone * v.amp * kVoiceBaseGain;
+            out += renderVoiceSample(v);
         }
 
         out = applyAuditionCeiling(out);
