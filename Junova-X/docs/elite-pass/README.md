@@ -2,7 +2,21 @@
 
 Offline renders and plots for measurable DSP quality (no DAW claims).
 
-## Latest pass (`pass-20261216`)
+## Latest pass (`pass-20261219`)
+
+| Area | Why chosen | Before | After |
+|------|------------|--------|-------|
+| **VCF cutoff/res zipper** | After #206 retrigger fix, **9 Hz host-style cutoff mod** still showed **~14.3 dB** HF STFT flux with 8 ms smoothers | `vcf-zipper-before.wav` | **28 ms** smoothers: **~12.0 dB** flux (`vcf-zipper-after.wav`), **+2.3 dB** less zipper |
+
+Regenerate:
+
+```bash
+cmake --build build -j --target JunovaEliteProof
+./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261219
+python3 Junova-X/tools/plot_vcf_zipper.py Junova-X/docs/elite-pass/pass-20261219
+```
+
+## Previous pass (`pass-20261216`)
 
 | Area | Why chosen | Before | After |
 |------|------------|--------|-------|

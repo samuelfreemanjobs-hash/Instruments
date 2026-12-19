@@ -50,6 +50,19 @@ public:
             level_ = 0.0f;
     }
 
+    /** Same-note legato: skip punchy re-attack when already in sustain tail (trap/lead 16ths). */
+    void noteOnLegato() noexcept
+    {
+        if (stage_ == Stage::sustain || stage_ == Stage::decay)
+            return;
+        if (stage_ == Stage::release && level_ > sustainLevel_ * 0.45f)
+        {
+            stage_ = Stage::sustain;
+            return;
+        }
+        noteOn();
+    }
+
     void noteOff() noexcept
     {
         if (stage_ != Stage::idle)

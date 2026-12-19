@@ -87,6 +87,10 @@ struct RuntimeParams
     /** Elite A/B: zero ladder state on every same-note retrigger (pre-fix click regression). */
     bool measurementLegacyRetriggerFilterReset = false;
     bool measurementDisableAdaptiveFilterOs = false;
+    /** Elite A/B: restart amp ADSR on every same-note retrigger (pre-pass-4 legato). */
+    bool measurementLegacyAmpRetrigger = false;
+    /** Elite A/B: 8 ms VCF cutoff/res smoothers (pre-pass-4 zipper regression). */
+    bool measurementLegacyFastVcfSmooth = false;
 };
 
 class SynthEngine
@@ -127,6 +131,7 @@ private:
 
     void updateEnvelopes() noexcept;
     void initParamSmoothers() noexcept;
+    void applyVcfSmoothTime() noexcept;
     void handleMidi (const juce::MidiBuffer& midi) noexcept;
     int findFreeVoice() noexcept;
     int findVoiceForNote (int note) noexcept;

@@ -1,0 +1,7 @@
+{
+  "hpf_step_sec": 0.5,
+  "max_slew_vs_body_db_before": -15.468425345326215,
+  "max_slew_vs_body_db_after": -13.489719813659338,
+  "slew_improvement_db": -1.9787055316668773,
+  "sr": 44100
+}

@@ -1,0 +1,5 @@
+mod_rate_hz=9
+hf_stft_flux_db_before=12.2822
+hf_stft_flux_db_after=10.2631
+zipper_improvement_db=2.01916
+peak_ceiling_dbfs=-0.5

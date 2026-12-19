@@ -156,6 +156,117 @@ float worstRetrigSlewDb (const juce::AudioBuffer<float>& buf, double sampleRate,
     return worst;
 }
 
+/** Peak increase vs local body right after each held-note retrigger (amp punch / choke metric). */
+float worstRetrigAmpBumpDb (const juce::AudioBuffer<float>& buf, double sampleRate, double periodSec, int maxHits = 24, double winMs = 3.5) noexcept
+{
+    float worst = -120.0f;
+    const int win = juce::jmax (8, static_cast<int> (winMs * 0.001 * sampleRate));
+    for (int k = 1; k < maxHits; ++k)
+    {
+        const int i0 = static_cast<int> (static_cast<double> (k) * periodSec * sampleRate);
+        if (i0 + win >= buf.getNumSamples())
+            break;
+        float bodyPeak = 0.0f;
+        for (int j = 4; j < juce::jmin (win, 64); ++j)
+            bodyPeak = juce::jmax (bodyPeak, std::abs (buf.getSample (0, i0 + j)));
+        float spike = 0.0f;
+        for (int j = 0; j < juce::jmin (win / 2, 48); ++j)
+            spike = juce::jmax (spike, std::abs (buf.getSample (0, i0 + j)));
+        const float bump = 20.0f * std::log10 ((spike / (bodyPeak + 1.0e-9f)) + 1.0e-12f);
+        worst = juce::jmax (worst, bump);
+    }
+    return worst;
+}
+
+float hfZipperMetric (const juce::AudioBuffer<float>& buf, double sampleRate) noexcept
+{
+    const int n = buf.getNumSamples();
+    if (n < 2048)
+        return -120.0f;
+    const int hop = 256;
+    const int nfft = 2048;
+    std::vector<float> window (static_cast<std::size_t> (nfft), 0.0f);
+    for (int i = 0; i < nfft; ++i)
+        window[static_cast<std::size_t> (i)] = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * static_cast<float> (i)
+                                                                            / static_cast<float> (nfft - 1));
+    std::vector<float> prevHf;
+    double fluxSum = 0.0;
+    int frames = 0;
+    for (int start = 0; start + nfft < n; start += hop)
+    {
+        std::vector<float> hfMag;
+        hfMag.reserve (static_cast<std::size_t> (nfft / 2));
+        const int bins = nfft / 2;
+        for (int k = 10; k < bins; ++k)
+        {
+            const float freq = static_cast<float> (k) * static_cast<float> (sampleRate) / static_cast<float> (nfft);
+            if (freq < 5500.0f)
+                continue;
+            if (freq > 16000.0f)
+                break;
+            float re = 0.0f;
+            float im = 0.0f;
+            const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (nfft);
+            for (int i = 0; i < nfft; ++i)
+            {
+                const float s = buf.getSample (0, start + i) * window[static_cast<std::size_t> (i)];
+                re += s * std::cos (omega * static_cast<float> (i));
+                im -= s * std::sin (omega * static_cast<float> (i));
+            }
+            hfMag.push_back (std::sqrt (re * re + im * im));
+        }
+        if (! prevHf.empty())
+        {
+            double flux = 0.0;
+            const int count = static_cast<int> (std::min (prevHf.size(), hfMag.size()));
+            for (int i = 0; i < count; ++i)
+                flux += std::abs (static_cast<double> (hfMag[static_cast<std::size_t> (i)] - prevHf[static_cast<std::size_t> (i)]));
+            fluxSum += flux;
+            ++frames;
+        }
+        prevHf = std::move (hfMag);
+    }
+    float body = 0.0f;
+    for (int i = n / 4; i < n; ++i)
+        body = juce::jmax (body, std::abs (buf.getSample (0, i)));
+    if (frames < 1 || body < 1.0e-9f)
+        return -120.0f;
+    const float avgFlux = static_cast<float> (fluxSum / static_cast<double> (frames));
+    return 20.0f * std::log10 ((avgFlux / body) + 1.0e-12f);
+}
+
+void renderVcfModZipper (junovax::dsp::SynthEngine& engine,
+                         junovax::dsp::RuntimeParams params,
+                         double sampleRate,
+                         juce::AudioBuffer<float>& out)
+{
+    engine.prepare (sampleRate, 512);
+    engine.setParams (params);
+    engine.reset();
+    const int total = static_cast<int> (sampleRate * 2.5);
+    out.setSize (2, total, false, true, true);
+    out.clear();
+    juce::AudioBuffer<float> block (2, 512);
+    juce::MidiBuffer noteOn;
+    noteOn.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (105)), 0);
+    int written = 0;
+    while (written < total)
+    {
+        const double tSec = static_cast<double> (written) / sampleRate;
+        params.filterCutoff = 0.32f + 0.34f * (0.5f + 0.5f * std::sin (tSec * 9.0 * juce::MathConstants<double>::twoPi));
+        engine.setParams (params);
+        const int n = std::min (512, total - written);
+        block.setSize (2, n, false, false, true);
+        juce::MidiBuffer mb;
+        if (written == 0)
+            mb = noteOn;
+        engine.render (block, mb);
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, written, block, ch, 0, n);
+        written += n;
+    }
+}
+
 void renderRetrig16th (junovax::dsp::SynthEngine& engine,
                        junovax::dsp::RuntimeParams params,
                        double sampleRate,
@@ -557,16 +668,19 @@ int main (int argc, char** argv)
         retrigBase.ampRelease = 0.18f;
         retrigBase.oversampleMode = 2;
 
-        auto retrigLegacy = retrigBase;
-        retrigLegacy.measurementLegacyRetriggerFilterReset = true;
+        auto retrigAmpLegacy = retrigBase;
+        retrigAmpLegacy.measurementLegacyAmpRetrigger = true;
+        auto retrigElite = retrigBase;
         juce::AudioBuffer<float> bufRetrigBefore;
         juce::AudioBuffer<float> bufRetrigAfter;
-        renderRetrig16th (engine, retrigLegacy, sr, bufRetrigBefore);
-        renderRetrig16th (engine, retrigBase, sr, bufRetrigAfter);
+        renderRetrig16th (engine, retrigAmpLegacy, sr, bufRetrigBefore);
+        renderRetrig16th (engine, retrigElite, sr, bufRetrigAfter);
 
         constexpr double retrigPeriodSec = 0.08;
         const float slewBefore = worstRetrigSlewDb (bufRetrigBefore, sr, retrigPeriodSec);
         const float slewAfter = worstRetrigSlewDb (bufRetrigAfter, sr, retrigPeriodSec);
+        const float bumpBefore = worstRetrigAmpBumpDb (bufRetrigBefore, sr, retrigPeriodSec);
+        const float bumpAfter = worstRetrigAmpBumpDb (bufRetrigAfter, sr, retrigPeriodSec);
 
         normalizePeakCeiling (bufRetrigBefore);
         normalizePeakCeiling (bufRetrigAfter);
@@ -579,9 +693,50 @@ int main (int argc, char** argv)
         retrigBench << "worst_slew_vs_body_db_before=" << slewBefore << "\n";
         retrigBench << "worst_slew_vs_body_db_after=" << slewAfter << "\n";
         retrigBench << "slew_improvement_db=" << (slewBefore - slewAfter) << "\n";
+        retrigBench << "worst_amp_bump_db_before=" << bumpBefore << "\n";
+        retrigBench << "worst_amp_bump_db_after=" << bumpAfter << "\n";
+        retrigBench << "amp_bump_improvement_db=" << (bumpBefore - bumpAfter) << "\n";
         retrigBench << "peak_ceiling_dbfs=-0.5\n";
         std::cout << "retrigger_worst_slew_before_db=" << slewBefore << " after_db=" << slewAfter
-                  << " improvement_db=" << (slewBefore - slewAfter) << "\n";
+                  << " improvement_db=" << (slewBefore - slewAfter)
+                  << " amp_bump_before_db=" << bumpBefore << " amp_bump_after_db=" << bumpAfter
+                  << " amp_bump_improvement_db=" << (bumpBefore - bumpAfter) << "\n";
+
+        junovax::dsp::RuntimeParams zipperBase = elite;
+        zipperBase.filterRes = 0.48f;
+        zipperBase.vcfEnv = 70.0f;
+        zipperBase.vcfKey = 85.0f;
+        zipperBase.filtDecay = 0.45f;
+        zipperBase.filtSustain = 0.18f;
+        zipperBase.chorusMode = 0;
+        zipperBase.dcoNoise = 6.0f;
+        zipperBase.oversampleMode = 2;
+
+        auto zipperFast = zipperBase;
+        zipperFast.measurementLegacyFastVcfSmooth = true;
+        auto zipperElite = zipperBase;
+
+        juce::AudioBuffer<float> bufZipBefore;
+        juce::AudioBuffer<float> bufZipAfter;
+        renderVcfModZipper (engine, zipperFast, sr, bufZipBefore);
+        renderVcfModZipper (engine, zipperElite, sr, bufZipAfter);
+
+        const float zipBefore = hfZipperMetric (bufZipBefore, sr);
+        const float zipAfter = hfZipperMetric (bufZipAfter, sr);
+
+        normalizePeakCeiling (bufZipBefore);
+        normalizePeakCeiling (bufZipAfter);
+        writeWav (outDir.getChildFile ("vcf-zipper-before.wav"), bufZipBefore, sr);
+        writeWav (outDir.getChildFile ("vcf-zipper-after.wav"), bufZipAfter, sr);
+
+        std::ofstream zipBench (outDir.getChildFile ("vcf-zipper-metrics.txt").getFullPathName().toStdString());
+        zipBench << "mod_rate_hz=9\n";
+        zipBench << "hf_stft_flux_db_before=" << zipBefore << "\n";
+        zipBench << "hf_stft_flux_db_after=" << zipAfter << "\n";
+        zipBench << "zipper_improvement_db=" << (zipBefore - zipAfter) << "\n";
+        zipBench << "peak_ceiling_dbfs=-0.5\n";
+        std::cout << "vcf_zipper_before_db=" << zipBefore << " after_db=" << zipAfter
+                  << " improvement_db=" << (zipBefore - zipAfter) << "\n";
     }
 
     runPlotScript (outDir, fundHz);

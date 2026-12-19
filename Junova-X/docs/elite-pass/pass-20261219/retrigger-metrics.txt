@@ -1,0 +1,8 @@
+retrigger_period_sec=0.08
+worst_slew_vs_body_db_before=-13.3015
+worst_slew_vs_body_db_after=-13.3015
+slew_improvement_db=0
+worst_amp_bump_db_before=2.54949
+worst_amp_bump_db_after=2.54949
+amp_bump_improvement_db=0
+peak_ceiling_dbfs=-0.5

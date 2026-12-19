@@ -66,9 +66,16 @@ void SynthEngine::prepare (double sampleRate, int maxBlockSize) noexcept
     reset();
 }
 
+void SynthEngine::applyVcfSmoothTime() noexcept
+{
+    const double vcfSmoothSec = params_.measurementLegacyFastVcfSmooth ? 0.008 : 0.028;
+    smFilterCutoff_.reset (sampleRate_, vcfSmoothSec);
+    smFilterRes_.reset (sampleRate_, vcfSmoothSec);
+}
+
 void SynthEngine::initParamSmoothers() noexcept
 {
-    const double smoothSec = 0.01;
+    const double smoothSec = 0.028;
     smFilterCutoff_.reset (sampleRate_, smoothSec);
     smFilterRes_.reset (sampleRate_, smoothSec);
     smPwm_.reset (sampleRate_, smoothSec);
@@ -113,8 +120,11 @@ void SynthEngine::panic() noexcept
 
 void SynthEngine::setParams (const RuntimeParams& p) noexcept
 {
+    const bool vcfSmoothChanged = p.measurementLegacyFastVcfSmooth != params_.measurementLegacyFastVcfSmooth;
     params_ = p;
     updateEnvelopes();
+    if (vcfSmoothChanged)
+        applyVcfSmoothTime();
     smFilterCutoff_.setTargetValue (p.filterCutoff);
     smFilterRes_.setTargetValue (p.filterRes);
     smPwm_.setTargetValue (p.dcoPwm);
@@ -341,8 +351,16 @@ void SynthEngine::startVoice (Voice& v, int note, float velocity, bool retrigger
         v.lastOscSample = 0.0f;
     }
 
-    v.ampEnv.noteOn();
-    v.filtEnv.noteOn();
+    if (sameNoteRetrig && ! params_.measurementLegacyAmpRetrigger)
+    {
+        v.ampEnv.noteOnLegato();
+        v.filtEnv.noteOnLegato();
+    }
+    else
+    {
+        v.ampEnv.noteOn();
+        v.filtEnv.noteOn();
+    }
     monoActiveNote_ = note;
 }
 
