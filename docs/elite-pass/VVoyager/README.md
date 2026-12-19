@@ -1,8 +1,18 @@
-# V Voyager — elite sound-quality pass
+# V Voyager — elite sound-quality passes
 
 Commercial trap/phonk/drill focus: measurable DSP quality, not GUI.
 
-## What we fixed (this PR)
+## Pass #2 (filter cutoff zipper)
+
+**Smoothed ladder base cutoff.** After pass #1, alias spurs were still dominated by pulse/sub/saw; the largest remaining *smoothness* defect on automated filter sweeps was cutoff zipper. A ~22 ms multiplicative ramp on the base cutoff (before KB/env/LFO) reduced the peak consecutive-sample Δ during a resonant sweep by **~0.78 dB** (`cutoffZipperDeltaDbfs` −18.49 → −19.28 dBFS). Oscillator alias and CPU stayed flat; see [`metrics_pass2_before.json`](metrics_pass2_before.json) / [`metrics_pass2_after.json`](metrics_pass2_after.json).
+
+Plots: `zipper_before.png` / `zipper_after.png` from `demo_zipper_before.wav` / `demo_zipper.wav`.
+
+```bash
+python3 docs/elite-pass/VVoyager/scripts/plot_zipper.py
+```
+
+## Pass #1 (this stack base PR)
 
 **Pulse oscillator aliasing.** Factory patches use the Pulse wave for leads and stacked brass; it was the only core waveform without PolyBLEP anti-aliasing. Offline measurement showed a **~8.1 dB** reduction in the worst non-harmonic spur (`pulseAliasPeakDbfs` 26.74 → 18.63 dBFS) at 48 kHz with filter wide open. Sub-osc and saw metrics were secondary; sub-osc gained a matching PolyBLEP square (~0.4 dB on the same metric).
 
