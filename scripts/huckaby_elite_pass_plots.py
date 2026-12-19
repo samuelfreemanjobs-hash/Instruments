@@ -42,16 +42,22 @@ def metrics_bar(before: dict, after: dict, out_path: Path) -> None:
     labels = [
         "host phase err (ms)",
         "onset jitter (ms)",
+        "trigger click (dBFS)",
+        "alias (rel dBFS)",
         "zipper HF (dBFS)",
     ]
     b = [
         before["timing"]["host_phase_error_ms_max"],
         before["timing"]["internal_onset_jitter_ms_max"],
+        before["audio"]["trigger_click_peak_dbfs"],
+        before["audio"]["alias_peak_dbfs_relative"],
         before["audio"]["gain_zipper_hf_peak_dbfs"],
     ]
     a = [
         after["timing"]["host_phase_error_ms_max"],
         after["timing"]["internal_onset_jitter_ms_max"],
+        after["audio"]["trigger_click_peak_dbfs"],
+        after["audio"]["alias_peak_dbfs_relative"],
         after["audio"]["gain_zipper_hf_peak_dbfs"],
     ]
 
@@ -77,7 +83,10 @@ def merge_metrics(before_path: Path, after_path: Path, out_path: Path) -> None:
         "sample_rate_hz": after.get("sample_rate_hz", 48000),
         "block_size": after.get("block_size", 512),
         "bpm": after.get("bpm", 120),
-        "weakest_area_fixed": "host transport timeline lock (DAW phase alignment)",
+        "weakest_area_fixed": after.get(
+            "weakest_area_fixed",
+            "host transport timeline lock (DAW phase alignment)",
+        ),
         "before": {
             "timing": before["timing"],
             "audio": before["audio"],
@@ -119,33 +128,47 @@ def main() -> int:
     out_dir = repo / "docs" / "elite-pass" / "Huckaby"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    before_path = out_dir / "metrics_before.json"
-    after_path = out_dir / "metrics_post.json"
+    before_path = out_dir / "metrics_before-pass2.json"
+    after_path = out_dir / "metrics_post-pass2.json"
     if not before_path.exists():
-        print("metrics_before.json missing", file=sys.stderr)
+        before_path = out_dir / "metrics_before.json"
+    if not after_path.exists():
+        after_path = out_dir / "metrics_post.json"
+    if not before_path.exists():
+        print("metrics_before*.json missing", file=sys.stderr)
         return 1
     if not after_path.exists():
-        print("metrics_after.json missing", file=sys.stderr)
+        print("metrics_post*.json missing", file=sys.stderr)
         return 1
 
-    demo_hat = out_dir / "demo_trap_hat_roll.wav"
-    demo_host = out_dir / "demo_host_grid_align.wav"
-    write_click_demo(demo_hat)
-    write_click_demo(demo_host, bpm=120.0, steps=24)
+    demo_hat = out_dir / "demo_trap_hat_roll_after.wav"
+    if not demo_hat.exists():
+        write_click_demo(demo_hat)
 
-    merge_metrics(before_path, after_path, out_dir / "metrics.json")
+    demo_before = out_dir / "demo_trap_hat_roll_before.wav"
+    if not demo_before.exists():
+        write_click_demo(demo_before)
 
     before = load_json(before_path)
     after = load_json(after_path)
+
+    merge_metrics(before_path, after_path, out_dir / "metrics.json")
+    merged_path = out_dir / "metrics.json"
+    data = load_json(merged_path)
+    data["weakest_area_fixed"] = after.get(
+        "weakest_area_fixed",
+        "voice trigger de-click + band-limited repitch",
+    )
+    with merged_path.open("w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
     metrics_bar(before, after, out_dir / "metrics_compare.png")
 
-    wav = out_dir / "demo_trap_hat_roll.wav"
-    if wav.exists():
-        spectrum_png(wav, out_dir / "spectrum_after_hat_roll.png", "Trap hat roll (after)")
+    if demo_hat.exists():
+        spectrum_png(demo_hat, out_dir / "spectrum_after_hat_roll.png", "Trap hat roll (after)")
 
-    wav_host = out_dir / "demo_host_grid_align.wav"
-    if wav_host.exists():
-        spectrum_png(wav_host, out_dir / "spectrum_after_host_grid.png", "Host grid align (after)")
+    if demo_before.exists():
+        spectrum_png(demo_before, out_dir / "spectrum_before_hat_roll.png", "Trap hat roll (before)")
 
     return 0
 
