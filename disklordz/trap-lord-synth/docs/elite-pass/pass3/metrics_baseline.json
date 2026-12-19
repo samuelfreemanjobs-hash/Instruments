@@ -1,0 +1,125 @@
+{
+  "tag": "baseline",
+  "cpu_ms_per_block_16voice": 2.97532,
+  "cpu_note": "Wall-clock mean ms for 4000\u00d7512-sample RT processBlock calls @ 44.1 kHz, 16-note chord held.",
+  "scenarios": [
+    {
+      "name": "alias_supersaw",
+      "midi_note": 96,
+      "fund_hz": 2093.004522404789,
+      "alias_residual_db": -31.262032505382507,
+      "alias_above_nyq_db": -25.83889853023482,
+      "click_onset_db": -25.51227962988066,
+      "peak_dbfs": -2.3715200320899914
+    },
+    {
+      "name": "alias_wavetable",
+      "midi_note": 90,
+      "fund_hz": 1479.9776908465376,
+      "alias_residual_db": -23.20920466297189,
+      "alias_above_nyq_db": -30.88256446752417,
+      "click_onset_db": -23.359989368396903,
+      "peak_dbfs": -2.689486644731134
+    },
+    {
+      "name": "phonk_dist_808",
+      "midi_note": 40,
+      "fund_hz": 82.4068892282175,
+      "alias_residual_db": -0.5420401401447557,
+      "alias_above_nyq_db": -71.6212731001113,
+      "click_onset_db": -12.97543093764034,
+      "peak_dbfs": -2.9641973879959527
+    },
+    {
+      "name": "filter_ladder",
+      "midi_note": 72,
+      "fund_hz": 523.2511306011972,
+      "alias_residual_db": -28.968021812613,
+      "alias_above_nyq_db": -106.47086337840067,
+      "click_onset_db": -40.623891904628884,
+      "peak_dbfs": -1.4893899335807208
+    },
+    {
+      "name": "envelope_pluck",
+      "midi_note": 64,
+      "fund_hz": 329.6275569128699,
+      "alias_residual_db": -35.10120023074102,
+      "alias_above_nyq_db": -41.117999877819635,
+      "click_onset_db": -16.492725940874582,
+      "peak_dbfs": -1.3761781065874512
+    },
+    {
+      "name": "drift_unison",
+      "midi_note": 55,
+      "fund_hz": 195.99771799087463,
+      "alias_residual_db": -43.95215720846004,
+      "alias_above_nyq_db": -124.31963571116923,
+      "click_onset_db": -70.30899867073244,
+      "peak_dbfs": -4.2776735864813675
+    }
+  ],
+  "mean_alias_residual_db": -18.33775910283305,
+  "area_values": {
+    "mean_alias_residual_db": -18.33775910283305,
+    "worst_click_onset_db": -12.97543093764034,
+    "filter_runaway_peak_dbfs": -1.747457502886414,
+    "drift_sideband_db": -41.03260448454271,
+    "cutoff_zipper_db": -39.70668623377617,
+    "cpu_ms_per_block_16voice": 2.97532,
+    "trap_phonk_depth_score": 81.55000000000001
+  },
+  "areas": {
+    "oscillator_aliasing": {
+      "metric": "mean_alias_residual_db",
+      "value": -18.33775910283305,
+      "goal": -32.0,
+      "defect_db_or_units": 13.66224089716695,
+      "higher_is_better": false
+    },
+    "envelope_voice_clicks": {
+      "metric": "worst_click_onset_db",
+      "value": -12.97543093764034,
+      "goal": -28.0,
+      "defect_db_or_units": 15.02456906235966,
+      "higher_is_better": false
+    },
+    "filter_stability": {
+      "metric": "filter_runaway_peak_dbfs",
+      "value": -1.747457502886414,
+      "goal": -8.0,
+      "defect_db_or_units": 6.252542497113586,
+      "higher_is_better": false
+    },
+    "analog_drift_character": {
+      "metric": "drift_sideband_db",
+      "value": -41.03260448454271,
+      "goal": -42.0,
+      "defect_db_or_units": 0.9673955154572909,
+      "higher_is_better": false
+    },
+    "parameter_smoothing": {
+      "metric": "cutoff_zipper_db",
+      "value": -39.70668623377617,
+      "goal": -50.0,
+      "defect_db_or_units": 10.293313766223832,
+      "higher_is_better": false
+    },
+    "cpu": {
+      "metric": "cpu_ms_per_block_16voice",
+      "value": 2.97532,
+      "goal": 4.5,
+      "defect_db_or_units": 0.0,
+      "higher_is_better": false
+    },
+    "preset_bank_depth": {
+      "metric": "trap_phonk_depth_score",
+      "value": 81.55000000000001,
+      "goal": 85.0,
+      "defect_db_or_units": 3.4499999999999886,
+      "higher_is_better": true
+    }
+  },
+  "weakest_area": "envelope_voice_clicks",
+  "weakest_defect": 15.02456906235966,
+  "phonk_alias_residual_db": -0.5420401401447557
+}
