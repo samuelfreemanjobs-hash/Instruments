@@ -191,3 +191,13 @@ Factory, plugin (APC/DPCS), design-system and JUCE work. Format and rules: [MEMO
 - **evidence:** elite pass Dec 2025: retrigger metric + 30x pluginval
 - **confidence:** executed
 - **status:** active
+
+### L-0020 · Wave9090 pass4 destructive AA
+- **date:** 2026-12-19
+- **area:** wave9090
+- **when:** elite pass 4
+- **lesson:** Phonk destructive HF alias (2.5-16k) drops ~2dB with hold dezipper, crush LPs, and tiered OS.
+- **do:** Keep DestructiveStagePr202 baseline in EliteMeasurements
+- **evidence:** Wave9090EliteMeasurements phonk-808-destruct WAVs
+- **confidence:** executed
+- **status:** active
