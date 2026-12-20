@@ -55,6 +55,7 @@ target_link_libraries (JunovaXTests
 add_test (NAME JunovaXArpeggiator COMMAND JunovaXTests)
 
 add_executable (JunovaXSynthEngineTests
+    Tests/DSP/ExpAdsrTests.cpp
     Tests/DSP/SynthEngineTests.cpp
     Source/DSP/SynthEngine.cpp
     Source/DSP/BbdChorus.cpp

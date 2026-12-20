@@ -68,16 +68,17 @@ void SynthEngine::prepare (double sampleRate, int maxBlockSize) noexcept
 
 void SynthEngine::applyVcfSmoothTime() noexcept
 {
-    const double vcfSmoothSec = params_.measurementLegacyFastVcfSmooth ? 0.008 : 0.028;
+    const double vcfSmoothSec = params_.measurementLegacySlowVcfSmooth ? 0.028 : 0.008;
     smFilterCutoff_.reset (sampleRate_, vcfSmoothSec);
     smFilterRes_.reset (sampleRate_, vcfSmoothSec);
 }
 
 void SynthEngine::initParamSmoothers() noexcept
 {
-    const double smoothSec = 0.028;
-    smFilterCutoff_.reset (sampleRate_, smoothSec);
-    smFilterRes_.reset (sampleRate_, smoothSec);
+    constexpr double vcfSmoothSec = 0.008;
+    constexpr double smoothSec = 0.01;
+    smFilterCutoff_.reset (sampleRate_, vcfSmoothSec);
+    smFilterRes_.reset (sampleRate_, vcfSmoothSec);
     smPwm_.reset (sampleRate_, smoothSec);
     smSubLvl_.reset (sampleRate_, smoothSec);
     smNoise_.reset (sampleRate_, smoothSec);
@@ -120,13 +121,23 @@ void SynthEngine::panic() noexcept
 
 void SynthEngine::setParams (const RuntimeParams& p) noexcept
 {
-    const bool vcfSmoothChanged = p.measurementLegacyFastVcfSmooth != params_.measurementLegacyFastVcfSmooth;
+    const bool vcfSmoothChanged = p.measurementLegacyFastVcfSmooth != params_.measurementLegacyFastVcfSmooth
+                                    || p.measurementLegacyVcfCoeffSnap != params_.measurementLegacyVcfCoeffSnap;
+    const bool slowVcfSmoothChanged = p.measurementLegacySlowVcfSmooth != params_.measurementLegacySlowVcfSmooth;
     params_ = p;
     updateEnvelopes();
-    if (vcfSmoothChanged)
+    if (vcfSmoothChanged || slowVcfSmoothChanged)
         applyVcfSmoothTime();
-    smFilterCutoff_.setTargetValue (p.filterCutoff);
-    smFilterRes_.setTargetValue (p.filterRes);
+    if (p.measurementLegacyVcfParamSnap)
+    {
+        smFilterCutoff_.setCurrentAndTargetValue (p.filterCutoff);
+        smFilterRes_.setCurrentAndTargetValue (p.filterRes);
+    }
+    else
+    {
+        smFilterCutoff_.setTargetValue (p.filterCutoff);
+        smFilterRes_.setTargetValue (p.filterRes);
+    }
     smPwm_.setTargetValue (p.dcoPwm);
     smSubLvl_.setTargetValue (p.dcoSubLvl);
     smNoise_.setTargetValue (p.dcoNoise);
@@ -603,7 +614,8 @@ float SynthEngine::renderVoiceSample (Voice& v, float lfo, float smCutoff, float
             os = 4;
     }
     auto& ladder = os >= 4 ? v.ladder4x : (os >= 2 ? v.ladder2x : v.ladder1x);
-    ladder.setTargets (cutoff, res, drive);
+    const bool snapCoeffs = params_.measurementLegacyVcfCoeffSnap || params_.measurementLegacyFastVcfSmooth;
+    ladder.setTargets (cutoff, res, drive, snapCoeffs);
 
     const float subStep = inc * subDiv / static_cast<float> (os);
     const float phaseStep = inc / static_cast<float> (os);

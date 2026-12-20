@@ -89,7 +89,13 @@ struct RuntimeParams
     bool measurementDisableAdaptiveFilterOs = false;
     /** Elite A/B: restart amp ADSR on every same-note retrigger (pre-pass-4 legato). */
     bool measurementLegacyAmpRetrigger = false;
-    /** Elite A/B: 8 ms VCF cutoff/res smoothers (pre-pass-4 zipper regression). */
+    /** Elite A/B: snap Moog ladder coefficients each target update (zipper regression). */
+    bool measurementLegacyVcfCoeffSnap = false;
+    /** Elite A/B: snap VCF norm params (no 8 ms smoother) — block-rate zipper regression. */
+    bool measurementLegacyVcfParamSnap = false;
+    /** Elite A/B: 28 ms VCF smoother (pass-4 bandwidth regression reference). */
+    bool measurementLegacySlowVcfSmooth = false;
+    /** @deprecated Alias for measurementLegacyVcfCoeffSnap in elite harness only. */
     bool measurementLegacyFastVcfSmooth = false;
 };
 
