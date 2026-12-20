@@ -28,6 +28,55 @@ def test_preview_filter_cutoff_moves_spectrum():
     assert sweep["centroid_delta_hz"] > 800.0
 
 
+def test_lfo_depth_modulates_preview_spectrum():
+    from synth_forge.preview_dsp import _lfo_hz
+
+    base = SynthParameters(
+        category="phonk_reese",
+        osc1_wave=0.7,
+        master_volume=0.8,
+        filter_cutoff=0.4,
+        lfo_rate=0.7,
+        lfo_depth=0.0,
+    )
+    modulated = base.model_copy(update={"lfo_depth": 0.85})
+    a = render_samples(base, duration=1.5)
+    b = render_samples(modulated, duration=1.5)
+    from synth_forge.audio_engine import measure_audio
+
+    hz = _lfo_hz(base.lfo_rate)
+    assert hz > 2.0
+    m_a = measure_audio(a, clamp_peak=False)
+    m_b = measure_audio(b, clamp_peak=False)
+    assert abs(m_a["spectral_centroid_hz"] - m_b["spectral_centroid_hz"]) > 40.0
+
+
+def test_smoothing_reduces_lfo_filter_block_jumps():
+    from synth_forge.preview_dsp import _lfo_hz, _modulated_cutoff_series, max_cutoff_block_jump_hz
+
+    rate = 44100
+    duration = 2.0
+    params = SynthParameters(
+        category="phonk_reese",
+        osc1_wave=0.72,
+        master_volume=0.82,
+        filter_cutoff=0.42,
+        filter_resonance=0.5,
+        lfo_rate=0.62,
+        lfo_depth=0.88,
+    )
+    n = int(rate * duration)
+    t = np.arange(n, dtype=np.float64) / rate
+    ctrl = _modulated_cutoff_series(
+        n, rate, params.filter_cutoff, params.lfo_rate, params.lfo_depth, t
+    )
+    jump_raw = max_cutoff_block_jump_hz(ctrl, rate, smooth_cutoff=False)
+    jump_smooth = max_cutoff_block_jump_hz(ctrl, rate, smooth_cutoff=True)
+    assert _lfo_hz(params.lfo_rate) > 0.5
+    assert jump_smooth < jump_raw * 0.75
+    assert jump_raw > 80.0
+
+
 def test_phonk_cowbell_alias_energy_bounded():
     from scipy.fft import rfft
 

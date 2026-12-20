@@ -1,13 +1,18 @@
-"""Offline preview DSP: band-limited oscs, ADSR, resonant lowpass."""
+"""Offline preview DSP: band-limited oscs, ADSR, LFO, smoothed resonant lowpass."""
 
 from __future__ import annotations
 
 import math
 
 import numpy as np
-from scipy.signal import lfilter
+from scipy.signal import lfilter, lfilter_zi
 
 from synth_forge.models import SynthParameters
+
+# ~8 ms at 44.1 kHz — removes filter-cutoff zipper under LFO without dulling sweeps.
+_FILTER_SMOOTH_TAU_SEC = 0.008
+_ONSET_DECLICK_SEC = 0.0035
+_FILTER_BLOCK_SAMPLES = 256
 
 
 def _exp_env_segment(length: int, start: float, end: float, tau_sec: float, rate: int) -> np.ndarray:
@@ -80,7 +85,29 @@ def bandlimited_wave(phase: np.ndarray, morph: float, f0: float, rate: int) -> n
     return (mixed / peak).astype(np.float32)
 
 
-def _biquad_lowpass(samples: np.ndarray, rate: int, cutoff_hz: float, resonance: float) -> np.ndarray:
+def _lfo_hz(rate_norm: float) -> float:
+    """Map 0–1 LFO rate to ~0.08–14 Hz for preview modulation."""
+    t = max(0.0, min(1.0, rate_norm))
+    return 0.08 * (175.0**t)
+
+
+def _modulated_cutoff_series(
+    n: int,
+    rate: int,
+    base_cutoff: float,
+    lfo_rate: float,
+    lfo_depth: float,
+    t: np.ndarray,
+) -> np.ndarray:
+    depth = max(0.0, min(1.0, lfo_depth))
+    if depth <= 1e-5:
+        return np.full(n, base_cutoff, dtype=np.float64)
+    hz = _lfo_hz(lfo_rate)
+    mod = np.sin(2.0 * math.pi * hz * t) * depth * 0.38
+    return np.clip(base_cutoff + mod, 0.03, 1.0).astype(np.float64)
+
+
+def _biquad_coeffs(rate: int, cutoff_hz: float, resonance: float) -> tuple[float, float, float, float, float]:
     """RBJ lowpass; resonance 0–1 maps to Q ~0.7–10 with stability clamp."""
     cutoff_hz = max(40.0, min(cutoff_hz, rate * 0.45))
     q = 0.707 + resonance * 8.5
@@ -93,13 +120,87 @@ def _biquad_lowpass(samples: np.ndarray, rate: int, cutoff_hz: float, resonance:
     a0 = 1.0 + alpha
     a1 = -2.0 * cos_w0
     a2 = 1.0 - alpha
-    b0, b1, b2 = b0 / a0, b1 / a0, b2 / a0
-    a1, a2 = a1 / a0, a2 / a0
+    return b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0
 
+
+def _biquad_lowpass(samples: np.ndarray, rate: int, cutoff_hz: float, resonance: float) -> np.ndarray:
+    b0, b1, b2, a1, a2 = _biquad_coeffs(rate, cutoff_hz, resonance)
     b = np.array([b0, b1, b2], dtype=np.float64)
     a = np.array([1.0, a1, a2], dtype=np.float64)
     y = lfilter(b, a, samples.astype(np.float64))
     return y.astype(np.float32)
+
+
+def _cutoff_control_series(
+    cutoff_norm_series: np.ndarray, rate: int, *, smooth_cutoff: bool
+) -> np.ndarray:
+    ctrl = cutoff_norm_series.astype(np.float64).copy()
+    if not smooth_cutoff:
+        return np.floor(ctrl * 63.0) / 63.0
+    alpha = 1.0 - math.exp(-1.0 / (_FILTER_SMOOTH_TAU_SEC * rate))
+    sm = np.empty_like(ctrl)
+    y = float(ctrl[0])
+    for i in range(len(ctrl)):
+        y += alpha * (float(ctrl[i]) - y)
+        sm[i] = y
+    return sm
+
+
+def _biquad_lowpass_time_varying(
+    samples: np.ndarray,
+    rate: int,
+    cutoff_norm_series: np.ndarray,
+    resonance: float,
+    *,
+    smooth_cutoff: bool,
+) -> np.ndarray:
+    """Block-wise LFO filter with optional cutoff smoothing (zipper control)."""
+    n = len(samples)
+    x = samples.astype(np.float64)
+    ctrl = _cutoff_control_series(cutoff_norm_series, rate, smooth_cutoff=smooth_cutoff)
+    out = np.empty(n, dtype=np.float64)
+    zi: np.ndarray | None = None
+    pos = 0
+    block = _FILTER_BLOCK_SAMPLES
+    while pos < n:
+        end = min(pos + block, n)
+        fc = map_filter_cutoff_hz(float(ctrl[pos]))
+        b0, b1, b2, a1, a2 = _biquad_coeffs(rate, fc, resonance)
+        b = np.array([b0, b1, b2], dtype=np.float64)
+        a = np.array([1.0, a1, a2], dtype=np.float64)
+        if zi is None:
+            zi = lfilter_zi(b, a) * x[pos]
+        chunk_out, zi = lfilter(b, a, x[pos:end], zi=zi)
+        out[pos:end] = chunk_out
+        pos = end
+    return out.astype(np.float32)
+
+
+def max_cutoff_block_jump_hz(
+    cutoff_norm_series: np.ndarray, rate: int, *, smooth_cutoff: bool, block: int = _FILTER_BLOCK_SAMPLES
+) -> float:
+    """Diagnostic: largest Hz jump between block filter retargets."""
+    ctrl = _cutoff_control_series(cutoff_norm_series, rate, smooth_cutoff=smooth_cutoff)
+    jumps = [0.0]
+    for i in range(block, len(ctrl), block):
+        jumps.append(
+            abs(
+                map_filter_cutoff_hz(float(ctrl[i]))
+                - map_filter_cutoff_hz(float(ctrl[i - block]))
+            )
+        )
+    return float(max(jumps))
+
+
+def _onset_declick_env(n: int, rate: int) -> np.ndarray:
+    ramp = max(4, int(_ONSET_DECLICK_SEC * rate))
+    env = np.ones(n, dtype=np.float32)
+    if ramp >= n:
+        t = np.linspace(0.0, 1.0, n, dtype=np.float64)
+        return (0.5 - 0.5 * np.cos(math.pi * t)).astype(np.float32)
+    t = np.linspace(0.0, math.pi, ramp, dtype=np.float64)
+    env[:ramp] = (0.5 - 0.5 * np.cos(t)).astype(np.float32)
+    return env
 
 
 def map_filter_cutoff_hz(cutoff_norm: float) -> float:
@@ -114,6 +215,7 @@ def synthesize_preview(
     rate: int = 44100,
     *,
     fundamental_hz: float,
+    smooth_filter: bool = True,
 ) -> np.ndarray:
     n = int(rate * duration)
     t = np.arange(n, dtype=np.float64) / rate
@@ -137,9 +239,36 @@ def synthesize_preview(
         params.amp_release,
     )
     mix *= env * params.master_volume
+    mix *= _onset_declick_env(n, rate)
 
-    cutoff_hz = map_filter_cutoff_hz(params.filter_cutoff)
-    mix = _biquad_lowpass(mix, rate, cutoff_hz, params.filter_resonance)
+    if params.lfo_depth <= 0.02 or params.lfo_rate <= 0.01:
+        mix = _biquad_lowpass(
+            mix,
+            rate,
+            map_filter_cutoff_hz(params.filter_cutoff),
+            params.filter_resonance,
+        )
+        peak = float(np.max(np.abs(mix)))
+        ceiling = 0.84
+        if peak > ceiling:
+            mix = mix * (ceiling / peak)
+        return mix.astype(np.float32)
+
+    cutoff_series = _modulated_cutoff_series(
+        n,
+        rate,
+        params.filter_cutoff,
+        params.lfo_rate,
+        params.lfo_depth,
+        t,
+    )
+    mix = _biquad_lowpass_time_varying(
+        mix,
+        rate,
+        cutoff_series,
+        params.filter_resonance,
+        smooth_cutoff=smooth_filter,
+    )
 
     peak = float(np.max(np.abs(mix)))
     ceiling = 0.84

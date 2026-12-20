@@ -1,0 +1,14 @@
+{
+  "phase": "baseline_before_lfo_smooth",
+  "source": "SynthForge preview on cursor/synthforge-preview-dsp-elite-71f4 (pass #2).",
+  "lfo_applied_in_preview": false,
+  "filter_cutoff_static_under_lfo_params": true,
+  "modulation_probe": {
+    "notes": "lfo_rate/lfo_depth stored on every preset and XD CC map but ignored by synthesize_preview.",
+    "phonk_reese_centroid_lfo_depth_0.0_hz": 1859.0,
+    "phonk_reese_centroid_lfo_depth_0.85_hz": 1859.0,
+    "centroid_delta_hz": 0.0
+  },
+  "cpu_cowbell_1p2s_ms": 35.0,
+  "bank_preview_gate_ok": true
+}

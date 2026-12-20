@@ -1,0 +1,107 @@
+{
+  "phase": "after_lfo_smooth_elite",
+  "weakness": "LFO depth/rate ignored in preview; unsmoothed time-varying biquad zipper + sharp onsets.",
+  "modulation_probe": {
+    "lfo_hz": 1.967,
+    "max_filter_block_jump_hz_unsmoothed": 283.3,
+    "max_filter_block_jump_hz_smoothed": 181.2,
+    "zipper_sideband_db_unsmoothed": -77.62,
+    "zipper_sideband_db_smoothed": -72.81,
+    "onset_click_db_unsmoothed": -4.68,
+    "onset_click_db_smoothed": -4.68,
+    "cpu_unsmoothed_lfo": {
+      "ms_per_render": 157.722,
+      "renders_per_sec": 6.3
+    },
+    "cpu_smoothed_lfo": {
+      "ms_per_render": 162.696,
+      "renders_per_sec": 6.1
+    },
+    "cpu_typical_phonk_cowbell": {
+      "ms_per_render": 42.249,
+      "renders_per_sec": 23.7
+    }
+  },
+  "bank_preview_gate": {
+    "categories_tested": 10,
+    "failures": 0,
+    "rows": [
+      {
+        "category": "xd_trap_808",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -7.35,
+        "centroid_hz": 58.6
+      },
+      {
+        "category": "xd_dark_trap_pad",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -4.97,
+        "centroid_hz": 602.6
+      },
+      {
+        "category": "xd_phonk_cowbell",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -1.51,
+        "centroid_hz": 1675.6
+      },
+      {
+        "category": "xd_pluck",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -1.51,
+        "centroid_hz": 810.5
+      },
+      {
+        "category": "phonk_reese",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -14.41,
+        "centroid_hz": 1861.8
+      },
+      {
+        "category": "sub_808",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -4.48,
+        "centroid_hz": 79.9
+      },
+      {
+        "category": "dark_trap_pad",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -5.24,
+        "centroid_hz": 425.0
+      },
+      {
+        "category": "phonk_cowbell",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -1.51,
+        "centroid_hz": 3790.6
+      },
+      {
+        "category": "memphis_lead",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -2.12,
+        "centroid_hz": 3601.6
+      },
+      {
+        "category": "fm_pluck",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -4.37,
+        "centroid_hz": 3746.6
+      }
+    ],
+    "ok": true
+  },
+  "improvement": {
+    "block_jump_reduction_hz": 102.1,
+    "zipper_sideband_reduction_db": -4.81,
+    "onset_click_reduction_db": 0.0
+  }
+}
