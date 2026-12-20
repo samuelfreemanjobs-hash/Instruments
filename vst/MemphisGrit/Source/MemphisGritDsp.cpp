@@ -38,6 +38,9 @@ void MemphisGritDsp::prepare(double sampleRate, int maxBlockSize, int numChannel
   decimLpState_.assign(static_cast<size_t>(numChannels_), 0.0f);
   holdXfadeLeft_.assign(static_cast<size_t>(numChannels_), 0);
   holdXfadeFrom_.assign(static_cast<size_t>(numChannels_), 0.0f);
+  wetDriveStep_.assign(static_cast<size_t>(juce::jmax(1, maxBlockSize)), 0.0f);
+  wetLofiStep_.assign(static_cast<size_t>(juce::jmax(1, maxBlockSize)), 0.0f);
+  wetMidStep_.assign(static_cast<size_t>(juce::jmax(1, maxBlockSize)), 0.0f);
 
   const float sr = static_cast<float>(sampleRate_);
   driveSmooth_.setTargetCoeff(kSmoothMs, sr);
@@ -105,20 +108,7 @@ float MemphisGritDsp::applyMidGrit(float x, float midNorm) noexcept {
   return pos * (1.0f + midNorm * 0.9f) + neg * (1.0f + midNorm * 0.35f);
 }
 
-void MemphisGritDsp::runLinearFrontEnd(float* samples, int numSamples, float mid,
-                                       int channel) noexcept {
-  float& hp = hpState_[static_cast<size_t>(channel)];
-  for (int i = 0; i < numSamples; ++i) {
-    float x = samples[i];
-    const float hpOut = x - hp;
-    hp += kHpCoeff * hpOut;
-    x = applyMidGrit(x + mid * hpOut * 0.35f, mid);
-    samples[i] = x;
-  }
-}
-
-void MemphisGritDsp::runPostDecimation(float* samples, int numSamples, float lofi,
-                                       int channel) noexcept {
+void MemphisGritDsp::runPostDecimationSample(float& sample, float lofi, int channel) noexcept {
   int& holdCounter = holdCounters_[static_cast<size_t>(channel)];
   int& holdEvery = holdIntervals_[static_cast<size_t>(channel)];
   float& holdVal = holdValues_[static_cast<size_t>(channel)];
@@ -128,43 +118,41 @@ void MemphisGritDsp::runPostDecimation(float* samples, int numSamples, float lof
   const float lpA = decimLpCoeff(lofi, sampleRate_);
   float& lp = decimLpState_[static_cast<size_t>(channel)];
 
-  for (int i = 0; i < numSamples; ++i) {
-    float x = samples[i];
-    if (lpA > 1.0e-6f) {
-      lp += lpA * (x - lp);
-      x = lp;
-    }
-    x = quantizeBits(x, lofi);
-
-    if (holdCounter <= 0) {
-      holdEvery = holdInterval(lofi);
-      if (holdEvery > 1) {
-        xfadeFrom = holdVal;
-        holdVal = x;
-        xfadeLeft = kHoldCrossfadeSamples;
-      } else {
-        holdVal = x;
-        xfadeLeft = 0;
-      }
-      holdCounter = holdEvery;
-    }
-    if (holdEvery > 1) {
-      if (xfadeLeft > 0) {
-        const float denom = static_cast<float>(kHoldCrossfadeSamples);
-        const float t = 1.0f - static_cast<float>(xfadeLeft) / denom;
-        x = xfadeFrom + t * (holdVal - xfadeFrom);
-        --xfadeLeft;
-      } else {
-        x = holdVal;
-      }
-    }
-    --holdCounter;
-
-    if (!std::isfinite(x)) {
-      x = 0.0f;
-    }
-    samples[i] = juce::jlimit(-kCeilingLinear, kCeilingLinear, x);
+  float x = sample;
+  if (lpA > 1.0e-6f) {
+    lp += lpA * (x - lp);
+    x = lp;
   }
+  x = quantizeBits(x, lofi);
+
+  if (holdCounter <= 0) {
+    holdEvery = holdInterval(lofi);
+    if (holdEvery > 1) {
+      xfadeFrom = holdVal;
+      holdVal = x;
+      xfadeLeft = kHoldCrossfadeSamples;
+    } else {
+      holdVal = x;
+      xfadeLeft = 0;
+    }
+    holdCounter = holdEvery;
+  }
+  if (holdEvery > 1) {
+    if (xfadeLeft > 0) {
+      const float denom = static_cast<float>(kHoldCrossfadeSamples);
+      const float t = 1.0f - static_cast<float>(xfadeLeft) / denom;
+      x = xfadeFrom + t * (holdVal - xfadeFrom);
+      --xfadeLeft;
+    } else {
+      x = holdVal;
+    }
+  }
+  --holdCounter;
+
+  if (!std::isfinite(x)) {
+    x = 0.0f;
+  }
+  sample = juce::jlimit(-kCeilingLinear, kCeilingLinear, x);
 }
 
 void MemphisGritDsp::process(juce::AudioBuffer<float>& buffer) {
@@ -178,16 +166,21 @@ void MemphisGritDsp::process(juce::AudioBuffer<float>& buffer) {
   wetBuffer_.makeCopyOf(buffer, true);
 
   for (int i = 0; i < numSamples; ++i) {
-    (void)driveSmooth_.process(driveTarget_);
-    (void)lofiSmooth_.process(lofiTarget_);
-    (void)midSmooth_.process(midTarget_);
+    wetDriveStep_[static_cast<size_t>(i)] = driveSmooth_.process(driveTarget_);
+    wetLofiStep_[static_cast<size_t>(i)] = lofiSmooth_.process(lofiTarget_);
+    wetMidStep_[static_cast<size_t>(i)] = midSmooth_.process(midTarget_);
   }
-  const float drive = driveSmooth_.state;
-  const float lofi = lofiSmooth_.state;
-  const float mid = midSmooth_.state;
 
   for (int ch = 0; ch < numChannels; ++ch) {
-    runLinearFrontEnd(wetBuffer_.getWritePointer(ch), numSamples, mid, ch);
+    float* w = wetBuffer_.getWritePointer(ch);
+    float& hp = hpState_[static_cast<size_t>(ch)];
+    for (int i = 0; i < numSamples; ++i) {
+      const float mid = wetMidStep_[static_cast<size_t>(i)];
+      float x = w[i];
+      const float hpOut = x - hp;
+      hp += kHpCoeff * hpOut;
+      w[i] = applyMidGrit(x + mid * hpOut * 0.35f, mid);
+    }
   }
 
   juce::dsp::AudioBlock<float> wetBlock(wetBuffer_);
@@ -195,14 +188,21 @@ void MemphisGritDsp::process(juce::AudioBuffer<float>& buffer) {
   juce::dsp::AudioBlock<float> upBlock = oversampling_->processSamplesUp(wetBlock);
   for (size_t ch = 0; ch < upBlock.getNumChannels(); ++ch) {
     auto* data = upBlock.getChannelPointer(ch);
-    for (size_t i = 0; i < upBlock.getNumSamples(); ++i) {
+    const size_t upLen = upBlock.getNumSamples();
+    for (size_t i = 0; i < upLen; ++i) {
+      const size_t baseIdx = i / kOsFactor;
+      const float drive = wetDriveStep_[baseIdx];
       data[i] = softClip(data[i], drive);
     }
   }
   oversampling_->processSamplesDown(wetBlock);
 
   for (int ch = 0; ch < numChannels; ++ch) {
-    runPostDecimation(wetBuffer_.getWritePointer(ch), numSamples, lofi, ch);
+    float* w = wetBuffer_.getWritePointer(ch);
+    for (int i = 0; i < numSamples; ++i) {
+      const float lofi = wetLofiStep_[static_cast<size_t>(i)];
+      runPostDecimationSample(w[i], lofi, ch);
+    }
   }
 
   for (int i = 0; i < numSamples; ++i) {

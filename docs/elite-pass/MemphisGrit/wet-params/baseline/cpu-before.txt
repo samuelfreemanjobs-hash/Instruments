@@ -1,0 +1,2 @@
+latency_samples=4
+CPU: 107.13 us/block (512 samples @ 48000 Hz) = 1.004% realtime
