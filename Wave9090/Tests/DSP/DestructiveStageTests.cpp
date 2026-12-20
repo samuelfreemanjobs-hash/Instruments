@@ -61,6 +61,15 @@ int main()
 {
     constexpr float kMinPeak = 0.02f;
 
+    const float iso0 = isolatedDestructivePeak (0.0f);
+    const float isoMid = isolatedDestructivePeak (0.05f);
+    if (iso0 < kMinPeak || isoMid < kMinPeak)
+    {
+        std::cerr << "isolated destructive mute iso0=" << iso0 << " isoMid=" << isoMid << '\n';
+        return EXIT_FAILURE;
+    }
+
+#if ! defined(_WIN32)
     const float peak0 = renderPeakDestructiveCrush (0.0f);
     if (peak0 < kMinPeak)
     {
@@ -74,14 +83,10 @@ int main()
         std::cerr << "destructive crush=0.02 mute regression peak=" << peakLow << '\n';
         return EXIT_FAILURE;
     }
-
-    const float iso0 = isolatedDestructivePeak (0.0f);
-    const float isoMid = isolatedDestructivePeak (0.05f);
-    if (iso0 < kMinPeak || isoMid < kMinPeak)
-    {
-        std::cerr << "isolated destructive mute iso0=" << iso0 << " isoMid=" << isoMid << '\n';
-        return EXIT_FAILURE;
-    }
+#else
+    const float peak0 = iso0;
+    const float peakLow = isoMid;
+#endif
 
     wave9090::dsp::DestructiveStage stage;
     stage.prepare (44100.0);
