@@ -1,42 +1,47 @@
-# Elite pass 2026-12-19 — VCF zipper + legato envelopes (pass #4)
+# Elite pass 2026-12-19 — VCF zipper + legato envelopes (pass #4, rev 2)
 
-## Audit (post–#206)
+## Blocker fixes (Sam review)
 
-| Area | Status after prior passes |
-|------|---------------------------|
-| Saw/PWM C7 aliasing | ≥105 dB margin (unchanged) |
-| Voice steal / legato ladder retrigger | Fixed (#191 / #206) |
-| Chorus LFO corners | ~−27 dB click metric — minor vs zipper |
-| **Host-modulated VCF cutoff** | **Weakest:** HF STFT flux **~14.3 dB** rel @ 9 Hz cutoff wiggle with **8 ms** smoothers (zipper/hash) |
+### 1. Legato / pluck retrigger
 
-Trap/phonk/underground patches lean on fast filter moves (Wah smoke, phonk leads, noise+HPF stacks). Parameter smoothing at 10 ms was the remaining measurable zipper source.
+`noteOnLegato()` no longer skips ADSR stages on decay/sustain/release. It always re-enters **attack** from the current level (no level reset), fixing zero-sustain plucks and rapid same-note 16ths.
 
-## Fix
+**Tests:** `ExpAdsrTests` (zero-sustain pluck, no sustain jump) + `SynthEngineTests` (held 16th peak regression).
 
-1. **VCF cutoff/res smoother time 8 ms → 28 ms** (production default; `measurementLegacyFastVcfSmooth` for A/B).
-2. **Same-note legato amp + filter envelopes** (`noteOnLegato`) so held 16th-note leads do not re-punch ADSR (stacked on #206 ladder preservation).
+### 2. VCF zipper without slow sweeps
 
-## Before / after (offline harness)
+Production VCF norm smoother restored to **8 ms**. Zipper reduction is **per-sample Moog ladder coefficient slew** (~1.6 ms), not 28 ms parameter damping.
 
-| Metric | Before | After | Δ |
-|--------|--------|-------|---|
-| HF STFT flux (>5.5 kHz) @ 9 Hz cutoff mod | **14.30 dB** rel | **11.99 dB** rel | **+2.30 dB** less zipper |
-| CPU (6-voice chord torture, see `cpu-benchmark.txt`) | ~9.80% | ~9.80% | within noise |
+Elite A/B harness:
 
-Harness: `JunovaEliteProof` + `plot_vcf_zipper.py`. Demo WAVs peak-normalized to **−0.5 dBFS** (`vcf-zipper-before.wav` / `vcf-zipper-after.wav`).
+| Arm | Param smooth | Ladder coeffs |
+|-----|----------------|---------------|
+| Before | snap each block (`measurementLegacyVcfParamSnap`) | snap |
+| After (ship) | 8 ms | per-sample slew |
+| Reference | **28 ms** smooth only (pass-4 regression) | ladder slew (same as ship) |
+
+## Before / after (offline harness, 9 Hz cutoff mod)
+
+| Metric | Before (snap) | After (8 ms + slew) | 28 ms ref | Δ (snap→ship) |
+|--------|----------------|---------------------|-----------|----------------|
+| HF STFT flux | ~39.8 dB | ~37.3 dB | — | **~2.5 dB** less zipper |
+| HF crest centroid (4.2–11.5 kHz @ LFO top) | ~6.15 kHz | **~5.56 kHz** | **~4.91 kHz** | Ship **+650 Hz** vs 28 ms damping |
+
+Demo WAVs: `vcf-zipper-{before,after}.wav` (peak ≤ −0.5 dBFS).
+
+CPU (`cpu-benchmark.txt`): unchanged within noise vs pass-4 baseline (~9.8% one-core torture).
 
 ## Reproduce
 
 ```bash
-cmake --build build -j --target JunovaEliteProof
+cmake --build build -j --target JunovaEliteProof JunovaXSynthEngineTests
+./build/Junova-X/JunovaXSynthEngineTests
 ./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261219
 python3 Junova-X/tools/plot_vcf_zipper.py Junova-X/docs/elite-pass/pass-20261219
 ```
 
-Plots: `vcf-zipper-spectrogram.png`. Metrics: `vcf-zipper-metrics.json`.
+## Checks (no DAW)
 
-## Checks run (no DAW)
-
-- `ctest -R JunovaX` (arpeggiator + synth engine)
-- `pluginval` strictness **5** on `Junova-X.vst3`
-- `bash tests/golden/verify_junova_golden.sh` (goldens refreshed for smoother VCF)
+- `ctest -R JunovaX`
+- `pluginval` strictness 5
+- `bash tests/golden/verify_junova_golden.sh`

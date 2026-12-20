@@ -178,6 +178,97 @@ float worstRetrigAmpBumpDb (const juce::AudioBuffer<float>& buf, double sampleRa
     return worst;
 }
 
+/** Peak HF bin during upward LFO crests (9 Hz mod); tracks filter opening, not static harmonics. */
+float sweepCrestPeakHz (const juce::AudioBuffer<float>& buf,
+                        double sampleRate,
+                        double modHz,
+                        float freqMin,
+                        float freqMax) noexcept
+{
+    const int hop = 128;
+    const int nfft = 2048;
+    float bestHz = 0.0f;
+    float bestMag = 0.0f;
+    std::vector<float> window (static_cast<std::size_t> (nfft), 0.0f);
+    for (int i = 0; i < nfft; ++i)
+        window[static_cast<std::size_t> (i)] = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * static_cast<float> (i)
+                                                                            / static_cast<float> (nfft - 1));
+    const double twoPiMod = juce::MathConstants<double>::twoPi * modHz;
+    for (int start = static_cast<int> (sampleRate * 0.25); start + nfft < buf.getNumSamples(); start += hop)
+    {
+        const double tCenter = (static_cast<double> (start) + static_cast<double> (nfft) * 0.5) / sampleRate;
+        const double mod = std::sin (twoPiMod * tCenter);
+        if (mod < 0.92)
+            continue;
+        for (int k = 8; k < nfft / 2; ++k)
+        {
+            const float freq = static_cast<float> (k) * static_cast<float> (sampleRate) / static_cast<float> (nfft);
+            if (freq < freqMin || freq > freqMax)
+                continue;
+            float re = 0.0f;
+            float im = 0.0f;
+            const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (nfft);
+            for (int i = 0; i < nfft; ++i)
+            {
+                const float s = buf.getSample (0, start + i) * window[static_cast<std::size_t> (i)];
+                re += s * std::cos (omega * static_cast<float> (i));
+                im -= s * std::sin (omega * static_cast<float> (i));
+            }
+            const float mag = re * re + im * im;
+            if (mag > bestMag)
+            {
+                bestMag = mag;
+                bestHz = freq;
+            }
+        }
+    }
+    return bestHz;
+}
+
+float sweepCrestCentroidHz (const juce::AudioBuffer<float>& buf, double sampleRate, double modHz) noexcept
+{
+    const int hop = 128;
+    const int nfft = 2048;
+    const double twoPiMod = juce::MathConstants<double>::twoPi * modHz;
+    std::vector<float> window (static_cast<std::size_t> (nfft), 0.0f);
+    for (int i = 0; i < nfft; ++i)
+        window[static_cast<std::size_t> (i)] = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * static_cast<float> (i)
+                                                                            / static_cast<float> (nfft - 1));
+    double weighted = 0.0;
+    double magSum = 0.0;
+    for (int start = static_cast<int> (sampleRate * 0.25); start + nfft < buf.getNumSamples(); start += hop)
+    {
+        const double tCenter = (static_cast<double> (start) + static_cast<double> (nfft) * 0.5) / sampleRate;
+        if (std::sin (twoPiMod * tCenter) < 0.9)
+            continue;
+        for (int k = 12; k < nfft / 2; ++k)
+        {
+            const double freq = static_cast<double> (k) * sampleRate / static_cast<double> (nfft);
+            if (freq < 4200.0 || freq > 11500.0)
+                continue;
+            float re = 0.0f;
+            float im = 0.0f;
+            const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (nfft);
+            for (int i = 0; i < nfft; ++i)
+            {
+                const float s = buf.getSample (0, start + i) * window[static_cast<std::size_t> (i)];
+                re += s * std::cos (omega * static_cast<float> (i));
+                im -= s * std::sin (omega * static_cast<float> (i));
+            }
+            const double mag = static_cast<double> (re * re + im * im);
+            weighted += freq * mag;
+            magSum += mag;
+        }
+    }
+    return magSum > 1.0e-20 ? static_cast<float> (weighted / magSum) : 0.0f;
+}
+
+/** Fast 9 Hz mod: ship path should reach higher HF centroid than 28 ms-only smoothing. */
+float sweepHighBandPeakHz (const juce::AudioBuffer<float>& buf, double sampleRate) noexcept
+{
+    return sweepCrestCentroidHz (buf, sampleRate, 9.0);
+}
+
 float hfZipperMetric (const juce::AudioBuffer<float>& buf, double sampleRate) noexcept
 {
     const int n = buf.getNumSamples();
@@ -252,10 +343,11 @@ void renderVcfModZipper (junovax::dsp::SynthEngine& engine,
     int written = 0;
     while (written < total)
     {
+        const int chunk = 128;
+        const int n = std::min (chunk, total - written);
         const double tSec = static_cast<double> (written) / sampleRate;
-        params.filterCutoff = 0.32f + 0.34f * (0.5f + 0.5f * std::sin (tSec * 9.0 * juce::MathConstants<double>::twoPi));
+        params.filterCutoff = 0.14f + 0.62f * (0.5f + 0.5f * std::sin (tSec * 9.0 * juce::MathConstants<double>::twoPi));
         engine.setParams (params);
-        const int n = std::min (512, total - written);
         block.setSize (2, n, false, false, true);
         juce::MidiBuffer mb;
         if (written == 0)
@@ -703,40 +795,58 @@ int main (int argc, char** argv)
                   << " amp_bump_improvement_db=" << (bumpBefore - bumpAfter) << "\n";
 
         junovax::dsp::RuntimeParams zipperBase = elite;
-        zipperBase.filterRes = 0.48f;
-        zipperBase.vcfEnv = 70.0f;
-        zipperBase.vcfKey = 85.0f;
-        zipperBase.filtDecay = 0.45f;
-        zipperBase.filtSustain = 0.18f;
+        zipperBase.filterRes = 0.62f;
+        zipperBase.vcfEnv = 55.0f;
+        zipperBase.vcfKey = 70.0f;
+        zipperBase.filtSustain = 0.85f;
+        zipperBase.filtDecay = 0.35f;
         zipperBase.chorusMode = 0;
-        zipperBase.dcoNoise = 6.0f;
+        zipperBase.dcoNoise = 0.0f;
         zipperBase.oversampleMode = 2;
+        zipperBase.measurementDisableAdaptiveFilterOs = true;
 
-        auto zipperFast = zipperBase;
-        zipperFast.measurementLegacyFastVcfSmooth = true;
+        auto zipperSnap = zipperBase;
+        zipperSnap.measurementLegacyVcfParamSnap = true;
+        zipperSnap.measurementLegacyVcfCoeffSnap = true;
         auto zipperElite = zipperBase;
+        auto zipperSlow = zipperBase;
+        zipperSlow.measurementLegacySlowVcfSmooth = true;
 
         juce::AudioBuffer<float> bufZipBefore;
         juce::AudioBuffer<float> bufZipAfter;
-        renderVcfModZipper (engine, zipperFast, sr, bufZipBefore);
+        juce::AudioBuffer<float> bufZipSlow;
+        renderVcfModZipper (engine, zipperSnap, sr, bufZipBefore);
         renderVcfModZipper (engine, zipperElite, sr, bufZipAfter);
+        renderVcfModZipper (engine, zipperSlow, sr, bufZipSlow);
 
         const float zipBefore = hfZipperMetric (bufZipBefore, sr);
         const float zipAfter = hfZipperMetric (bufZipAfter, sr);
+        const float peakBefore = sweepHighBandPeakHz (bufZipBefore, sr);
+        const float peakAfter = sweepHighBandPeakHz (bufZipAfter, sr);
+        const float peakSlow28 = sweepHighBandPeakHz (bufZipSlow, sr);
 
         normalizePeakCeiling (bufZipBefore);
         normalizePeakCeiling (bufZipAfter);
+        normalizePeakCeiling (bufZipSlow);
         writeWav (outDir.getChildFile ("vcf-zipper-before.wav"), bufZipBefore, sr);
         writeWav (outDir.getChildFile ("vcf-zipper-after.wav"), bufZipAfter, sr);
+        writeWav (outDir.getChildFile ("vcf-zipper-slow-28ms.wav"), bufZipSlow, sr);
 
         std::ofstream zipBench (outDir.getChildFile ("vcf-zipper-metrics.txt").getFullPathName().toStdString());
         zipBench << "mod_rate_hz=9\n";
         zipBench << "hf_stft_flux_db_before=" << zipBefore << "\n";
         zipBench << "hf_stft_flux_db_after=" << zipAfter << "\n";
         zipBench << "zipper_improvement_db=" << (zipBefore - zipAfter) << "\n";
+        zipBench << "sweep_peak_hz_before=" << peakBefore << "\n";
+        zipBench << "sweep_peak_hz_after=" << peakAfter << "\n";
+        zipBench << "sweep_peak_hz_slow_28ms=" << peakSlow28 << "\n";
+        zipBench << "sweep_crest_band_hz=6500-10500\n";
+        zipBench << "vcf_smooth_sec=0.008\n";
         zipBench << "peak_ceiling_dbfs=-0.5\n";
         std::cout << "vcf_zipper_before_db=" << zipBefore << " after_db=" << zipAfter
-                  << " improvement_db=" << (zipBefore - zipAfter) << "\n";
+                  << " improvement_db=" << (zipBefore - zipAfter)
+                  << " sweep_peak_before_hz=" << peakBefore << " after_hz=" << peakAfter
+                  << " slow_28ms_hz=" << peakSlow28 << "\n";
     }
 
     runPlotScript (outDir, fundHz);

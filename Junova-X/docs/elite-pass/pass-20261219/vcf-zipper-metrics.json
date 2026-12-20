@@ -1,6 +1,10 @@
 {
-  "hf_stft_flux_db_before": 14.295949092124916,
-  "hf_stft_flux_db_after": 11.991140525651133,
-  "zipper_improvement_db": 2.304808566473783,
+  "hf_stft_flux_db_before": 39.79983145803156,
+  "hf_stft_flux_db_after": 37.278160705296465,
+  "zipper_improvement_db": 2.5216707527350977,
+  "sweep_peak_hz_before": 6149.171881715848,
+  "sweep_peak_hz_after": 5561.523211418724,
+  "sweep_peak_hz_slow_28ms": 4909.206216035784,
+  "vcf_smooth_sec": 0.008,
   "sr": 44100
 }

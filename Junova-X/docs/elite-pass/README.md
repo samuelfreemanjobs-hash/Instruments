@@ -6,7 +6,7 @@ Offline renders and plots for measurable DSP quality (no DAW claims).
 
 | Area | Why chosen | Before | After |
 |------|------------|--------|-------|
-| **VCF cutoff/res zipper** | After #206 retrigger fix, **9 Hz host-style cutoff mod** still showed **~14.3 dB** HF STFT flux with 8 ms smoothers | `vcf-zipper-before.wav` | **28 ms** smoothers: **~12.0 dB** flux (`vcf-zipper-after.wav`), **+2.3 dB** less zipper |
+| **VCF cutoff/res zipper** | Block-rate param+coeff snap vs ship path | `vcf-zipper-before.wav` | **8 ms** + ladder coeff slew (`vcf-zipper-after.wav`); **28 ms-only** reference `vcf-zipper-slow-28ms.wav` — see `vcf-zipper-metrics.json` |
 
 Regenerate:
 

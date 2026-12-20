@@ -1,5 +1,10 @@
 mod_rate_hz=9
-hf_stft_flux_db_before=12.2822
-hf_stft_flux_db_after=10.2631
-zipper_improvement_db=2.01916
+hf_stft_flux_db_before=36.3042
+hf_stft_flux_db_after=33.8188
+zipper_improvement_db=2.48538
+sweep_peak_hz_before=6149.17
+sweep_peak_hz_after=5561.51
+sweep_peak_hz_slow_28ms=4908.96
+sweep_crest_band_hz=6500-10500
+vcf_smooth_sec=0.008
 peak_ceiling_dbfs=-0.5

@@ -1,5 +1,5 @@
 steal_onset_sec=3.3
-max_slew_vs_body_db_pr159_regression=-24.2231
-max_slew_vs_body_db_fixed=-26.4917
-max_slew_vs_body_db_legacy_v0=-26.4917
-slew_improvement_pr159_to_fixed_db=2.2686
+max_slew_vs_body_db_pr159_regression=-24.2253
+max_slew_vs_body_db_fixed=-26.4693
+max_slew_vs_body_db_legacy_v0=-26.4693
+slew_improvement_pr159_to_fixed_db=2.24399
