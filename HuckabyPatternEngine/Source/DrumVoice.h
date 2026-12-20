@@ -29,7 +29,9 @@ public:
         velocityGain = gain;
         isPlaying = (activeSample != nullptr && activeSample->lengthInSamples > 1);
         attackSamplesRemaining = isPlaying ? attackSampleCount : 0;
-        antiAliasState.fill(0.0f);
+        sourceFilterState.fill(0.0f);
+        lastFilteredSourceIndex = -1;
+        filteredRing.fill(0.0f);
     }
 
     void renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
@@ -50,10 +52,10 @@ public:
         const double phaseIncrement = (hostSampleRate > 0.0 && activeSample->sampleRate > 0.0)
                                           ? (activeSample->sampleRate / hostSampleRate)
                                           : 1.0;
-        const bool useAntiAlias = phaseIncrement > 1.02;
-        const float antiAliasCoeff = useAntiAlias
-                                         ? static_cast<float>(1.0 - std::exp(-juce::MathConstants<double>::twoPi
-                                                                               / juce::jmax(phaseIncrement, 1.02)))
+        const bool usePreAntiAlias = phaseIncrement > 1.02;
+        const double sourceSampleRate = activeSample->sampleRate > 0.0 ? activeSample->sampleRate : hostSampleRate;
+        const float preFilterCoeff = usePreAntiAlias
+                                         ? onePoleCoeffForCutoff((hostSampleRate * 0.5) / phaseIncrement, sourceSampleRate)
                                          : 0.0f;
 
         for (int i = 0; i < numSamples; ++i)
@@ -68,21 +70,22 @@ public:
 
             const double alpha = playbackPosition - static_cast<double>(currentIntPos);
 
+            if (usePreAntiAlias)
+                ensureFilteredThroughAllChannels(srcBuffer, numChannels, bufferLength, currentIntPos + 2, preFilterCoeff);
+
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 const float* channelData = srcBuffer.getReadPointer(ch);
-                const float interpolated = catmullRomAt(channelData, bufferLength, currentIntPos, alpha);
-                float sampleOut = interpolated;
-
-                if (useAntiAlias)
-                {
-                    float& state = antiAliasState[static_cast<size_t>(ch)];
-                    state += antiAliasCoeff * (interpolated - state);
-                    sampleOut = state;
-                }
+                const float interpolated = usePreAntiAlias
+                                               ? catmullRomFilteredAt(channelData,
+                                                                      bufferLength,
+                                                                      ch,
+                                                                      currentIntPos,
+                                                                      alpha)
+                                               : catmullRomAt(channelData, bufferLength, currentIntPos, alpha);
 
                 const float env = attackGainForSample() * releaseGainForPosition(currentIntPos, bufferLength);
-                outputBuffer.addSample(ch, startSample + i, sampleOut * velocityGain * env);
+                outputBuffer.addSample(ch, startSample + i, interpolated * velocityGain * env);
             }
 
             if (attackSamplesRemaining > 0)
@@ -95,9 +98,65 @@ public:
     bool isActive() const noexcept { return isPlaying; }
 
 private:
+    static constexpr int kFilterRingSize = 8;
+
+    static float onePoleCoeffForCutoff(double cutoffHz, double sampleRate) noexcept
+    {
+        const double nyquist = sampleRate * 0.5;
+        const double fc = juce::jlimit(20.0, nyquist * 0.98, cutoffHz);
+        return static_cast<float>(1.0 - std::exp(-juce::MathConstants<double>::twoPi * fc / sampleRate));
+    }
+
     static float readClamped(const float* data, int length, int index) noexcept
     {
         return data[juce::jlimit(0, length - 1, index)];
+    }
+
+    void ensureFilteredThroughAllChannels(const juce::AudioBuffer<float>& src,
+                                          int numChannels,
+                                          int length,
+                                          int maxSourceIndex,
+                                          float coeff) noexcept
+    {
+        const int target = juce::jmin(maxSourceIndex, length - 1);
+        while (lastFilteredSourceIndex < target)
+        {
+            ++lastFilteredSourceIndex;
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                const float* data = src.getReadPointer(ch);
+                const float in = readClamped(data, length, lastFilteredSourceIndex);
+                float& state = sourceFilterState[static_cast<size_t>(ch)];
+                state += coeff * (in - state);
+                const auto ringIndex = static_cast<size_t>(lastFilteredSourceIndex & (kFilterRingSize - 1));
+                filteredRing[static_cast<size_t>(ch) * kFilterRingSize + ringIndex] = state;
+            }
+        }
+    }
+
+    float filteredAt(int channel, int sourceIndex) const noexcept
+    {
+        const auto ringIndex = static_cast<size_t>(sourceIndex & (kFilterRingSize - 1));
+        return filteredRing[static_cast<size_t>(channel) * kFilterRingSize + ringIndex];
+    }
+
+    float catmullRomFilteredAt(const float* data,
+                               int length,
+                               int channel,
+                               int position,
+                               double alpha) noexcept
+    {
+        juce::ignoreUnused(data, length);
+        const float y0 = filteredAt(channel, position - 1);
+        const float y1 = filteredAt(channel, position);
+        const float y2 = filteredAt(channel, position + 1);
+        const float y3 = filteredAt(channel, position + 2);
+
+        const float t = static_cast<float>(alpha);
+        const float a = -0.5f * y0 + 1.5f * y1 - 1.5f * y2 + 0.5f * y3;
+        const float b = y0 - 2.5f * y1 + 2.0f * y2 - 0.5f * y3;
+        const float c = -0.5f * y0 + 0.5f * y2;
+        return ((a * t + b) * t + c) * t + y1;
     }
 
     static float catmullRomAt(const float* data, int length, int position, double alpha) noexcept
@@ -142,7 +201,9 @@ private:
     int attackSampleCount { 96 };
     int attackSamplesRemaining { 0 };
     int releaseSampleCount { 36 };
-    std::array<float, 2> antiAliasState {};
+    int lastFilteredSourceIndex { -1 };
+    std::array<float, 2> sourceFilterState {};
+    std::array<float, 2 * kFilterRingSize> filteredRing {};
 };
 
 } // namespace huckaby

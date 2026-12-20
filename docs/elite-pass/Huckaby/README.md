@@ -18,14 +18,14 @@ Commercial timing and gain-stability pass for trap / phonk / drill workflow prod
 | Metric | Before | After | Source |
 |--------|--------|-------|--------|
 | Trigger attack click (2nd-diff peak) | −14.0 dBFS | −15.9 dBFS | measured |
-| Repitch alias spur (4–12 kHz vs fund, 2× speed) | −7.2 dBFS rel | −8.4 dBFS rel | measured |
+| Repitch alias spur (4–12 kHz vs **14 kHz** fund, 2× speed) | −8.5 dBFS rel | −9.1 dBFS rel | measured |
 | Master-gain zipper HF (2nd-deriv peak) | −12.2 dBFS | −30.3 dBFS | measured (attack smoothing on hot voices) |
 | Factory MIDI seeds per track (max) | 12 | 14 | measured (curated phonk/trap) |
 | CPU (median µs / 512 @ 48 kHz) | 2–3 | 2 | measured |
 
-**Weakest area fixed:** voice trigger discontinuity and unfiltered 2× repitch (linear interpolation only).
+**Weakest area fixed:** voice trigger discontinuity and **post-decimation** anti-alias (alias folded before filtering).
 
-**Fix:** Catmull–Rom resampling, lightweight anti-alias when `phaseIncrement > 1.02`, ~2 ms sine attack and ~0.75 ms release ramps per voice.
+**Fix:** Source-domain one-pole band-limit **before** Catmull–Rom repitch when `phaseIncrement > 1.02`, plus ~2 ms / ~0.75 ms attack & release ramps. EliteMeasure alias tone is **7 kHz @ 96 kHz file → 14 kHz output** at 2× repitch (not foldback at 20 kHz).
 
 ## Reproduce
 

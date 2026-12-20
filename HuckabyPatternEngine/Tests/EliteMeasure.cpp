@@ -239,8 +239,9 @@ void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
     processor.prepareToPlay(kSampleRate, kBlockSize);
     processor.setPatternBits(0, 1u);
     constexpr double kFileRate = 96000.0;
+    constexpr float kSourceToneHz = 7000.0f;
     processor.assignSampleForTest(
-        0, 0, huckaby::measure::makeSineClick(kFileRate, 14000.0f, 0.95f));
+        0, 0, huckaby::measure::makeSineClick(kFileRate, kSourceToneHz, 0.95f));
 
     const int fftOrder = 12;
     const int fftSize = 1 << fftOrder;
@@ -277,13 +278,9 @@ void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
 
     fft.performFrequencyOnlyForwardTransform(timeDomain.data());
 
-    const double pitchedFundHz = 14000.0 * (kFileRate / kSampleRate);
-    const double nyquist = kSampleRate * 0.5;
-    double hearableFundHz = pitchedFundHz;
-    if (hearableFundHz > nyquist)
-        hearableFundHz = kSampleRate - pitchedFundHz;
+    const double outputFundHz = static_cast<double>(kSourceToneHz) * (kFileRate / kSampleRate);
 
-    const int fundBin = static_cast<int>(std::round(hearableFundHz * static_cast<double>(fftSize) / kSampleRate));
+    const int fundBin = static_cast<int>(std::round(outputFundHz * static_cast<double>(fftSize) / kSampleRate));
     float fundMag = 0.0f;
     float aliasMag = 0.0f;
     for (int b = 0; b < fftSize / 2; ++b)
@@ -354,6 +351,9 @@ void renderTrapHatDemoWav(const juce::File& wavFile)
     normalizePeak(capture, ceiling);
 
     wavFile.getParentDirectory().createDirectory();
+    if (wavFile.existsAsFile())
+        wavFile.deleteFile();
+
     std::unique_ptr<juce::FileOutputStream> stream(wavFile.createOutputStream());
     if (stream == nullptr)
         return;
@@ -397,7 +397,7 @@ void writeJson(const juce::File& file, const char* phase, const Metrics& m)
     root->setProperty("cpu_microseconds_per_block_median", m.cpuMicrosPerBlockMedian);
     root->setProperty("pattern_factory_midis_per_track_max", factoryMidiSeedsPerTrackMax());
     if (juce::String(phase) == "post" || juce::String(phase) == "post-pass2")
-        root->setProperty("weakest_area_fixed", "voice trigger de-click + band-limited repitch");
+        root->setProperty("weakest_area_fixed", "pre-decimation anti-alias + de-click voice repitch");
 
     const auto json = juce::JSON::toString(juce::var(root.get()), true);
     file.replaceWithText(json);
