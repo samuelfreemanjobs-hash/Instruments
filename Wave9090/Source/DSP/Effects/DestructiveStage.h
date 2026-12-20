@@ -29,6 +29,7 @@ public:
         dezipFrom_ = 0.0f;
         dezipTo_ = 0.0f;
         initialized_ = false;
+        holdDezipEnabled_ = false;
     }
 
     float process (float input, float driveNorm, float crushNorm, bool destructive) noexcept
@@ -52,13 +53,26 @@ public:
         }
 
         const int holdSamples = 1 + static_cast<int> (crushNorm * 24.0f);
+        const bool useHoldDezip = holdSamples > 1 && dezipLen_ > 1;
+
+        if (useHoldDezip != holdDezipEnabled_)
+        {
+            holdDezipEnabled_ = useHoldDezip;
+            dezipRemain_ = 0;
+            heldOut_ = crushed;
+        }
+
         if (++holdCounter_ >= holdSamples)
         {
             holdCounter_ = 0;
-            beginDezip (crushed);
+            if (useHoldDezip)
+                beginDezip (crushed);
+            else
+                heldOut_ = crushed;
         }
 
-        advanceDezip();
+        if (useHoldDezip)
+            advanceDezip();
 
         const float postHz = 3800.0f + (1.0f - crushNorm) * 6200.0f;
         const float postCoef = std::exp (-2.0f * 3.14159265f * postHz / static_cast<float> (sampleRate_));
@@ -113,6 +127,7 @@ private:
     float postHoldState_ = 0.0f;
     std::uint32_t ditherRng_ = 0x9090u;
     bool initialized_ = false;
+    bool holdDezipEnabled_ = false;
 };
 
 } // namespace wave9090::dsp

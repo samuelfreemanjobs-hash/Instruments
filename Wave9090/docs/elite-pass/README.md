@@ -29,8 +29,8 @@ python3 Wave9090/Tests/plot_destruct_aliasing.py
 | `audio/c8-morph-before.wav` | Legacy full-band morph @ C8, peak −0.5 dBFS |
 | `audio/c8-morph-after.wav` | FFT mip morph @ C8, peak −0.5 dBFS |
 | `audio/c2-unison-phonk-after.wav` | Engine render, detuned unison @ C2, peak −0.5 dBFS |
-| `wave9090-destruct-aliasing-report.txt` | Phonk 808 destructive inharmonic suppression (offline) |
-| `wave9090-destruct-aliasing-spectrum.png` | Destructive chain FFT before vs after |
+| `wave9090-destruct-aliasing-report.txt` | Phonk 808 VoiceManager A/B HF-alias metrics (offline) |
+| `wave9090-destruct-aliasing-spectrum.png` | Destructive chain FFT (from `/opt/cursor/artifacts` CSVs at measure time) |
 | `audio/phonk-808-destruct-before.wav` | Memphis-style 808 destruct (PR #202 path), peak −0.5 dBFS |
 | `audio/phonk-808-destruct-after.wav` | Pass 4 destructive anti-alias render, peak −0.5 dBFS |
 

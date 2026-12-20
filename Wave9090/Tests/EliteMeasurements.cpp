@@ -662,26 +662,13 @@ int main()
     }
 
     constexpr int kPhonkSamples = 1 << 17;
-    const auto phonkBefore = wave9090::test::renderPhonk808DestructChain<wave9090::test::pr202::DestructiveStage,
-                                                                       wave9090::test::pr202::Oversampler2x> (
-        bank, sr, kPhonkSamples, true);
-    wave9090::engine::VoiceManager phonkEngine;
-    phonkEngine.prepare (sr);
-    phonkEngine.setParams (wave9090::test::makePhonk808Params());
-    phonkEngine.noteOn (36, 0.95f);
-    std::vector<float> phonkEngineL (static_cast<std::size_t> (kPhonkSamples), 0.0f);
-    std::vector<float> phonkEngineR (phonkEngineL.size(), 0.0f);
-    phonkEngine.render (phonkEngineL.data(), phonkEngineR.data(), kPhonkSamples);
-    std::vector<float> phonkAfter (phonkEngineL.size());
-    for (std::size_t i = 0; i < phonkAfter.size(); ++i)
-        phonkAfter[i] = 0.5f * (phonkEngineL[i] + phonkEngineR[i]);
+    const auto phonkBefore = wave9090::test::renderPhonk808VoiceManager<wave9090::test::Pr202VoiceManager> (sr, kPhonkSamples);
+    const auto phonkAfter = wave9090::test::renderPhonk808VoiceManager<wave9090::engine::VoiceManager> (sr, kPhonkSamples);
 
     const double phonkFundHz = static_cast<double> (midiToHz (36));
     const double phonkAliasBefore = measureHighBandAliasPeakDb (phonkBefore, sr, phonkFundHz);
     const double phonkAliasAfter = measureHighBandAliasPeakDb (phonkAfter, sr, phonkFundHz);
 
-    writeFftCsv (repoEvidenceDir + "/wave9090-destruct-aliasing-before.csv", phonkBefore, sr);
-    writeFftCsv (repoEvidenceDir + "/wave9090-destruct-aliasing-after.csv", phonkAfter, sr);
     writeFftCsv (outDir + "/wave9090-destruct-aliasing-before.csv", phonkBefore, sr);
     writeFftCsv (outDir + "/wave9090-destruct-aliasing-after.csv", phonkAfter, sr);
 
@@ -702,7 +689,7 @@ int main()
         destructRepo << line;
         std::cout << line;
     };
-    destructLine ("# WAVE-9090 elite pass 4 — destructive 808 chain (PR #202 baseline vs VoiceManager)\n");
+    destructLine ("# WAVE-9090 elite pass 4 — phonk 808 VoiceManager A/B (same chain; PR #202 destruct/OS vs pass 4)\n");
     destructLine ("PHONK_BEFORE hf_alias_peak_vs_fund_dB=" + std::to_string (phonkAliasBefore) + '\n');
     destructLine ("PHONK_AFTER hf_alias_peak_vs_fund_dB=" + std::to_string (phonkAliasAfter) + '\n');
     destructLine ("delta_hf_alias_dB=" + std::to_string (phonkAliasAfter - phonkAliasBefore) + " (negative is better)\n");
