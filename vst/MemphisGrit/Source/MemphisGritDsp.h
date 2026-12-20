@@ -6,7 +6,7 @@
  *   DRY ─────────────────────────────────────────┐
  *                                                 ├── MIX → OUTPUT trim → ceiling
  *   WET  → mid emphasis → 4× OS tanh drive → bit crush → lo-fi LP → sample-hold decimation
- *        (4-sample crossfade when the hold stage latches a new plateau — de-clicks lo-fi edges)
+ *        (4-sample hold crossfade; drive / lo-fi / mid applied per host sample on wet path)
  */
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
@@ -39,8 +39,7 @@ private:
   static int holdInterval(float lofiNorm) noexcept;
   static float applyMidGrit(float x, float midNorm) noexcept;
 
-  void runLinearFrontEnd(float* samples, int numSamples, float mid, int channel) noexcept;
-  void runPostDecimation(float* samples, int numSamples, float lofi, int channel) noexcept;
+  void runPostDecimationSample(float& sample, float lofi, int channel) noexcept;
 
   juce::AudioBuffer<float> dryBuffer_;
   juce::AudioBuffer<float> wetBuffer_;
@@ -71,4 +70,9 @@ private:
   std::vector<int> holdXfadeLeft_;
   std::vector<float> holdXfadeFrom_;
   static constexpr int kHoldCrossfadeSamples = 4;
+  static constexpr size_t kOsFactor = 4;
+
+  std::vector<float> wetDriveStep_;
+  std::vector<float> wetLofiStep_;
+  std::vector<float> wetMidStep_;
 };

@@ -1,0 +1,17 @@
+{
+  "sample_rate": 48000,
+  "before": {
+    "drive_sweep_deriv_rms_dbfs": -65.17006441672662,
+    "drive_sweep_max_step_dbfs": -11.028522842393658,
+    "drive_sweep_block_edge_max_dbfs": -11.051198951358504,
+    "drive_sweep_block_edge_rms_dbfs": -26.46891540047667
+  },
+  "after": {
+    "drive_sweep_deriv_rms_dbfs": -65.17087402260627,
+    "drive_sweep_max_step_dbfs": -11.028522842393658,
+    "drive_sweep_block_edge_max_dbfs": -11.337805457015095,
+    "drive_sweep_block_edge_rms_dbfs": -27.13422806925223
+  },
+  "delta_deriv_rms_db": -0.0008096058796525085,
+  "delta_block_edge_max_db": -0.2866065056565912
+}
