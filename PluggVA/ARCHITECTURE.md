@@ -40,7 +40,7 @@ Parameters: JUCE APVTS (`Parameters/ParameterIds.h`).
 | `Source/Engine/VoiceManager.*` | Voice allocation |
 | `Source/Engine/Voice.*` | Per-voice VA chain |
 | `Source/DSP/PolyBlepOscillator.h` | Band-limited analog waves |
-| `Source/DSP/ZdfLowpass.h` | Ladder-style LP |
+| `Source/DSP/ZdfLowpass.h` | TPT SVF lowpass (pass #4 tracking) + pass #3 A/B helpers |
 | `Source/Presets/FactoryPresets.*` | Genre factory programs |
 | `Source/UI/PluginEditor.*` | Dark editor |
 

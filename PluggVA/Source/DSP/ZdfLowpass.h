@@ -30,9 +30,9 @@ public:
 
     float process (float input, float cutoffNorm, float resonanceNorm) noexcept
     {
-        return processInternal (input, cutoffNorm, resonanceNorm, coefficientSlew_,
-                                cutoffState_, resonanceState_, ic1eq_, ic2eq_,
-                                false, sampleRate_, cutoffSlewCoeff_);
+        return processTptTracked (input, cutoffNorm, resonanceNorm, coefficientSlew_,
+                                  cutoffState_, resonanceState_, ic1eq_, ic2eq_,
+                                  sampleRate_, cutoffSlewCoeff_);
     }
 
     /** Pre–elite hand-rolled ZDF with heavy tanh in the feedback path. */
@@ -42,17 +42,70 @@ public:
         float cState = cutoffNorm;
         float rState = resonanceNorm;
         const float coef = 1.0f - std::exp (-1.0f / (0.0035f * static_cast<float> (sampleRate)));
-        return processInternal (input, cutoffNorm, resonanceNorm, false, cState, rState, ic1eq, ic2eq,
-                                true, sampleRate, coef);
+        return processPass3EliteInternal (input, cutoffNorm, resonanceNorm, false, cState, rState, ic1eq, ic2eq,
+                                        true, sampleRate, coef);
+    }
+
+    /** Pass #3 elite path (pre–pass-4 resonance tracking) for offline A/B. */
+    static float pass3EliteProcess (float input, float cutoffNorm, float resonanceNorm,
+                                  double sampleRate, float& ic1eq, float& ic2eq) noexcept
+    {
+        float cState = cutoffNorm;
+        float rState = resonanceNorm;
+        const float coef = 1.0f - std::exp (-1.0f / (0.0035f * static_cast<float> (sampleRate)));
+        return processPass3EliteInternal (input, cutoffNorm, resonanceNorm, false, cState, rState, ic1eq, ic2eq,
+                                          false, sampleRate, coef);
     }
 
 private:
-    static float processInternal (float input, float cutoffNorm, float resonanceNorm,
+    static float mapNormToQ (float resonanceNorm) noexcept
+    {
+        resonanceNorm = std::clamp (resonanceNorm, 0.0f, 1.0f);
+        const float shaped = resonanceNorm * resonanceNorm * resonanceNorm;
+        return 0.52f + shaped * 96.0f;
+    }
+
+    /** JUCE / Cytomic TPT SVF — lowpass output with accurate resonance frequency. */
+    static float processTptTracked (float input, float cutoffNorm, float resonanceNorm,
                                   bool slew, float& cState, float& rState,
-                                  float& ic1eq, float& ic2eq,
-                                  bool legacyFeedback,
+                                  float& s1, float& s2,
                                   double sampleRate,
                                   float slewCoeff) noexcept
+    {
+        cutoffNorm = std::clamp (cutoffNorm, 0.0f, 1.0f);
+        resonanceNorm = std::clamp (resonanceNorm, 0.0f, 1.0f);
+
+        if (slew)
+        {
+            cState += (cutoffNorm - cState) * slewCoeff;
+            rState += (resonanceNorm - rState) * slewCoeff;
+        }
+        else
+        {
+            cState = cutoffNorm;
+            rState = resonanceNorm;
+        }
+
+        const float fcHz = 20.0f + std::pow (cState, 2.2f) * 19800.0f;
+        const float g = std::tan (3.14159265f * fcHz / static_cast<float> (sampleRate));
+        const float R2 = 1.0f / mapNormToQ (rState);
+        const float h = 1.0f / (1.0f + R2 * g + g * g);
+
+        const float yHP = h * (input - s1 * (g + R2) - s2);
+        const float yBP = yHP * g + s1;
+        s1 = yHP * g + yBP;
+        const float yLP = yBP * g + s2;
+        s2 = yBP * g + yLP;
+
+        return yLP;
+    }
+
+    static float processPass3EliteInternal (float input, float cutoffNorm, float resonanceNorm,
+                                          bool slew, float& cState, float& rState,
+                                          float& ic1eq, float& ic2eq,
+                                          bool legacyFeedback,
+                                          double sampleRate,
+                                          float slewCoeff) noexcept
     {
         cutoffNorm = std::clamp (cutoffNorm, 0.0f, 1.0f);
         resonanceNorm = std::clamp (resonanceNorm, 0.0f, 1.0f);

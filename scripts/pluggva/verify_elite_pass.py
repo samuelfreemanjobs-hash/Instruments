@@ -63,9 +63,15 @@ def main() -> int:
 
     mean_delta = float(metrics.get("drive_matrix_mean_delta_db", 0.0))
     median_delta = float(metrics.get("drive_matrix_median_delta_db", 0.0))
-    filter_legacy = float(metrics.get("filter_self_osc_freq_error_pct_legacy", 100.0))
+    filter_pass3 = float(
+        metrics.get(
+            "filter_self_osc_freq_error_pct_pass3",
+            metrics.get("filter_self_osc_freq_error_pct_legacy", 100.0),
+        )
+    )
     filter_elite = float(metrics.get("filter_self_osc_freq_error_pct_elite", 100.0))
     pass3_delta = float(metrics.get("pass3_primary_improvement_delta_db", 0.0))
+    pass4_delta = float(metrics.get("pass4_primary_improvement_delta_pct", 0.0))
 
     if median_delta < -0.25:
         print(f"FAIL drive matrix median delta {median_delta:.2f} dB", file=sys.stderr)
@@ -78,9 +84,16 @@ def main() -> int:
         )
         return 1
 
-    if filter_elite > 10.0 or filter_elite > filter_legacy + 0.35:
+    if pass4_delta < 1.0:
         print(
-            f"FAIL filter self-osc error legacy={filter_legacy:.1f}% elite={filter_elite:.1f}%",
+            f"FAIL pass4 resonance tracking delta {pass4_delta:.2f} pct points (need >= 1.0)",
+            file=sys.stderr,
+        )
+        return 1
+
+    if filter_elite > 10.0 or filter_elite > filter_pass3 - 0.35:
+        print(
+            f"FAIL filter self-osc error pass3={filter_pass3:.1f}% elite={filter_elite:.1f}%",
             file=sys.stderr,
         )
         return 1
@@ -102,6 +115,8 @@ def main() -> int:
         ELITE / "demo_after_filterzip_pluck_C4_mono.wav",
         ELITE / "demo_before_cutoff_step_zipper_mono.wav",
         ELITE / "demo_after_cutoff_step_zipper_mono.wav",
+        ELITE / "demo_before_filter_selfosc_pass3_mono.wav",
+        ELITE / "demo_after_filter_selfosc_tpt_mono.wav",
     ]:
         if not wav.exists():
             print(f"missing {wav}", file=sys.stderr)
@@ -117,6 +132,7 @@ def main() -> int:
         ELITE / "spectrum_drive_before_after.png",
         ELITE / "spectrum_filterzip_before_after.png",
         ELITE / "spectrum_cutoff_step_zipper_before_after.png",
+        ELITE / "spectrum_filter_selfosc_before_after.png",
     ]:
         if not png.exists():
             print(f"missing {png}", file=sys.stderr)
@@ -126,7 +142,7 @@ def main() -> int:
     hygiene_delta = float(metrics.get("note_on_hygiene_delta_db", 0.0))
     print(
         f"ok drive matrix mean {mean_delta:.2f} dB median {median_delta:.2f} dB; "
-        f"filter self-osc {filter_legacy:.1f}% -> {filter_elite:.1f}%; "
+        f"filter self-osc {filter_pass3:.1f}% -> {filter_elite:.1f}% (pass4 +{pass4_delta:.1f} pct-pts); "
         f"pass3 voice steal delta {steal_delta:.1f} dB, note-on hygiene delta {hygiene_delta:.1f} dB"
     )
     return 0

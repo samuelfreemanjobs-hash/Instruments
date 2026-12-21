@@ -136,6 +136,18 @@ def main() -> None:
             "Block-edge jump",
             (80, 12000),
         ),
+        (
+            "spectrum_filter_selfosc_before_after.png",
+            ELITE_DIR / "demo_before_filter_selfosc_pass3_mono.wav",
+            ELITE_DIR / "demo_after_filter_selfosc_tpt_mono.wav",
+            "Before (pass #3 ZDF feedback)",
+            "After (TPT SVF resonance tracking)",
+            "Plugg VA — high-res self-osc (cutoff 0.82, res 0.95)",
+            "filter_self_osc_freq_error_pct_pass3",
+            "filter_self_osc_freq_error_pct_elite",
+            "Self-osc freq error (%)",
+            (200, 18000),
+        ),
     ]
 
     metrics: dict = {}
@@ -205,11 +217,15 @@ def main() -> None:
         axes[1].grid(True, alpha=0.25)
 
         if key_b in metrics and key_a in metrics:
-            delta_key = "cutoff_step_zipper_delta_db" if "cutoff_step" in fname else "filter_env_zipper_hf_band_delta_db"
-            if delta_key in metrics and ("filterzip" in fname or "cutoff_step" in fname):
-                txt = f"{metric_label}: delta {metrics[delta_key]:.1f} dB HF (smoothed lower)"
+            if "filter_selfosc" in fname and "filter_resonance_tracking_delta_pct" in metrics:
+                delta = metrics["filter_resonance_tracking_delta_pct"]
+                txt = f"{metric_label}: {metrics[key_b]:.2f}% -> {metrics[key_a]:.2f}% (pass4 +{delta:.2f} pct-pts)"
+            elif "cutoff_step" in fname and "cutoff_step_zipper_delta_db" in metrics:
+                txt = f"{metric_label}: delta {metrics['cutoff_step_zipper_delta_db']:.1f} dB HF (smoothed lower)"
+            elif "filterzip" in fname and "filter_env_zipper_hf_band_delta_db" in metrics:
+                txt = f"{metric_label}: delta {metrics['filter_env_zipper_hf_band_delta_db']:.1f} dB HF (smoothed lower)"
             else:
-                txt = f"{metric_label}: {metrics[key_b]:.1f} → {metrics[key_a]:.1f}"
+                txt = f"{metric_label}: {metrics[key_b]:.1f} -> {metrics[key_a]:.1f}"
             axes[0].text(0.02, 0.02, txt, transform=axes[0].transAxes, fontsize=9, va="bottom")
         out = ELITE_DIR / fname
         fig.tight_layout()
