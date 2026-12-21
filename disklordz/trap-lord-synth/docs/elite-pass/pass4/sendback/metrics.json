@@ -1,0 +1,34 @@
+{
+  "sustain_frac": [
+    0.35,
+    0.55
+  ],
+  "highband_hz_min": 400.0,
+  "pairs": [
+    {
+      "name": "phonk_dist_808.wav",
+      "before": {
+        "path": "docs/elite-pass/pass4/sendback/before/phonk_dist_808.wav",
+        "peak_dbfs": -0.9531889469503785,
+        "click_onset_db": -30.550578525128564,
+        "highband_mean_db_sustain": -63.737900232000506,
+        "sustain_window_sec": [
+          0.7,
+          1.1
+        ]
+      },
+      "after": {
+        "path": "docs/elite-pass/pass4/sendback/after/phonk_dist_808.wav",
+        "peak_dbfs": -0.9526770591456363,
+        "click_onset_db": -30.573004373767994,
+        "highband_mean_db_sustain": -63.716227237740284,
+        "sustain_window_sec": [
+          0.7,
+          1.1
+        ]
+      },
+      "highband_delta_db": 0.0216729942602214,
+      "click_delta_db": -0.02242584863942909
+    }
+  ]
+}

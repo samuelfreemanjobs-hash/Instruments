@@ -178,6 +178,7 @@ void TrapLordSynthAudioProcessor::prepareToPlay (double sr, int block)
 
     hpStateL = hpStateR = hpPrevInL = hpPrevInR = 0.f;
     dirtCrushMix = 0.f;
+    dirtCrushLpL = dirtCrushLpR = 0.f;
 
     arpPhase = 0.;
     rotaryPhase = 0.;
@@ -354,6 +355,11 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
         const float mixSmoothCoef = currentRate > 0.
                                       ? 1.f - std::exp (-1.f / float (0.0025 * currentRate))
                                       : 1.f;
+        const float crushLpHz = juce::jlimit (650.f, float (currentRate * 0.22f),
+                                              float (currentRate * 0.08f) * (float (bits) / 6.f));
+        const float crushLpCoef = crushFadeIn
+                                      ? 0.f
+                                      : float (1. - std::exp (-juce::MathConstants<double>::twoPi * crushLpHz / currentRate));
         for (int i = 0; i < buffer.getNumSamples(); ++i)
         {
             float targetMix = 1.f;
@@ -375,7 +381,11 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
             {
                 auto* d = buffer.getWritePointer (ch);
                 const float dry = d[i];
-                const float crushed = std::round (dry * crush) / crush;
+                float& lp = ch == 0 ? dirtCrushLpL : dirtCrushLpR;
+                if (crushFadeIn && crushLpCoef > 0.f)
+                    lp += crushLpCoef * (dry - lp);
+                const float pre = (crushFadeIn && crushLpCoef > 0.f) ? lp : dry;
+                const float crushed = std::round (pre * crush) / crush;
                 d[i] = dry * (1.f - mix) + crushed * mix;
             }
         }

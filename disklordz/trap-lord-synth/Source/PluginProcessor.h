@@ -88,5 +88,7 @@ private:
     bool offlineActive = false;
     int dirtCrushFadeSamples = 0;
     float dirtCrushMix = 0.f;
+    float dirtCrushLpL = 0.f;
+    float dirtCrushLpR = 0.f;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TrapLordSynthAudioProcessor)
 };
