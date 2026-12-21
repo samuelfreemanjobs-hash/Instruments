@@ -1,6 +1,6 @@
 # WAVE-9090 elite sound pass evidence
 
-Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening. Pass 3 (stacked PR): **filter-envelope zipper** — stereo ZDF, coefficient slew, resonance smoothing. Pass 4 (stacked on #202): **destructive circuit anti-aliasing** — hold dezipper, pre-crush LP, improved 2× OS decimation, earlier quad-OS for phonk crush.
+Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening. Pass 3 (stacked PR): **filter-envelope zipper** — stereo ZDF, coefficient slew, resonance smoothing. Pass 4 (stacked on #202): **destructive circuit anti-aliasing** — hold dezipper (mute-safe), improved 2× OS decimation, tiered destructive OS; phonk metrics gate **2.5–16 kHz** and **6–18 kHz** non-harmonic peaks vs fundamental. Spectrum PNG plots the same harmonic-masked alias residual (not raw FFT).
 
 See also `wave9090-pluginval-investigation.txt` and `wave9090-filter-quality-report.txt`.
 
@@ -30,7 +30,7 @@ python3 Wave9090/Tests/plot_destruct_aliasing.py
 | `audio/c8-morph-after.wav` | FFT mip morph @ C8, peak −0.5 dBFS |
 | `audio/c2-unison-phonk-after.wav` | Engine render, detuned unison @ C2, peak −0.5 dBFS |
 | `wave9090-destruct-aliasing-report.txt` | Phonk 808 VoiceManager A/B HF-alias metrics (offline) |
-| `wave9090-destruct-aliasing-spectrum.png` | Destructive chain FFT (from `/opt/cursor/artifacts` CSVs at measure time) |
+| `wave9090-destruct-aliasing-spectrum.png` | Phonk 808 destructive alias residual (non-harmonic vs fund; CSVs under `/opt/cursor/artifacts` when measuring) |
 | `audio/phonk-808-destruct-before.wav` | Memphis-style 808 destruct (PR #202 path), peak −0.5 dBFS |
 | `audio/phonk-808-destruct-after.wav` | Pass 4 destructive anti-alias render, peak −0.5 dBFS |
 

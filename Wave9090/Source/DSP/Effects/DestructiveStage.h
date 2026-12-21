@@ -23,8 +23,6 @@ public:
         holdCounter_ = 0;
         heldOut_ = 0.0f;
         preCrushState_ = 0.0f;
-        postHoldState_ = 0.0f;
-        ditherRng_ = 0x9090u;
         dezipRemain_ = 0;
         dezipFrom_ = 0.0f;
         dezipTo_ = 0.0f;
@@ -39,12 +37,15 @@ public:
 
         crushNorm = std::clamp (crushNorm, 0.0f, 1.0f);
         const float driven = std::tanh (input * (1.0f + driveNorm * 8.0f));
-        const float crushLpHz = preCrushBaseHz_ - crushNorm * 7800.0f;
-        const float preCoef = std::exp (-2.0f * 3.14159265f * crushLpHz / static_cast<float> (sampleRate_));
-        preCrushState_ = preCoef * preCrushState_ + (1.0f - preCoef) * driven;
-        ditherRng_ = ditherRng_ * 1664525u + 1013904223u;
-        const float dither = (static_cast<float> (ditherRng_ & 0xffffu) / 32768.0f - 1.0f) * (0.8f / 255.0f);
-        const float crushed = quantize (preCrushState_ + dither, crushNorm);
+        float quantIn = driven;
+        if (crushNorm > 0.42f)
+        {
+            const float crushLpHz = preCrushBaseHz_ - crushNorm * 7800.0f;
+            const float preCoef = std::exp (-2.0f * 3.14159265f * crushLpHz / static_cast<float> (sampleRate_));
+            preCrushState_ = preCoef * preCrushState_ + (1.0f - preCoef) * driven;
+            quantIn = preCrushState_;
+        }
+        const float crushed = quantize (quantIn, crushNorm);
 
         if (! initialized_)
         {
@@ -74,10 +75,7 @@ public:
         if (useHoldDezip)
             advanceDezip();
 
-        const float postHz = 3800.0f + (1.0f - crushNorm) * 6200.0f;
-        const float postCoef = std::exp (-2.0f * 3.14159265f * postHz / static_cast<float> (sampleRate_));
-        postHoldState_ = postCoef * postHoldState_ + (1.0f - postCoef) * heldOut_;
-        return postHoldState_;
+        return heldOut_;
     }
 
 private:
@@ -124,8 +122,6 @@ private:
     float dezipTo_ = 0.0f;
     float preCrushState_ = 0.0f;
     float preCrushBaseHz_ = 11500.0f;
-    float postHoldState_ = 0.0f;
-    std::uint32_t ditherRng_ = 0x9090u;
     bool initialized_ = false;
     bool holdDezipEnabled_ = false;
 };
