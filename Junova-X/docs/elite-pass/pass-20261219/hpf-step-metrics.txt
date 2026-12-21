@@ -1,6 +1,6 @@
 hpf_step_sec=0.5
 hpf_mode_after=3
-max_slew_vs_body_db_before=-15.4751
-max_slew_vs_body_db_after=-13.4903
-slew_improvement_db=-1.98478
+max_slew_vs_body_db_before=-10.8366
+max_slew_vs_body_db_after=-10.9934
+slew_improvement_db=0.156761
 peak_ceiling_dbfs=-0.5

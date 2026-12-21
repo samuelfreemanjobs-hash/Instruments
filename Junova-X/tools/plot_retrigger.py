@@ -80,7 +80,10 @@ def main() -> int:
         metrics["worst_slew_vs_body_db_before"] = -120.0
         metrics["worst_slew_vs_body_db_after"] = -120.0
 
-    metrics["harness"] = "C4 legato 80 ms note-on retriggers (held), VCF res 0.55, 2× filter OS"
+    metrics["harness"] = (
+        "C4 zero-sustain pluck, 80 ms same-note retriggers — before: ladder reset + legacy legato skip; "
+        "after: preserved filter + full legato re-attack"
+    )
     (out_dir / "retrigger-metrics.json").write_text(json.dumps(metrics, indent=2) + "\n")
 
     worst_before = float(metrics.get("worst_slew_vs_body_db_before", 0))
@@ -100,20 +103,26 @@ def main() -> int:
     t_slew, slew_a = slew_series_db(before, sr, plot_onset, 8.0)
     _, slew_b = slew_series_db(after, sr, plot_onset, 8.0)
 
+    imp = worst_before - worst_after
+    amp_b = float(metrics.get("worst_amp_bump_db_before", 0))
+    amp_a = float(metrics.get("worst_amp_bump_db_after", 0))
+
     fig, axes = plt.subplots(3, 1, figsize=(12, 8), dpi=130)
-    axes[0].plot(t_wave, before[i0 : i0 + win_wave], color="#ff6b6b", linewidth=0.9, label="Before (ladder reset each retrigger)")
+    axes[0].plot(t_wave, before[i0 : i0 + win_wave], color="#ff6b6b", linewidth=0.9, label="Before (ladder reset + legacy legato skip)")
+    axes[0].plot(t_wave, after[i0 : i0 + win_wave], color="#4ecdc4", linewidth=0.9, alpha=0.85, label="After (preserve ladder + legato re-attack)")
     axes[0].set_ylabel("Amplitude (linear)")
     axes[0].set_xlabel("Time (ms from note onset)")
-    axes[0].set_title(f"Same-note 16th retrigger @ t = {plot_onset:.2f} s — waveform")
+    axes[0].set_title(f"Same-note 16th retrigger @ t = {plot_onset:.2f} s — overlaid waveforms")
     axes[0].grid(True, alpha=0.25)
     axes[0].legend(loc="upper right", fontsize=8)
 
-    axes[1].plot(t_wave, after[i0 : i0 + win_wave], color="#4ecdc4", linewidth=0.9, label="After (preserve ladder state)")
-    axes[1].set_ylabel("Amplitude (linear)")
+    diff = before[i0 : i0 + win_wave] - after[i0 : i0 + win_wave]
+    axes[1].plot(t_wave, diff, color="#9b59b6", linewidth=0.9, label="Before − after")
+    axes[1].set_ylabel("Δ amplitude")
     axes[1].set_xlabel("Time (ms from note onset)")
-    imp = worst_before - worst_after
     axes[1].set_title(
-        f"Fixed retrigger — worst slew {worst_after:.2f} dB vs before {worst_before:.2f} dB (Δ {imp:+.2f} dB smoother)"
+        f"Improvement — slew {worst_before:.2f} → {worst_after:.2f} dB (Δ {imp:+.2f} dB smoother); "
+        f"amp bump {amp_b:.2f} → {amp_a:.2f} dB"
     )
     axes[1].grid(True, alpha=0.25)
     axes[1].legend(loc="upper right", fontsize=8)
