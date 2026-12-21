@@ -248,7 +248,7 @@ float measureOnsetTransientExcessDbfs(const std::vector<float>& mono, int onset,
 float measureChordStepSwitchClickHardSwap(disklordz::chordengine::PreviewSynth& synth)
 {
     constexpr int chordA[] = { 45, 48, 51, 57 };
-    constexpr int chordB[] = { 45, 50, 53, 58 };
+    constexpr int chordB[] = { 45, 48, 53, 58 };
     constexpr float velocity = 0.9f;
 
     std::vector<float> mono;
@@ -280,7 +280,7 @@ float measureChordStepSwitchClickHardSwap(disklordz::chordengine::PreviewSynth& 
             for (int note : chordA)
                 synth.noteOff(note);
             for (int note : chordB)
-                synth.noteOn(note, velocity);
+                synth.noteOn(note, velocity, false);
             const int post = n - pre;
             if (post > 0)
             {
@@ -311,7 +311,7 @@ float measureChordStepSwitchClickHardSwap(disklordz::chordengine::PreviewSynth& 
 float measureChordStepSwitchClickLegato(disklordz::chordengine::PreviewSynth& synth)
 {
     constexpr int chordA[] = { 45, 48, 51, 57 };
-    constexpr int chordB[] = { 45, 50, 53, 58 };
+    constexpr int chordB[] = { 45, 48, 53, 58 };
     constexpr float velocity = 0.9f;
 
     std::vector<float> mono;

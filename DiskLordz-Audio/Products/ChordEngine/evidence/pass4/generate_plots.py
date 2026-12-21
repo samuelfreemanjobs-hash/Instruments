@@ -75,25 +75,25 @@ def click_bar(before: dict, after: dict, out: Path) -> None:
     plt.close(fig)
 
 
-def waveform_switch_overlay(evidence_dir: Path, out: Path) -> None:
-    """Overlay ~12 ms around chord step from trap demo (sustain region)."""
-    before = load_mono_wav(evidence_dir / "wavs/before/demo_trap_chord.wav")
-    after = load_mono_wav(evidence_dir / "wavs/after/demo_trap_chord.wav")
-    # Mid-file slice for visual difference in timbre (not switch-specific without dedicated wav)
-    start = min(len(before), len(after)) // 3
-    n = min(576, len(before) - start, len(after) - start)
-    t = np.arange(n) / 48000.0 * 1000.0
-    plt.figure(figsize=(9, 3.5))
-    plt.plot(t, before[start : start + n], linewidth=0.9, alpha=0.85, label="Before", color="#c44e52")
-    plt.plot(t, after[start : start + n], linewidth=0.9, alpha=0.85, label="After", color="#2d6cdf")
-    plt.xlabel("ms")
-    plt.ylabel("Amplitude")
-    plt.title("Trap chord sustain waveform (distinct traces)")
-    plt.legend()
-    plt.tight_layout()
+def switch_click_compare(before: dict, after: dict, out: Path) -> None:
+    """Legato vs hard on same pass — must differ after pass #4."""
+    fig, ax = plt.subplots(figsize=(6, 4))
+    labels = ["Hard swap\n(pass #3 behavior)", "Legato retarget\n(pass #4)"]
+    after_hard = after.get("chord_step_switch_click_dbfs_hard", -120.0)
+    after_leg = after.get("chord_step_switch_click_dbfs", -120.0)
+    before_leg = before.get("chord_step_switch_click_dbfs", -120.0)
+    x = [0, 1, 2]
+    vals = [before_leg, after_hard, after_leg]
+    colors = ["#c44e52", "#e8a87c", "#2d6cdf"]
+    ax.bar(x, vals, color=colors)
+    ax.set_xticks(x, ["Before\n(parent)", "After hard", "After legato"])
+    ax.set_ylabel("HP click peak (dBFS, lower is better)")
+    ax.set_title("Progression step switch — legato vs full retrigger")
+    ax.grid(True, axis="y", alpha=0.25)
+    fig.tight_layout()
     out.parent.mkdir(parents=True, exist_ok=True)
-    plt.savefig(out, dpi=120)
-    plt.close()
+    fig.savefig(out, dpi=120)
+    plt.close(fig)
 
 
 def main() -> None:
@@ -114,7 +114,7 @@ def main() -> None:
         d / "plots/spectrum_trap_chord_after.png",
         "Trap chord audition — after (pass #4 legato sequencer)",
     )
-    waveform_switch_overlay(d, d / "plots/waveform_trap_sustain_compare.png")
+    switch_click_compare(before, after, d / "plots/pass4_legato_vs_hard_switch.png")
 
 
 if __name__ == "__main__":

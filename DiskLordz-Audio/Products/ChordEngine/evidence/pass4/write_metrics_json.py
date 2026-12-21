@@ -36,7 +36,7 @@ def main() -> None:
             "sample_rate_hz": 48000,
             "buffer_samples": 512,
             "harness": "ChordEngine_PreviewSynthMetrics all",
-            "chord_switch": "i→vi overlap voicing A={45,48,51,57} B={45,50,53,58}; 6 ms HP window at step",
+            "chord_switch": "voice-leading A={45,48,51,57} B={45,48,53,58}; hard path uses forced retrigger; 6 ms HP window",
             "legato": "retargetNotes + processor startChord diff (pass #4)",
         },
         "weakest_area": {

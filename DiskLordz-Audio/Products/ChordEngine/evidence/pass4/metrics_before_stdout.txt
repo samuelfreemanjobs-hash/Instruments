@@ -12,4 +12,4 @@ hf_energy_ratio_db_trap_chord=-15.526
 hf_energy_ratio_db_midi84=-6.835
 chord_step_switch_click_dbfs=-13.248
 chord_step_switch_click_dbfs_hard=-13.248
-cpu_percent_8_voice=0.7070
+cpu_percent_8_voice=0.7115

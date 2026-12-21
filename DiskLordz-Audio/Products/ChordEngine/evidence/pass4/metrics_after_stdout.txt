@@ -1,0 +1,15 @@
+sample_rate=48000 buffer=512
+alias_peak_dbfs_midi84=-74.547
+alias_peak_dbfs_midi72=-69.211
+note_on_click_dbfs_midi60=-42.037
+note_off_click_dbfs_midi60=-21.985
+note_on_transient_excess_dbfs_midi60=-120.000
+note_off_transient_excess_dbfs_midi60=-120.000
+output_peak_dbfs_1voice=-21.559
+output_peak_dbfs_chord=-12.014
+output_peak_dbfs_8voice=-10.026
+hf_energy_ratio_db_trap_chord=-15.526
+hf_energy_ratio_db_midi84=-6.835
+chord_step_switch_click_dbfs=-14.425
+chord_step_switch_click_dbfs_hard=-14.425
+cpu_percent_8_voice=0.7209

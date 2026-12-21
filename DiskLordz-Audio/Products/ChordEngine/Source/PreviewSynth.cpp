@@ -81,22 +81,25 @@ void PreviewSynth::reset()
         v = {};
 }
 
-void PreviewSynth::noteOn(int midiNote, float velocity)
+void PreviewSynth::noteOn(int midiNote, float velocity, bool allowLegatoReuse)
 {
     const float vel = juce::jlimit(0.0f, 1.0f, velocity);
 
-    for (auto& existing : voices_)
+    if (allowLegatoReuse)
     {
-        if (!existing.active || existing.note != midiNote)
-            continue;
-
-        existing.targetAmp = vel;
-        if (existing.releasing)
+        for (auto& existing : voices_)
         {
-            existing.releasing = false;
-            existing.releaseRamp = 0.0f;
+            if (!existing.active || existing.note != midiNote)
+                continue;
+
+            existing.targetAmp = vel;
+            if (existing.releasing)
+            {
+                existing.releasing = false;
+                existing.releaseRamp = 0.0f;
+            }
+            return;
         }
-        return;
     }
 
     const int idx = allocateVoice(midiNote);

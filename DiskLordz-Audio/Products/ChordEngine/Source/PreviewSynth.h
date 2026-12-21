@@ -17,7 +17,7 @@ public:
     void prepare(double sampleRate);
     void reset();
 
-    void noteOn(int midiNote, float velocity);
+    void noteOn(int midiNote, float velocity, bool allowLegatoReuse = true);
     void noteOff(int midiNote);
     /** Legato progression step: release only departed notes; attack only newcomers. */
     void retargetNotes(const int* midiNotes, int count, float velocity);
