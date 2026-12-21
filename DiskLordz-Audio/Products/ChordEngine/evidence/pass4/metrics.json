@@ -8,7 +8,7 @@
     "sample_rate_hz": 48000,
     "buffer_samples": 512,
     "harness": "ChordEngine_PreviewSynthMetrics all",
-    "chord_switch": "i\u2192vi overlap voicing A={45,48,51,57} B={45,50,53,58}; 6 ms HP window at step",
+    "chord_switch": "voice-leading A={45,48,51,57} B={45,48,53,58}; hard path uses forced retrigger; 6 ms HP window",
     "legato": "retargetNotes + processor startChord diff (pass #4)"
   },
   "weakest_area": {
@@ -28,9 +28,9 @@
     "output_peak_dbfs_8voice": -10.026,
     "hf_energy_ratio_db_trap_chord": -15.526,
     "hf_energy_ratio_db_midi84": -6.835,
-    "chord_step_switch_click_dbfs": -13.248,
-    "chord_step_switch_click_dbfs_hard": -13.248,
-    "cpu_percent_8_voice": 0.7115
+    "chord_step_switch_click_dbfs": -13.068,
+    "chord_step_switch_click_dbfs_hard": -13.068,
+    "cpu_percent_8_voice": 0.7095
   },
   "after_this_pr": {
     "alias_peak_dbfs_midi84": -74.547,
@@ -44,16 +44,16 @@
     "output_peak_dbfs_8voice": -10.026,
     "hf_energy_ratio_db_trap_chord": -15.526,
     "hf_energy_ratio_db_midi84": -6.835,
-    "chord_step_switch_click_dbfs": -14.425,
-    "chord_step_switch_click_dbfs_hard": -14.425,
-    "cpu_percent_8_voice": 0.7209
+    "chord_step_switch_click_dbfs": -15.126,
+    "chord_step_switch_click_dbfs_hard": -13.068,
+    "cpu_percent_8_voice": 0.7015
   },
   "delta": {
     "alias_peak_dbfs_midi72": 0.0,
     "alias_peak_dbfs_midi84": 0.0,
-    "chord_step_switch_click_dbfs": -1.177,
-    "chord_step_switch_click_dbfs_hard": -1.177,
-    "cpu_percent_8_voice": 0.009,
+    "chord_step_switch_click_dbfs": -2.058,
+    "chord_step_switch_click_dbfs_hard": 0.0,
+    "cpu_percent_8_voice": -0.008,
     "hf_energy_ratio_db_midi84": 0.0,
     "hf_energy_ratio_db_trap_chord": 0.0,
     "note_off_click_dbfs_midi60": 0.0,
