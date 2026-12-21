@@ -17,15 +17,17 @@ Commercial timing and gain-stability pass for trap / phonk / drill workflow prod
 
 | Metric | Before | After | Source |
 |--------|--------|-------|--------|
-| Trigger attack click (2nd-diff peak) | −14.0 dBFS | −15.9 dBFS | measured |
-| Repitch alias spur (4–12 kHz vs **14 kHz** fund, 2× speed) | −8.5 dBFS rel | −9.1 dBFS rel | measured |
+| Trigger attack click (2nd-diff peak, vs **PR #181** linear voice) | −14.0 dBFS | −15.9 dBFS | measured |
+| Repitch foldback spur @ 7 kHz vs **14 kHz** fund (2×, HF probe) | −6.4 dBFS rel | −20.1 dBFS rel | measured |
 | Master-gain zipper HF (2nd-deriv peak) | −12.2 dBFS | −30.3 dBFS | measured (attack smoothing on hot voices) |
 | Factory MIDI seeds per track (max) | 12 | 14 | measured (curated phonk/trap) |
 | CPU (median µs / 512 @ 48 kHz) | 2–3 | 2 | measured |
 
 **Weakest area fixed:** voice trigger discontinuity and **post-decimation** anti-alias (alias folded before filtering).
 
-**Fix:** Source-domain one-pole band-limit **before** Catmull–Rom repitch when `phaseIncrement > 1.02`, plus ~2 ms / ~0.75 ms attack & release ramps. EliteMeasure alias tone is **7 kHz @ 96 kHz file → 14 kHz output** at 2× repitch (not foldback at 20 kHz).
+**Fix:** **191-tap Kaiser-windowed sinc FIR** in the source domain **before** Catmull–Rom repitch when `phaseIncrement > 1.02`, plus ~2 ms / ~0.75 ms attack & release ramps. `before-pass2` metrics come from **`cursor/huckaby-elite-pass-sound-0e6c` (PR #181) linear voice** via `scripts/huckaby_elite_pass_capture_pr181_before.sh`.
+
+**Alias harness:** 7 kHz + 20.5 kHz partial @ 96 kHz file → **14 kHz fund** and **7 kHz foldback** at 2× repitch; spur measured at the foldback bin.
 
 ## Reproduce
 

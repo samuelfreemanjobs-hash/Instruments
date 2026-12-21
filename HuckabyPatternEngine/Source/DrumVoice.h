@@ -2,11 +2,13 @@
 
 #include "SampleTypes.h"
 #include <JuceHeader.h>
+#include <array>
+#include <cmath>
 
 namespace huckaby
 {
 
-/** One-shot sample voice with de-click attack, soft tail, and band-limited repitch. */
+/** One-shot voice: de-click envelopes + Kaiser FIR band-limit before repitch interpolation. */
 class DrumVoice final
 {
 public:
@@ -29,9 +31,24 @@ public:
         velocityGain = gain;
         isPlaying = (activeSample != nullptr && activeSample->lengthInSamples > 1);
         attackSamplesRemaining = isPlaying ? attackSampleCount : 0;
-        sourceFilterState.fill(0.0f);
+
         lastFilteredSourceIndex = -1;
         filteredRing.fill(0.0f);
+        for (auto& chDelay : firDelay)
+            chDelay.fill(0.0f);
+
+        repitchFactor = 1.0;
+        usePreAntiAlias = false;
+        if (isPlaying && hostSampleRate > 0.0 && activeSample->sampleRate > 0.0)
+        {
+            repitchFactor = activeSample->sampleRate / hostSampleRate;
+            usePreAntiAlias = repitchFactor > 1.02;
+            if (usePreAntiAlias)
+            {
+                const double cutoffHz = (hostSampleRate * 0.5) / repitchFactor;
+                designKaiserLowpass(firTaps, activeSample->sampleRate, cutoffHz, 14.0);
+            }
+        }
     }
 
     void renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
@@ -49,14 +66,7 @@ public:
         const auto& srcBuffer = activeSample->buffer;
         const int numChannels = juce::jmin(outputBuffer.getNumChannels(), srcBuffer.getNumChannels());
 
-        const double phaseIncrement = (hostSampleRate > 0.0 && activeSample->sampleRate > 0.0)
-                                          ? (activeSample->sampleRate / hostSampleRate)
-                                          : 1.0;
-        const bool usePreAntiAlias = phaseIncrement > 1.02;
-        const double sourceSampleRate = activeSample->sampleRate > 0.0 ? activeSample->sampleRate : hostSampleRate;
-        const float preFilterCoeff = usePreAntiAlias
-                                         ? onePoleCoeffForCutoff((hostSampleRate * 0.5) / phaseIncrement, sourceSampleRate)
-                                         : 0.0f;
+        const double phaseIncrement = repitchFactor;
 
         for (int i = 0; i < numSamples; ++i)
         {
@@ -71,17 +81,13 @@ public:
             const double alpha = playbackPosition - static_cast<double>(currentIntPos);
 
             if (usePreAntiAlias)
-                ensureFilteredThroughAllChannels(srcBuffer, numChannels, bufferLength, currentIntPos + 2, preFilterCoeff);
+                ensureFilteredThroughAllChannels(srcBuffer, numChannels, bufferLength, currentIntPos + 2);
 
             for (int ch = 0; ch < numChannels; ++ch)
             {
                 const float* channelData = srcBuffer.getReadPointer(ch);
                 const float interpolated = usePreAntiAlias
-                                               ? catmullRomFilteredAt(channelData,
-                                                                      bufferLength,
-                                                                      ch,
-                                                                      currentIntPos,
-                                                                      alpha)
+                                               ? catmullRomFilteredAt(ch, currentIntPos, alpha)
                                                : catmullRomAt(channelData, bufferLength, currentIntPos, alpha);
 
                 const float env = attackGainForSample() * releaseGainForPosition(currentIntPos, bufferLength);
@@ -98,13 +104,56 @@ public:
     bool isActive() const noexcept { return isPlaying; }
 
 private:
-    static constexpr int kFilterRingSize = 8;
+    static constexpr int kFirLen = 191;
+    static constexpr int kFilterRingSize = 64;
 
-    static float onePoleCoeffForCutoff(double cutoffHz, double sampleRate) noexcept
+    static double besselI0(double x) noexcept
     {
+        double sum = 1.0;
+        double term = 1.0;
+        const double xHalf = x * 0.5;
+        for (int k = 1; k <= 24; ++k)
+        {
+            term *= (xHalf * xHalf) / static_cast<double>(k * k);
+            sum += term;
+        }
+
+        return sum;
+    }
+
+    static void designKaiserLowpass(std::array<float, kFirLen>& taps,
+                                  double sampleRate,
+                                  double cutoffHz,
+                                  double beta) noexcept
+    {
+        const int m = kFirLen - 1;
+        const int half = m / 2;
         const double nyquist = sampleRate * 0.5;
-        const double fc = juce::jlimit(20.0, nyquist * 0.98, cutoffHz);
-        return static_cast<float>(1.0 - std::exp(-juce::MathConstants<double>::twoPi * fc / sampleRate));
+        const double fc = juce::jlimit(40.0, nyquist * 0.95, cutoffHz);
+        const double wc = juce::MathConstants<double>::twoPi * fc / sampleRate;
+        const double denom = besselI0(beta);
+
+        double tapSum = 0.0;
+        for (int n = 0; n < kFirLen; ++n)
+        {
+            const int k = n - half;
+            const double ratio = static_cast<double>(k) / static_cast<double>(half);
+            const double windowArg = juce::jmax(0.0, 1.0 - ratio * ratio);
+            const double window = besselI0(beta * std::sqrt(windowArg)) / denom;
+            const double sinc = (k == 0) ? (wc / juce::MathConstants<double>::pi)
+                                         : (std::sin(wc * static_cast<double>(k))
+                                            / (juce::MathConstants<double>::pi * static_cast<double>(k)));
+
+            const double tap = sinc * window;
+            taps[static_cast<size_t>(n)] = static_cast<float>(tap);
+            tapSum += tap;
+        }
+
+        if (tapSum > 1.0e-12)
+        {
+            for (auto& tap : taps)
+                tap = static_cast<float>(static_cast<double>(tap) / tapSum);
+        }
     }
 
     static float readClamped(const float* data, int length, int index) noexcept
@@ -112,11 +161,24 @@ private:
         return data[juce::jlimit(0, length - 1, index)];
     }
 
+    float processFirSample(int channel, float input) noexcept
+    {
+        auto& delay = firDelay[static_cast<size_t>(channel)];
+        for (int i = kFirLen - 1; i > 0; --i)
+            delay[static_cast<size_t>(i)] = delay[static_cast<size_t>(i - 1)];
+        delay[0] = input;
+
+        float acc = 0.0f;
+        for (int i = 0; i < kFirLen; ++i)
+            acc += firTaps[static_cast<size_t>(i)] * delay[static_cast<size_t>(i)];
+
+        return acc;
+    }
+
     void ensureFilteredThroughAllChannels(const juce::AudioBuffer<float>& src,
-                                          int numChannels,
-                                          int length,
-                                          int maxSourceIndex,
-                                          float coeff) noexcept
+                                        int numChannels,
+                                        int length,
+                                        int maxSourceIndex) noexcept
     {
         const int target = juce::jmin(maxSourceIndex, length - 1);
         while (lastFilteredSourceIndex < target)
@@ -126,10 +188,9 @@ private:
             {
                 const float* data = src.getReadPointer(ch);
                 const float in = readClamped(data, length, lastFilteredSourceIndex);
-                float& state = sourceFilterState[static_cast<size_t>(ch)];
-                state += coeff * (in - state);
+                const float filtered = processFirSample(ch, in);
                 const auto ringIndex = static_cast<size_t>(lastFilteredSourceIndex & (kFilterRingSize - 1));
-                filteredRing[static_cast<size_t>(ch) * kFilterRingSize + ringIndex] = state;
+                filteredRing[static_cast<size_t>(ch) * kFilterRingSize + ringIndex] = filtered;
             }
         }
     }
@@ -140,13 +201,8 @@ private:
         return filteredRing[static_cast<size_t>(channel) * kFilterRingSize + ringIndex];
     }
 
-    float catmullRomFilteredAt(const float* data,
-                               int length,
-                               int channel,
-                               int position,
-                               double alpha) noexcept
+    float catmullRomFilteredAt(int channel, int position, double alpha) const noexcept
     {
-        juce::ignoreUnused(data, length);
         const float y0 = filteredAt(channel, position - 1);
         const float y1 = filteredAt(channel, position);
         const float y2 = filteredAt(channel, position + 1);
@@ -196,13 +252,16 @@ private:
     std::shared_ptr<SampleData> activeSample;
     double playbackPosition { 0.0 };
     double hostSampleRate { 48000.0 };
+    double repitchFactor { 1.0 };
     float velocityGain { 1.0f };
     bool isPlaying { false };
+    bool usePreAntiAlias { false };
     int attackSampleCount { 96 };
     int attackSamplesRemaining { 0 };
     int releaseSampleCount { 36 };
     int lastFilteredSourceIndex { -1 };
-    std::array<float, 2> sourceFilterState {};
+    std::array<float, kFirLen> firTaps {};
+    std::array<std::array<float, kFirLen>, 2> firDelay {};
     std::array<float, 2 * kFilterRingSize> filteredRing {};
 };
 

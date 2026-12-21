@@ -18,16 +18,39 @@ def load_json(path: Path) -> dict:
         return json.load(fh)
 
 
-def spectrum_png(wav_path: Path, out_path: Path, title: str) -> None:
+def load_mono_normalized(wav_path: Path) -> tuple[int, np.ndarray]:
     sr, data = wavfile.read(str(wav_path))
     if data.ndim > 1:
         data = data[:, 0]
-    data = data.astype(np.float64) / np.max(np.abs(data) + 1e-12)
+    data = data.astype(np.float64)
+    if np.max(np.abs(data)) > 1.5:
+        data /= 32768.0
+    peak = np.max(np.abs(data)) + 1e-12
+    return sr, data / peak
+
+
+def spectrogram_db(data: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     freqs, times, sxx = spectrogram(data, fs=sr, nperseg=1024, noverlap=768)
     db = 10.0 * np.log10(sxx + 1e-12)
+    return freqs, times, db
+
+
+def spectrum_png(
+    wav_path: Path,
+    out_path: Path,
+    title: str,
+    vmin: float | None = None,
+    vmax: float | None = None,
+) -> None:
+    sr, data = load_mono_normalized(wav_path)
+    freqs, times, db = spectrogram_db(data, sr)
+
+    if vmin is None or vmax is None:
+        vmax = float(np.percentile(db, 99.5))
+        vmin = vmax - 55.0
 
     fig, ax = plt.subplots(figsize=(8, 4), dpi=120)
-    mesh = ax.pcolormesh(times, freqs, db, shading="auto", cmap="magma", vmin=-80, vmax=-20)
+    mesh = ax.pcolormesh(times, freqs, db, shading="auto", cmap="magma", vmin=vmin, vmax=vmax)
     ax.set_ylim(0, 16000)
     ax.set_title(title)
     ax.set_xlabel("s")
@@ -36,6 +59,17 @@ def spectrum_png(wav_path: Path, out_path: Path, title: str) -> None:
     fig.tight_layout()
     fig.savefig(out_path)
     plt.close(fig)
+
+
+def spectrum_pair_png(before_wav: Path, after_wav: Path, out_before: Path, out_after: Path) -> None:
+    sr_b, data_b = load_mono_normalized(before_wav)
+    sr_a, data_a = load_mono_normalized(after_wav)
+    _, _, db_b = spectrogram_db(data_b, sr_b)
+    _, _, db_a = spectrogram_db(data_a, sr_a)
+    vmax = float(max(np.percentile(db_b, 99.5), np.percentile(db_a, 99.5)))
+    vmin = vmax - 55.0
+    spectrum_png(before_wav, out_before, "Trap hat roll (before, PR #181 voice)", vmin=vmin, vmax=vmax)
+    spectrum_png(after_wav, out_after, "Trap hat roll (after, FIR repitch)", vmin=vmin, vmax=vmax)
 
 
 def metrics_bar(before: dict, after: dict, out_path: Path) -> None:
@@ -164,11 +198,13 @@ def main() -> int:
         fh.write("\n")
     metrics_bar(before, after, out_dir / "metrics_compare.png")
 
-    if demo_hat.exists():
-        spectrum_png(demo_hat, out_dir / "spectrum_after_hat_roll.png", "Trap hat roll (after)")
-
-    if demo_before.exists():
-        spectrum_png(demo_before, out_dir / "spectrum_before_hat_roll.png", "Trap hat roll (before)")
+    if demo_hat.exists() and demo_before.exists():
+        spectrum_pair_png(
+            demo_before,
+            demo_hat,
+            out_dir / "spectrum_before_hat_roll.png",
+            out_dir / "spectrum_after_hat_roll.png",
+        )
 
     return 0
 

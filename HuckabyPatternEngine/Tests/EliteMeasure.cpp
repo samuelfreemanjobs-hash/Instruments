@@ -239,9 +239,11 @@ void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
     processor.prepareToPlay(kSampleRate, kBlockSize);
     processor.setPatternBits(0, 1u);
     constexpr double kFileRate = 96000.0;
-    constexpr float kSourceToneHz = 7000.0f;
-    processor.assignSampleForTest(
-        0, 0, huckaby::measure::makeSineClick(kFileRate, kSourceToneHz, 0.95f));
+    constexpr float kSourceFundHz = 7000.0f;
+    constexpr float kSourceHfHz = 20500.0f;
+    processor.assignSampleForTest(0,
+                                  0,
+                                  huckaby::measure::makeRepitchAliasProbe(kFileRate, kSourceFundHz, kSourceHfHz, 0.95f));
 
     const int fftOrder = 12;
     const int fftSize = 1 << fftOrder;
@@ -263,7 +265,7 @@ void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
         cpuUs.push_back(static_cast<double>(
             std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count()));
 
-        if (block >= 4 && block < 20)
+        if (block >= 4 && block < 48)
         {
             for (int i = 0; i < fftSize && i < kBlockSize; ++i)
                 accum[static_cast<size_t>(i)] += std::abs(buffer.getSample(0, i));
@@ -278,18 +280,21 @@ void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
 
     fft.performFrequencyOnlyForwardTransform(timeDomain.data());
 
-    const double outputFundHz = static_cast<double>(kSourceToneHz) * (kFileRate / kSampleRate);
+    const double outputFundHz = static_cast<double>(kSourceFundHz) * (kFileRate / kSampleRate);
 
+    const double repitch = kFileRate / kSampleRate;
+    const double foldbackHz = kSampleRate - repitch * static_cast<double>(kSourceHfHz);
     const int fundBin = static_cast<int>(std::round(outputFundHz * static_cast<double>(fftSize) / kSampleRate));
+    const int aliasBin = static_cast<int>(std::round(foldbackHz * static_cast<double>(fftSize) / kSampleRate));
+
     float fundMag = 0.0f;
     float aliasMag = 0.0f;
     for (int b = 0; b < fftSize / 2; ++b)
     {
         const float mag = timeDomain[static_cast<size_t>(b)];
-        const double hz = static_cast<double>(b) * kSampleRate / static_cast<double>(fftSize);
         if (std::abs(b - fundBin) <= 2)
             fundMag = juce::jmax(fundMag, mag);
-        if (hz >= 4000.0 && hz <= 12000.0 && std::abs(b - fundBin) > 4)
+        if (std::abs(b - aliasBin) <= 2)
             aliasMag = juce::jmax(aliasMag, mag);
     }
 
@@ -397,7 +402,9 @@ void writeJson(const juce::File& file, const char* phase, const Metrics& m)
     root->setProperty("cpu_microseconds_per_block_median", m.cpuMicrosPerBlockMedian);
     root->setProperty("pattern_factory_midis_per_track_max", factoryMidiSeedsPerTrackMax());
     if (juce::String(phase) == "post" || juce::String(phase) == "post-pass2")
-        root->setProperty("weakest_area_fixed", "pre-decimation anti-alias + de-click voice repitch");
+        root->setProperty("weakest_area_fixed", "Kaiser FIR pre-decimation repitch + de-click voice");
+    if (juce::String(phase) == "before-pass2")
+        root->setProperty("baseline_reference", "cursor/huckaby-elite-pass-sound-0e6c (PR #181) linear voice");
 
     const auto json = juce::JSON::toString(juce::var(root.get()), true);
     file.replaceWithText(json);
