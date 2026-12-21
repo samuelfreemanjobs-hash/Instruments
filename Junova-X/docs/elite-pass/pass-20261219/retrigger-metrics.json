@@ -1,0 +1,11 @@
+{
+  "retrigger_period_sec": 0.08,
+  "peak_ceiling_dbfs": -0.5,
+  "worst_slew_vs_body_db_before": 3.96255,
+  "worst_slew_vs_body_db_after": -13.3087,
+  "slew_improvement_db": 17.2712,
+  "worst_amp_bump_db_before": 2.38837,
+  "worst_amp_bump_db_after": 2.54333,
+  "amp_bump_improvement_db": -0.154959,
+  "harness": "C4 zero-sustain pluck, 80 ms same-note retriggers \u2014 before: ladder reset + legacy legato skip; after: preserved filter + full legato re-attack"
+}

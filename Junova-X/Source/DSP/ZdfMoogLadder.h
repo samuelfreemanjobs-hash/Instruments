@@ -19,6 +19,9 @@ public:
     {
         sampleRate_ = sampleRate > 0.0 ? sampleRate : 44100.0;
         cutoffScaler_ = static_cast<float> (-2.0 * juce::MathConstants<double>::pi / sampleRate_);
+        constexpr float kCoeffSlewMs = 1.6f;
+        const float sr = static_cast<float> (sampleRate_);
+        coeffSlew_ = 1.0f - std::exp (-1.0f / (kCoeffSlewMs * 0.001f * sr));
         reset();
     }
 
@@ -26,19 +29,32 @@ public:
     {
         stages_.fill (0.0f);
         cutoffTransform_ = 0.984f;
+        cutoffTargetTransform_ = cutoffTransform_;
         scaledResonance_ = 0.1f;
+        resonanceTarget_ = scaledResonance_;
     }
 
-    void setTargets (float cutoffHz, float resonance01, float drive) noexcept
+    void setTargets (float cutoffHz, float resonance01, float drive, bool snapCoefficients = false) noexcept
     {
         cutoffHz = std::max (20.0f, cutoffHz);
-        cutoffTransform_ = std::exp (cutoffHz * cutoffScaler_);
-        scaledResonance_ = juce::jmap (juce::jlimit (0.0f, 1.0f, resonance01), 0.0f, 1.0f, 0.1f, 1.22f);
+        cutoffTargetTransform_ = std::exp (cutoffHz * cutoffScaler_);
+        resonanceTarget_ = juce::jmap (juce::jlimit (0.0f, 1.0f, resonance01), 0.0f, 1.0f, 0.1f, 1.22f);
         setDriveCoeffs (std::max (1.0f, drive));
+        snapCoefficientsInstant_ = snapCoefficients;
+        if (snapCoefficientsInstant_)
+        {
+            cutoffTransform_ = cutoffTargetTransform_;
+            scaledResonance_ = resonanceTarget_;
+        }
     }
 
     float process (float in, float excitation = 0.0f) noexcept
     {
+        if (! snapCoefficientsInstant_)
+        {
+            cutoffTransform_ += coeffSlew_ * (cutoffTargetTransform_ - cutoffTransform_);
+            scaledResonance_ += coeffSlew_ * (resonanceTarget_ - scaledResonance_);
+        }
         const float a1 = cutoffTransform_;
         const float g = a1 * -1.0f + 1.0f;
         const float b0 = g * 0.76923076923f;
@@ -81,7 +97,11 @@ private:
     double sampleRate_ = 44100.0;
     float cutoffScaler_ = -0.000142f;
     float cutoffTransform_ = 0.984f;
+    float cutoffTargetTransform_ = 0.984f;
     float scaledResonance_ = 0.1f;
+    float resonanceTarget_ = 0.1f;
+    float coeffSlew_ = 0.12f;
+    bool snapCoefficientsInstant_ = false;
     float drive_ = 1.2f;
     float drive2_ = 1.18f;
     float gain_ = 1.0f;

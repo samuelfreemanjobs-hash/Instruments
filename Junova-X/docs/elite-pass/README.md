@@ -2,7 +2,21 @@
 
 Offline renders and plots for measurable DSP quality (no DAW claims).
 
-## Latest pass (`pass-20261216`)
+## Latest pass (`pass-20261219`)
+
+| Area | Why chosen | Before | After |
+|------|------------|--------|-------|
+| **VCF cutoff/res zipper** | Block-rate param+coeff snap vs ship path | `vcf-zipper-before.wav` | **8 ms** + ladder coeff slew (`vcf-zipper-after.wav`); **28 ms-only** reference `vcf-zipper-slow-28ms.wav` — see `vcf-zipper-metrics.json` |
+
+Regenerate:
+
+```bash
+cmake --build build -j --target JunovaEliteProof
+./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261219
+python3 Junova-X/tools/plot_vcf_zipper.py Junova-X/docs/elite-pass/pass-20261219
+```
+
+## Previous pass (`pass-20261216`)
 
 | Area | Why chosen | Before | After |
 |------|------------|--------|-------|

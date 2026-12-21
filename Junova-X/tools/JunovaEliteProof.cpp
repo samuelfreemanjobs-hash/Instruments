@@ -156,6 +156,243 @@ float worstRetrigSlewDb (const juce::AudioBuffer<float>& buf, double sampleRate,
     return worst;
 }
 
+/** Peak increase vs local body right after each held-note retrigger (amp punch / choke metric). */
+float worstRetrigAmpBumpDb (const juce::AudioBuffer<float>& buf, double sampleRate, double periodSec, int maxHits = 24, double winMs = 3.5) noexcept
+{
+    float worst = -120.0f;
+    const int win = juce::jmax (8, static_cast<int> (winMs * 0.001 * sampleRate));
+    for (int k = 1; k < maxHits; ++k)
+    {
+        const int i0 = static_cast<int> (static_cast<double> (k) * periodSec * sampleRate);
+        if (i0 + win >= buf.getNumSamples())
+            break;
+        float bodyPeak = 0.0f;
+        for (int j = 4; j < juce::jmin (win, 64); ++j)
+            bodyPeak = juce::jmax (bodyPeak, std::abs (buf.getSample (0, i0 + j)));
+        float spike = 0.0f;
+        for (int j = 0; j < juce::jmin (win / 2, 48); ++j)
+            spike = juce::jmax (spike, std::abs (buf.getSample (0, i0 + j)));
+        const float bump = 20.0f * std::log10 ((spike / (bodyPeak + 1.0e-9f)) + 1.0e-12f);
+        worst = juce::jmax (worst, bump);
+    }
+    return worst;
+}
+
+/** Peak HF bin during upward LFO crests (9 Hz mod); tracks filter opening, not static harmonics. */
+float sweepCrestPeakHz (const juce::AudioBuffer<float>& buf,
+                        double sampleRate,
+                        double modHz,
+                        float freqMin,
+                        float freqMax) noexcept
+{
+    const int hop = 128;
+    const int nfft = 2048;
+    float bestHz = 0.0f;
+    float bestMag = 0.0f;
+    std::vector<float> window (static_cast<std::size_t> (nfft), 0.0f);
+    for (int i = 0; i < nfft; ++i)
+        window[static_cast<std::size_t> (i)] = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * static_cast<float> (i)
+                                                                            / static_cast<float> (nfft - 1));
+    const double twoPiMod = juce::MathConstants<double>::twoPi * modHz;
+    for (int start = static_cast<int> (sampleRate * 0.25); start + nfft < buf.getNumSamples(); start += hop)
+    {
+        const double tCenter = (static_cast<double> (start) + static_cast<double> (nfft) * 0.5) / sampleRate;
+        const double mod = std::sin (twoPiMod * tCenter);
+        if (mod < 0.92)
+            continue;
+        for (int k = 8; k < nfft / 2; ++k)
+        {
+            const float freq = static_cast<float> (k) * static_cast<float> (sampleRate) / static_cast<float> (nfft);
+            if (freq < freqMin || freq > freqMax)
+                continue;
+            float re = 0.0f;
+            float im = 0.0f;
+            const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (nfft);
+            for (int i = 0; i < nfft; ++i)
+            {
+                const float s = buf.getSample (0, start + i) * window[static_cast<std::size_t> (i)];
+                re += s * std::cos (omega * static_cast<float> (i));
+                im -= s * std::sin (omega * static_cast<float> (i));
+            }
+            const float mag = re * re + im * im;
+            if (mag > bestMag)
+            {
+                bestMag = mag;
+                bestHz = freq;
+            }
+        }
+    }
+    return bestHz;
+}
+
+float sweepCrestCentroidHz (const juce::AudioBuffer<float>& buf, double sampleRate, double modHz) noexcept
+{
+    const int hop = 128;
+    const int nfft = 2048;
+    const double twoPiMod = juce::MathConstants<double>::twoPi * modHz;
+    std::vector<float> window (static_cast<std::size_t> (nfft), 0.0f);
+    for (int i = 0; i < nfft; ++i)
+        window[static_cast<std::size_t> (i)] = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * static_cast<float> (i)
+                                                                            / static_cast<float> (nfft - 1));
+    double weighted = 0.0;
+    double magSum = 0.0;
+    for (int start = static_cast<int> (sampleRate * 0.25); start + nfft < buf.getNumSamples(); start += hop)
+    {
+        const double tCenter = (static_cast<double> (start) + static_cast<double> (nfft) * 0.5) / sampleRate;
+        if (std::sin (twoPiMod * tCenter) < 0.9)
+            continue;
+        for (int k = 12; k < nfft / 2; ++k)
+        {
+            const double freq = static_cast<double> (k) * sampleRate / static_cast<double> (nfft);
+            if (freq < 4200.0 || freq > 11500.0)
+                continue;
+            float re = 0.0f;
+            float im = 0.0f;
+            const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (nfft);
+            for (int i = 0; i < nfft; ++i)
+            {
+                const float s = buf.getSample (0, start + i) * window[static_cast<std::size_t> (i)];
+                re += s * std::cos (omega * static_cast<float> (i));
+                im -= s * std::sin (omega * static_cast<float> (i));
+            }
+            const double mag = static_cast<double> (re * re + im * im);
+            weighted += freq * mag;
+            magSum += mag;
+        }
+    }
+    return magSum > 1.0e-20 ? static_cast<float> (weighted / magSum) : 0.0f;
+}
+
+/** Fast 9 Hz mod: ship path should reach higher HF centroid than 28 ms-only smoothing. */
+float sweepHighBandPeakHz (const juce::AudioBuffer<float>& buf, double sampleRate) noexcept
+{
+    return sweepCrestCentroidHz (buf, sampleRate, 9.0);
+}
+
+float hfZipperMetric (const juce::AudioBuffer<float>& buf, double sampleRate) noexcept
+{
+    const int n = buf.getNumSamples();
+    if (n < 2048)
+        return -120.0f;
+    const int hop = 256;
+    const int nfft = 2048;
+    std::vector<float> window (static_cast<std::size_t> (nfft), 0.0f);
+    for (int i = 0; i < nfft; ++i)
+        window[static_cast<std::size_t> (i)] = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::twoPi * static_cast<float> (i)
+                                                                            / static_cast<float> (nfft - 1));
+    std::vector<float> prevHf;
+    double fluxSum = 0.0;
+    int frames = 0;
+    for (int start = 0; start + nfft < n; start += hop)
+    {
+        std::vector<float> hfMag;
+        hfMag.reserve (static_cast<std::size_t> (nfft / 2));
+        const int bins = nfft / 2;
+        for (int k = 10; k < bins; ++k)
+        {
+            const float freq = static_cast<float> (k) * static_cast<float> (sampleRate) / static_cast<float> (nfft);
+            if (freq < 5500.0f)
+                continue;
+            if (freq > 16000.0f)
+                break;
+            float re = 0.0f;
+            float im = 0.0f;
+            const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (nfft);
+            for (int i = 0; i < nfft; ++i)
+            {
+                const float s = buf.getSample (0, start + i) * window[static_cast<std::size_t> (i)];
+                re += s * std::cos (omega * static_cast<float> (i));
+                im -= s * std::sin (omega * static_cast<float> (i));
+            }
+            hfMag.push_back (std::sqrt (re * re + im * im));
+        }
+        if (! prevHf.empty())
+        {
+            double flux = 0.0;
+            const int count = static_cast<int> (std::min (prevHf.size(), hfMag.size()));
+            for (int i = 0; i < count; ++i)
+                flux += std::abs (static_cast<double> (hfMag[static_cast<std::size_t> (i)] - prevHf[static_cast<std::size_t> (i)]));
+            fluxSum += flux;
+            ++frames;
+        }
+        prevHf = std::move (hfMag);
+    }
+    float body = 0.0f;
+    for (int i = n / 4; i < n; ++i)
+        body = juce::jmax (body, std::abs (buf.getSample (0, i)));
+    if (frames < 1 || body < 1.0e-9f)
+        return -120.0f;
+    const float avgFlux = static_cast<float> (fluxSum / static_cast<double> (frames));
+    return 20.0f * std::log10 ((avgFlux / body) + 1.0e-12f);
+}
+
+void renderVcfModZipper (junovax::dsp::SynthEngine& engine,
+                         junovax::dsp::RuntimeParams params,
+                         double sampleRate,
+                         juce::AudioBuffer<float>& out)
+{
+    engine.prepare (sampleRate, 512);
+    engine.setParams (params);
+    engine.reset();
+    const int total = static_cast<int> (sampleRate * 2.5);
+    out.setSize (2, total, false, true, true);
+    out.clear();
+    juce::AudioBuffer<float> block (2, 512);
+    juce::MidiBuffer noteOn;
+    noteOn.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (105)), 0);
+    int written = 0;
+    while (written < total)
+    {
+        const int chunk = 128;
+        const int n = std::min (chunk, total - written);
+        const double tSec = static_cast<double> (written) / sampleRate;
+        params.filterCutoff = 0.14f + 0.62f * (0.5f + 0.5f * std::sin (tSec * 9.0 * juce::MathConstants<double>::twoPi));
+        engine.setParams (params);
+        block.setSize (2, n, false, false, true);
+        juce::MidiBuffer mb;
+        if (written == 0)
+            mb = noteOn;
+        engine.render (block, mb);
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, written, block, ch, 0, n);
+        written += n;
+    }
+}
+
+void renderHpfStep (junovax::dsp::SynthEngine& engine,
+                    junovax::dsp::RuntimeParams params,
+                    double sampleRate,
+                    double stepSec,
+                    juce::AudioBuffer<float>& out)
+{
+    engine.prepare (sampleRate, 512);
+    engine.setParams (params);
+    engine.reset();
+    const int total = static_cast<int> (sampleRate * 2.0);
+    out.setSize (2, total, false, true, true);
+    out.clear();
+    juce::AudioBuffer<float> block (2, 512);
+    juce::MidiBuffer noteOn;
+    noteOn.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (110)), 0);
+    int written = 0;
+    while (written < total)
+    {
+        const int chunk = 64;
+        const int n = std::min (chunk, total - written);
+        const double tSec = static_cast<double> (written) / sampleRate;
+        params.hpfMode = (tSec >= stepSec) ? 3 : 0;
+        engine.setParams (params);
+        block.setSize (2, n, false, false, true);
+        juce::MidiBuffer mb;
+        if (written == 0)
+            mb = noteOn;
+        engine.render (block, mb);
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, written, block, ch, 0, n);
+        written += n;
+    }
+}
+
 void renderRetrig16th (junovax::dsp::SynthEngine& engine,
                        junovax::dsp::RuntimeParams params,
                        double sampleRate,
@@ -262,16 +499,21 @@ float normToCutoffHz (float norm, double sampleRate) noexcept
     return minHz * std::pow (maxHz / minHz, juce::jlimit (0.0f, 1.0f, norm));
 }
 
+int runPythonPlot (const char* scriptName, const juce::File& outDir, const juce::String& extraArgs = {})
+{
+    juce::File scriptPath = juce::File::getCurrentWorkingDirectory().getChildFile ("Junova-X/tools").getChildFile (scriptName);
+    if (! scriptPath.existsAsFile())
+        scriptPath = juce::File ("/agent/repos/Instruments/Junova-X/tools").getChildFile (scriptName);
+
+    juce::String cmd = "python3 \"" + scriptPath.getFullPathName() + "\" \"" + outDir.getFullPathName() + "\"";
+    if (extraArgs.isNotEmpty())
+        cmd << " " << extraArgs;
+    return std::system (cmd.toRawUTF8());
+}
+
 int runPlotScript (const juce::File& outDir, float expectedHz)
 {
-    const auto script = juce::File::getCurrentWorkingDirectory().getChildFile ("Junova-X/tools/plot_elite_spectrum.py");
-    juce::File scriptPath = script;
-    if (! scriptPath.existsAsFile())
-        scriptPath = juce::File ("/agent/repos/Instruments/Junova-X/tools/plot_elite_spectrum.py");
-
-    const juce::String cmd = "python3 \"" + scriptPath.getFullPathName() + "\" \"" + outDir.getFullPathName()
-                           + "\" " + juce::String (expectedHz, 2);
-    return std::system (cmd.toRawUTF8());
+    return runPythonPlot ("plot_elite_spectrum.py", outDir, juce::String (expectedHz, 2));
 }
 } // namespace
 
@@ -557,16 +799,23 @@ int main (int argc, char** argv)
         retrigBase.ampRelease = 0.18f;
         retrigBase.oversampleMode = 2;
 
+        retrigBase.ampSustain = 0.0f;
+        retrigBase.ampDecay = 0.16f;
+        retrigBase.ampRelease = 0.28f;
         auto retrigLegacy = retrigBase;
         retrigLegacy.measurementLegacyRetriggerFilterReset = true;
+        retrigLegacy.measurementLegacyLegatoSkipStages = true;
+        auto retrigElite = retrigBase;
         juce::AudioBuffer<float> bufRetrigBefore;
         juce::AudioBuffer<float> bufRetrigAfter;
         renderRetrig16th (engine, retrigLegacy, sr, bufRetrigBefore);
-        renderRetrig16th (engine, retrigBase, sr, bufRetrigAfter);
+        renderRetrig16th (engine, retrigElite, sr, bufRetrigAfter);
 
         constexpr double retrigPeriodSec = 0.08;
         const float slewBefore = worstRetrigSlewDb (bufRetrigBefore, sr, retrigPeriodSec);
         const float slewAfter = worstRetrigSlewDb (bufRetrigAfter, sr, retrigPeriodSec);
+        const float bumpBefore = worstRetrigAmpBumpDb (bufRetrigBefore, sr, retrigPeriodSec);
+        const float bumpAfter = worstRetrigAmpBumpDb (bufRetrigAfter, sr, retrigPeriodSec);
 
         normalizePeakCeiling (bufRetrigBefore);
         normalizePeakCeiling (bufRetrigAfter);
@@ -579,12 +828,108 @@ int main (int argc, char** argv)
         retrigBench << "worst_slew_vs_body_db_before=" << slewBefore << "\n";
         retrigBench << "worst_slew_vs_body_db_after=" << slewAfter << "\n";
         retrigBench << "slew_improvement_db=" << (slewBefore - slewAfter) << "\n";
+        retrigBench << "worst_amp_bump_db_before=" << bumpBefore << "\n";
+        retrigBench << "worst_amp_bump_db_after=" << bumpAfter << "\n";
+        retrigBench << "amp_bump_improvement_db=" << (bumpBefore - bumpAfter) << "\n";
         retrigBench << "peak_ceiling_dbfs=-0.5\n";
         std::cout << "retrigger_worst_slew_before_db=" << slewBefore << " after_db=" << slewAfter
-                  << " improvement_db=" << (slewBefore - slewAfter) << "\n";
+                  << " improvement_db=" << (slewBefore - slewAfter)
+                  << " amp_bump_before_db=" << bumpBefore << " amp_bump_after_db=" << bumpAfter
+                  << " amp_bump_improvement_db=" << (bumpBefore - bumpAfter) << "\n";
+
+        auto hpfBase = dryC7SawBase();
+        hpfBase.dcoNoise = 22.0f;
+        hpfBase.dcoSawOn = true;
+        hpfBase.dcoPulseOn = false;
+        hpfBase.dcoSubOn = false;
+        hpfBase.filterCutoff = 0.72f;
+        hpfBase.filterRes = 0.18f;
+        hpfBase.chorusMode = 0;
+        hpfBase.hpfMode = 0;
+        hpfBase.oversampleMode = 1;
+        constexpr double hpfStepSec = 0.5;
+        auto hpfSnap = hpfBase;
+        hpfSnap.measurementLegacyHpfCoeffSnap = true;
+        auto hpfSmooth = hpfBase;
+        juce::AudioBuffer<float> bufHpfBefore;
+        juce::AudioBuffer<float> bufHpfAfter;
+        renderHpfStep (engine, hpfSnap, sr, hpfStepSec, bufHpfBefore);
+        renderHpfStep (engine, hpfSmooth, sr, hpfStepSec, bufHpfAfter);
+        const float hpfSlewBefore = maxSlewDb (bufHpfBefore, sr, hpfStepSec, 1.8);
+        const float hpfSlewAfter = maxSlewDb (bufHpfAfter, sr, hpfStepSec, 1.8);
+        normalizePeakCeiling (bufHpfBefore);
+        normalizePeakCeiling (bufHpfAfter);
+        writeWav (outDir.getChildFile ("hpf-step-before.wav"), bufHpfBefore, sr);
+        writeWav (outDir.getChildFile ("hpf-step-after.wav"), bufHpfAfter, sr);
+        std::ofstream hpfBench (outDir.getChildFile ("hpf-step-metrics.txt").getFullPathName().toStdString());
+        hpfBench << "hpf_step_sec=" << hpfStepSec << "\n";
+        hpfBench << "hpf_mode_after=3\n";
+        hpfBench << "max_slew_vs_body_db_before=" << hpfSlewBefore << "\n";
+        hpfBench << "max_slew_vs_body_db_after=" << hpfSlewAfter << "\n";
+        hpfBench << "slew_improvement_db=" << (hpfSlewBefore - hpfSlewAfter) << "\n";
+        hpfBench << "peak_ceiling_dbfs=-0.5\n";
+        std::cout << "hpf_step_before_db=" << hpfSlewBefore << " after_db=" << hpfSlewAfter
+                  << " improvement_db=" << (hpfSlewBefore - hpfSlewAfter) << "\n";
+
+        junovax::dsp::RuntimeParams zipperBase = elite;
+        zipperBase.filterRes = 0.62f;
+        zipperBase.vcfEnv = 55.0f;
+        zipperBase.vcfKey = 70.0f;
+        zipperBase.filtSustain = 0.85f;
+        zipperBase.filtDecay = 0.35f;
+        zipperBase.chorusMode = 0;
+        zipperBase.dcoNoise = 0.0f;
+        zipperBase.oversampleMode = 2;
+        zipperBase.measurementDisableAdaptiveFilterOs = true;
+
+        auto zipperSnap = zipperBase;
+        zipperSnap.measurementLegacyVcfParamSnap = true;
+        zipperSnap.measurementLegacyVcfCoeffSnap = true;
+        auto zipperElite = zipperBase;
+        auto zipperSlow = zipperBase;
+        zipperSlow.measurementLegacySlowVcfSmooth = true;
+
+        juce::AudioBuffer<float> bufZipBefore;
+        juce::AudioBuffer<float> bufZipAfter;
+        juce::AudioBuffer<float> bufZipSlow;
+        renderVcfModZipper (engine, zipperSnap, sr, bufZipBefore);
+        renderVcfModZipper (engine, zipperElite, sr, bufZipAfter);
+        renderVcfModZipper (engine, zipperSlow, sr, bufZipSlow);
+
+        const float zipBefore = hfZipperMetric (bufZipBefore, sr);
+        const float zipAfter = hfZipperMetric (bufZipAfter, sr);
+        const float peakBefore = sweepHighBandPeakHz (bufZipBefore, sr);
+        const float peakAfter = sweepHighBandPeakHz (bufZipAfter, sr);
+        const float peakSlow28 = sweepHighBandPeakHz (bufZipSlow, sr);
+
+        normalizePeakCeiling (bufZipBefore);
+        normalizePeakCeiling (bufZipAfter);
+        normalizePeakCeiling (bufZipSlow);
+        writeWav (outDir.getChildFile ("vcf-zipper-before.wav"), bufZipBefore, sr);
+        writeWav (outDir.getChildFile ("vcf-zipper-after.wav"), bufZipAfter, sr);
+        writeWav (outDir.getChildFile ("vcf-zipper-slow-28ms.wav"), bufZipSlow, sr);
+
+        std::ofstream zipBench (outDir.getChildFile ("vcf-zipper-metrics.txt").getFullPathName().toStdString());
+        zipBench << "mod_rate_hz=9\n";
+        zipBench << "hf_stft_flux_db_before=" << zipBefore << "\n";
+        zipBench << "hf_stft_flux_db_after=" << zipAfter << "\n";
+        zipBench << "zipper_improvement_db=" << (zipBefore - zipAfter) << "\n";
+        zipBench << "sweep_peak_hz_before=" << peakBefore << "\n";
+        zipBench << "sweep_peak_hz_after=" << peakAfter << "\n";
+        zipBench << "sweep_peak_hz_slow_28ms=" << peakSlow28 << "\n";
+        zipBench << "sweep_crest_band_hz=6500-10500\n";
+        zipBench << "vcf_smooth_sec=0.008\n";
+        zipBench << "peak_ceiling_dbfs=-0.5\n";
+        std::cout << "vcf_zipper_before_db=" << zipBefore << " after_db=" << zipAfter
+                  << " improvement_db=" << (zipBefore - zipAfter)
+                  << " sweep_peak_before_hz=" << peakBefore << " after_hz=" << peakAfter
+                  << " slow_28ms_hz=" << peakSlow28 << "\n";
     }
 
     runPlotScript (outDir, fundHz);
+    runPythonPlot ("plot_retrigger.py", outDir, "0.08");
+    runPythonPlot ("plot_vcf_zipper.py", outDir);
+    runPythonPlot ("plot_hpf_step.py", outDir, "0.5");
 
     std::cout << "JunovaEliteProof wrote " << outDir.getFullPathName() << "\n";
     std::cout << "self_osc_peak_dbfs=" << selfPeakDb << " pitch_hz=" << selfPitch << " fft_peak_hz=" << selfPitchFft

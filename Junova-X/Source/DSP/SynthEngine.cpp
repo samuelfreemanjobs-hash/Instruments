@@ -61,16 +61,34 @@ void SynthEngine::prepare (double sampleRate, int maxBlockSize) noexcept
 
     hpfL_.prepare (spec_);
     hpfR_.prepare (spec_);
+    {
+        constexpr float kHpfMixSlewMs = 22.0f;
+        const float sr = static_cast<float> (sampleRate);
+        hpfMixSlew_ = 1.0f - std::exp (-1.0f / (kHpfMixSlewMs * 0.001f * sr));
+        hpfMix_ = 0.0f;
+        hpfMixTarget_ = 0.0f;
+        hpfActiveMode_ = 0;
+        hpfLastCoefHz_ = -1.0f;
+        applyHpfCoefficients (220.0f);
+    }
     chorus_.prepare (sampleRate);
     rng_.setSeed (0x4a434u);
     reset();
 }
 
+void SynthEngine::applyVcfSmoothTime() noexcept
+{
+    const double vcfSmoothSec = params_.measurementLegacySlowVcfSmooth ? 0.028 : 0.008;
+    smFilterCutoff_.reset (sampleRate_, vcfSmoothSec);
+    smFilterRes_.reset (sampleRate_, vcfSmoothSec);
+}
+
 void SynthEngine::initParamSmoothers() noexcept
 {
-    const double smoothSec = 0.01;
-    smFilterCutoff_.reset (sampleRate_, smoothSec);
-    smFilterRes_.reset (sampleRate_, smoothSec);
+    constexpr double vcfSmoothSec = 0.008;
+    constexpr double smoothSec = 0.01;
+    smFilterCutoff_.reset (sampleRate_, vcfSmoothSec);
+    smFilterRes_.reset (sampleRate_, vcfSmoothSec);
     smPwm_.reset (sampleRate_, smoothSec);
     smSubLvl_.reset (sampleRate_, smoothSec);
     smNoise_.reset (sampleRate_, smoothSec);
@@ -103,6 +121,11 @@ void SynthEngine::reset() noexcept
     lfoPhase_ = 0.0f;
     lfoDelaySamples_ = params_.lfoDelay * static_cast<float> (sampleRate_);
     chorus_.reset();
+    hpfMix_ = 0.0f;
+    hpfMixTarget_ = 0.0f;
+    hpfActiveMode_ = 0;
+    hpfL_.reset();
+    hpfR_.reset();
 }
 
 void SynthEngine::panic() noexcept
@@ -111,23 +134,56 @@ void SynthEngine::panic() noexcept
     diagTone_.setEnabled (false);
 }
 
+void SynthEngine::applyHpfCoefficients (float hz) noexcept
+{
+    hz = juce::jlimit (20.0f, static_cast<float> (sampleRate_ * 0.45f), hz);
+    if (std::abs (hz - hpfLastCoefHz_) < 0.5f)
+        return;
+    hpfLastCoefHz_ = hz;
+    auto hpfCoefs = juce::dsp::IIR::Coefficients<float>::makeHighPass (sampleRate_, hz);
+    *hpfL_.coefficients = *hpfCoefs;
+    *hpfR_.coefficients = *hpfCoefs;
+}
+
 void SynthEngine::setParams (const RuntimeParams& p) noexcept
 {
+    const bool vcfSmoothChanged = p.measurementLegacyFastVcfSmooth != params_.measurementLegacyFastVcfSmooth
+                                    || p.measurementLegacyVcfCoeffSnap != params_.measurementLegacyVcfCoeffSnap;
+    const bool slowVcfSmoothChanged = p.measurementLegacySlowVcfSmooth != params_.measurementLegacySlowVcfSmooth;
+    const int prevHpfMode = params_.hpfMode;
     params_ = p;
     updateEnvelopes();
-    smFilterCutoff_.setTargetValue (p.filterCutoff);
-    smFilterRes_.setTargetValue (p.filterRes);
+    if (vcfSmoothChanged || slowVcfSmoothChanged)
+        applyVcfSmoothTime();
+    if (p.measurementLegacyVcfParamSnap)
+    {
+        smFilterCutoff_.setCurrentAndTargetValue (p.filterCutoff);
+        smFilterRes_.setCurrentAndTargetValue (p.filterRes);
+    }
+    else
+    {
+        smFilterCutoff_.setTargetValue (p.filterCutoff);
+        smFilterRes_.setTargetValue (p.filterRes);
+    }
     smPwm_.setTargetValue (p.dcoPwm);
     smSubLvl_.setTargetValue (p.dcoSubLvl);
     smNoise_.setTargetValue (p.dcoNoise);
     smVcfDrive_.setTargetValue (p.vcfDrive);
-    if (p.hpfMode > 0)
+    hpfMixTarget_ = params_.hpfMode > 0 ? 1.0f : 0.0f;
+    if (params_.hpfMode > 0)
+        hpfActiveMode_ = params_.hpfMode;
+    if (params_.measurementLegacyHpfCoeffSnap)
     {
-        const auto hpfHz = hpfHzForMode (p.hpfMode, sampleRate_);
-        auto hpfCoefs = juce::dsp::IIR::Coefficients<float>::makeHighPass (sampleRate_, hpfHz);
-        *hpfL_.coefficients = *hpfCoefs;
-        *hpfR_.coefficients = *hpfCoefs;
+        if (params_.hpfMode > prevHpfMode && params_.hpfMode > 0)
+        {
+            hpfL_.reset();
+            hpfR_.reset();
+        }
+        hpfMix_ = hpfMixTarget_;
+        if (params_.hpfMode > 0)
+            applyHpfCoefficients (hpfHzForMode (params_.hpfMode, sampleRate_));
     }
+    juce::ignoreUnused (prevHpfMode);
 }
 
 void SynthEngine::updateEnvelopes() noexcept
@@ -341,8 +397,24 @@ void SynthEngine::startVoice (Voice& v, int note, float velocity, bool retrigger
         v.lastOscSample = 0.0f;
     }
 
-    v.ampEnv.noteOn();
-    v.filtEnv.noteOn();
+    if (sameNoteRetrig && ! params_.measurementLegacyAmpRetrigger)
+    {
+        if (params_.measurementLegacyLegatoSkipStages)
+        {
+            v.ampEnv.noteOnLegatoLegacySkip();
+            v.filtEnv.noteOnLegatoLegacySkip();
+        }
+        else
+        {
+            v.ampEnv.noteOnLegato();
+            v.filtEnv.noteOnLegato();
+        }
+    }
+    else
+    {
+        v.ampEnv.noteOn();
+        v.filtEnv.noteOn();
+    }
     monoActiveNote_ = note;
 }
 
@@ -585,7 +657,8 @@ float SynthEngine::renderVoiceSample (Voice& v, float lfo, float smCutoff, float
             os = 4;
     }
     auto& ladder = os >= 4 ? v.ladder4x : (os >= 2 ? v.ladder2x : v.ladder1x);
-    ladder.setTargets (cutoff, res, drive);
+    const bool snapCoeffs = params_.measurementLegacyVcfCoeffSnap || params_.measurementLegacyFastVcfSmooth;
+    ladder.setTargets (cutoff, res, drive, snapCoeffs);
 
     const float subStep = inc * subDiv / static_cast<float> (os);
     const float phaseStep = inc / static_cast<float> (os);
@@ -691,10 +764,18 @@ void SynthEngine::render (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& mi
             r += hiss;
         }
 
-        if (params_.hpfMode > 0)
+        if (! params_.measurementLegacyHpfCoeffSnap)
+            hpfMix_ += hpfMixSlew_ * (hpfMixTarget_ - hpfMix_);
+        else
+            hpfMix_ = hpfMixTarget_;
+
+        if (hpfActiveMode_ > 0 && hpfMix_ > 1.0e-5f)
         {
-            l = hpfL_.processSample (l);
-            r = hpfR_.processSample (r);
+            applyHpfCoefficients (hpfHzForMode (hpfActiveMode_, sampleRate_));
+            const float wetL = hpfL_.processSample (l);
+            const float wetR = hpfR_.processSample (r);
+            l = l * (1.0f - hpfMix_) + wetL * hpfMix_;
+            r = r * (1.0f - hpfMix_) + wetR * hpfMix_;
         }
 
         dcAccumulator += dcCoeff * (l - dcAccumulator);

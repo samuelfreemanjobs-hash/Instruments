@@ -87,6 +87,20 @@ struct RuntimeParams
     /** Elite A/B: zero ladder state on every same-note retrigger (pre-fix click regression). */
     bool measurementLegacyRetriggerFilterReset = false;
     bool measurementDisableAdaptiveFilterOs = false;
+    /** Elite A/B: restart amp ADSR on every same-note retrigger (pre-pass-4 legato). */
+    bool measurementLegacyAmpRetrigger = false;
+    /** Elite A/B: old legato that skipped stages / jumped to sustain (pass-4 regression). */
+    bool measurementLegacyLegatoSkipStages = false;
+    /** Elite A/B: instant master HPF coefficient step (click regression). */
+    bool measurementLegacyHpfCoeffSnap = false;
+    /** Elite A/B: snap Moog ladder coefficients each target update (zipper regression). */
+    bool measurementLegacyVcfCoeffSnap = false;
+    /** Elite A/B: snap VCF norm params (no 8 ms smoother) — block-rate zipper regression. */
+    bool measurementLegacyVcfParamSnap = false;
+    /** Elite A/B: 28 ms VCF smoother (pass-4 bandwidth regression reference). */
+    bool measurementLegacySlowVcfSmooth = false;
+    /** @deprecated Alias for measurementLegacyVcfCoeffSnap in elite harness only. */
+    bool measurementLegacyFastVcfSmooth = false;
 };
 
 class SynthEngine
@@ -127,6 +141,7 @@ private:
 
     void updateEnvelopes() noexcept;
     void initParamSmoothers() noexcept;
+    void applyVcfSmoothTime() noexcept;
     void handleMidi (const juce::MidiBuffer& midi) noexcept;
     int findFreeVoice() noexcept;
     int findVoiceForNote (int note) noexcept;
@@ -141,6 +156,7 @@ private:
     float lfoValueAtPhase (float phase) const noexcept;
     int maxPolyVoices() const noexcept;
     int filterOversampleFactor() const noexcept;
+    void applyHpfCoefficients (float hz) noexcept;
 
     RuntimeParams params_{};
     OctaveMipSawBank mipOsc_;
@@ -165,6 +181,11 @@ private:
 
     juce::dsp::IIR::Filter<float> hpfL_;
     juce::dsp::IIR::Filter<float> hpfR_;
+    float hpfMix_ = 0.0f;
+    float hpfMixTarget_ = 0.0f;
+    float hpfMixSlew_ = 0.12f;
+    int hpfActiveMode_ = 0;
+    float hpfLastCoefHz_ = -1.0f;
     juce::dsp::ProcessSpec spec_{};
 
     BbdChorus chorus_;
