@@ -139,6 +139,46 @@
       "preset": "memphis_insanity_pack",
       "prompt": "",
       "variation": 0
+    },
+    {
+      "sku": "DL-DF-W50-CANDIDATE-VINTAGE-MACHINE",
+      "title": "Vintage Machine Session — Weekly Candidate (2026-W50)",
+      "type": "full_kit",
+      "factoryMode": "memphis_vintage_drums",
+      "kitSize": "full",
+      "seed": 20261214501,
+      "candidateOnly": true,
+      "weekOf": "2026-12-14"
+    },
+    {
+      "sku": "DL-DF-W50-CANDIDATE-PHONK-TRAP",
+      "title": "Traproom Pressure — Weekly Candidate (2026-W50)",
+      "type": "full_kit",
+      "factoryMode": "phonk_trap",
+      "kitSize": "full",
+      "seed": 20261214502,
+      "candidateOnly": true,
+      "weekOf": "2026-12-14"
+    },
+    {
+      "sku": "DL-DF-W51-CANDIDATE-UNDERGROUND-BOUNCE",
+      "title": "Underground Bounce Session — Weekly Candidate (2026-W51)",
+      "type": "full_kit",
+      "factoryMode": "memphis_underground",
+      "kitSize": "full",
+      "seed": 20261221501,
+      "candidateOnly": true,
+      "weekOf": "2026-12-21"
+    },
+    {
+      "sku": "DL-DF-W51-CANDIDATE-RARE-TAPE",
+      "title": "Rare Tape Pressure — Weekly Candidate (2026-W51)",
+      "type": "full_kit",
+      "factoryMode": "phonk_rare",
+      "kitSize": "full",
+      "seed": 20261221502,
+      "candidateOnly": true,
+      "weekOf": "2026-12-21"
     }
   ]
 }

@@ -229,7 +229,7 @@ PROFILES: dict[str, MachineProfile] = {
     ),
     "mr_tape": MachineProfile(
         "mr_tape",
-        "Tape-warped kit (Splice-style lo-fi)",
+        "Tape-warped kit (collage lo-fi)",
         0.18,
         4.4,
         1.05,
