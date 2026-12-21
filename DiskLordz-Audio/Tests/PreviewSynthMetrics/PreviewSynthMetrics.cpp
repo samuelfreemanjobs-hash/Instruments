@@ -244,6 +244,128 @@ float measureOnsetTransientExcessDbfs(const std::vector<float>& mono, int onset,
     return 20.0f * static_cast<float>(std::log10(static_cast<double>(excess)));
 }
 
+/** Hard swap (pass #3 sequencer): note-off entire chord then attack next. */
+float measureChordStepSwitchClickHardSwap(disklordz::chordengine::PreviewSynth& synth)
+{
+    constexpr int chordA[] = { 45, 48, 51, 57 };
+    constexpr int chordB[] = { 45, 50, 53, 58 };
+    constexpr float velocity = 0.9f;
+
+    std::vector<float> mono;
+    mono.clear();
+    synth.reset();
+    for (int n : chordA)
+        synth.noteOn(n, velocity);
+
+    const int holdSamples = static_cast<int>(1.5 * kSampleRate);
+    const int switchAt = holdSamples;
+    juce::AudioBuffer<float> block(2, kBlockSize);
+    int written = 0;
+    while (written < holdSamples + static_cast<int>(0.02 * kSampleRate))
+    {
+        const int n = std::min(kBlockSize, holdSamples + static_cast<int>(0.02 * kSampleRate) - written);
+        block.setSize(2, n, false, false, true);
+
+        if (written <= switchAt && written + n > switchAt)
+        {
+            const int pre = switchAt - written;
+            if (pre > 0)
+            {
+                block.setSize(2, pre, false, false, true);
+                synth.render(block);
+                for (int i = 0; i < pre; ++i)
+                    mono.push_back(block.getSample(0, i));
+                written += pre;
+            }
+            for (int note : chordA)
+                synth.noteOff(note);
+            for (int note : chordB)
+                synth.noteOn(note, velocity);
+            const int post = n - pre;
+            if (post > 0)
+            {
+                block.setSize(2, post, false, false, true);
+                synth.render(block);
+                for (int i = 0; i < post; ++i)
+                    mono.push_back(block.getSample(0, i));
+                written += post;
+            }
+            continue;
+        }
+
+        synth.render(block);
+        for (int i = 0; i < n; ++i)
+            mono.push_back(block.getSample(0, i));
+        written += n;
+    }
+
+    const int clickWindow = static_cast<int>(0.006 * kSampleRate);
+    const float peak = highPassClickEstimate(mono, switchAt, clickWindow);
+    if (peak <= 1.0e-12f)
+        return -120.0f;
+    return 20.0f * static_cast<float>(std::log10(static_cast<double>(peak)));
+}
+
+#if defined(CHORDENGINE_PREVIEW_RETARGET)
+/** Legato retarget (pass #4): sustain shared tones, release/add only diffs. */
+float measureChordStepSwitchClickLegato(disklordz::chordengine::PreviewSynth& synth)
+{
+    constexpr int chordA[] = { 45, 48, 51, 57 };
+    constexpr int chordB[] = { 45, 50, 53, 58 };
+    constexpr float velocity = 0.9f;
+
+    std::vector<float> mono;
+    synth.reset();
+    for (int n : chordA)
+        synth.noteOn(n, velocity);
+
+    const int switchAt = static_cast<int>(1.5 * kSampleRate);
+    juce::AudioBuffer<float> block(2, kBlockSize);
+    int written = 0;
+    while (written < switchAt + static_cast<int>(0.02 * kSampleRate))
+    {
+        const int n = std::min(kBlockSize,
+                               switchAt + static_cast<int>(0.02 * kSampleRate) - written);
+        block.setSize(2, n, false, false, true);
+
+        if (written <= switchAt && written + n > switchAt)
+        {
+            const int pre = switchAt - written;
+            if (pre > 0)
+            {
+                block.setSize(2, pre, false, false, true);
+                synth.render(block);
+                for (int i = 0; i < pre; ++i)
+                    mono.push_back(block.getSample(0, i));
+                written += pre;
+            }
+            synth.retargetNotes(chordB, 4, velocity);
+            const int post = n - pre;
+            if (post > 0)
+            {
+                block.setSize(2, post, false, false, true);
+                synth.render(block);
+                for (int i = 0; i < post; ++i)
+                    mono.push_back(block.getSample(0, i));
+                written += post;
+            }
+            continue;
+        }
+
+        synth.render(block);
+        for (int i = 0; i < n; ++i)
+            mono.push_back(block.getSample(0, i));
+        written += n;
+    }
+
+    const int clickWindow = static_cast<int>(0.006 * kSampleRate);
+    const float peak = highPassClickEstimate(mono, switchAt, clickWindow);
+    if (peak <= 1.0e-12f)
+        return -120.0f;
+    return 20.0f * static_cast<float>(std::log10(static_cast<double>(peak)));
+}
+#endif
+
 double benchmarkCpuPercentFullChord()
 {
     disklordz::chordengine::PreviewSynth synth;
@@ -279,6 +401,8 @@ struct Metrics
     double output_peak_dbfs_8voice = -120.0;
     double hf_energy_ratio_db_trap_chord = -120.0;
     double hf_energy_ratio_db_midi84 = -120.0;
+    double chord_step_switch_click_dbfs = -120.0;
+    double chord_step_switch_click_dbfs_hard = -120.0;
     double cpu_percent_8_voice = 0.0;
 };
 
@@ -356,6 +480,15 @@ Metrics captureAll()
     constexpr int trapChord[] = { 45, 48, 51, 57 };
     renderChord(synth, trapChord, 4, 0.9f, 6.0, mono);
     m.hf_energy_ratio_db_trap_chord = measureHfExcessDb(mono, kSampleRate);
+
+    synth.reset();
+    m.chord_step_switch_click_dbfs_hard = measureChordStepSwitchClickHardSwap(synth);
+    synth.reset();
+#if defined(CHORDENGINE_PREVIEW_RETARGET)
+    m.chord_step_switch_click_dbfs = measureChordStepSwitchClickLegato(synth);
+#else
+    m.chord_step_switch_click_dbfs = m.chord_step_switch_click_dbfs_hard;
+#endif // CHORDENGINE_PREVIEW_RETARGET
 
     m.cpu_percent_8_voice = benchmarkCpuPercentFullChord();
     return m;
@@ -494,6 +627,8 @@ int main(int argc, char** argv)
     std::printf("output_peak_dbfs_8voice=%.3f\n", m.output_peak_dbfs_8voice);
     std::printf("hf_energy_ratio_db_trap_chord=%.3f\n", m.hf_energy_ratio_db_trap_chord);
     std::printf("hf_energy_ratio_db_midi84=%.3f\n", m.hf_energy_ratio_db_midi84);
+    std::printf("chord_step_switch_click_dbfs=%.3f\n", m.chord_step_switch_click_dbfs);
+    std::printf("chord_step_switch_click_dbfs_hard=%.3f\n", m.chord_step_switch_click_dbfs_hard);
     std::printf("cpu_percent_8_voice=%.4f\n", m.cpu_percent_8_voice);
     return 0;
 }

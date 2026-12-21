@@ -56,4 +56,7 @@ if(DISKLOORDZ_AUDIO_BUILD_TESTS)
         JUCE_WEB_BROWSER=0
         JUCE_USE_CURL=0
     )
+    if(CHORDENGINE_PREVIEW_RETARGET)
+        target_compile_definitions(ChordEngine_PreviewSynthMetrics PRIVATE CHORDENGINE_PREVIEW_RETARGET=1)
+    endif()
 endif()

@@ -1,6 +1,8 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+#include <algorithm>
+
 namespace
 {
 int choiceParamIndex(const juce::AudioProcessorValueTreeState& apvts, const char* paramId)
@@ -140,22 +142,33 @@ void ChordEngineAudioProcessor::stopHeldNotes(int sampleOffset, juce::MidiBuffer
 
 void ChordEngineAudioProcessor::startChord(int stepIndex, int sampleOffset, juce::MidiBuffer& midi)
 {
-    stopHeldNotes(sampleOffset, midi);
-
     const auto notes = notesForStep(stepIndex);
     if (notes.empty())
-        return;
-
-    activeStep_ = stepIndex;
-    constexpr float velocity = 0.9f;
-
-    for (int note : notes)
     {
-        previewSynth_.noteOn(note, velocity);
-        if (apvts_.getRawParameterValue(kSendHostMidi)->load() > 0.5f)
-            midi.addEvent(juce::MidiMessage::noteOn(1, note, velocity), sampleOffset);
-        heldNotes_.push_back(note);
+        stopHeldNotes(sampleOffset, midi);
+        return;
     }
+
+    constexpr float velocity = 0.9f;
+    const bool sendHostMidi = apvts_.getRawParameterValue(kSendHostMidi)->load() > 0.5f;
+
+    if (sendHostMidi)
+    {
+        for (int held : heldNotes_)
+        {
+            if (std::find(notes.begin(), notes.end(), held) == notes.end())
+                midi.addEvent(juce::MidiMessage::noteOff(1, held), sampleOffset);
+        }
+        for (int note : notes)
+        {
+            if (std::find(heldNotes_.begin(), heldNotes_.end(), note) == heldNotes_.end())
+                midi.addEvent(juce::MidiMessage::noteOn(1, note, velocity), sampleOffset);
+        }
+    }
+
+    previewSynth_.retargetNotes(notes.data(), static_cast<int>(notes.size()), velocity);
+    heldNotes_ = notes;
+    activeStep_ = stepIndex;
 }
 
 void ChordEngineAudioProcessor::advanceSequencer(double ppqPosition,
