@@ -13,4 +13,7 @@ std::vector<float> renderDrumMono (const TrapForgePreset& preset, double sampleR
 /** Pre–pass-2 snare (flat white noise) for elite before/after measurement. */
 std::vector<float> renderSnareLegacyFlatNoise (const TrapForgePreset& preset, double sampleRate, float velocity = 1.0f);
 
+/** Pre–pass-3 kick (naive oscillators + legacy tanh OS) for elite before/after measurement. */
+std::vector<float> renderLayeredKickLegacy (const TrapForgePreset& preset, double sampleRate, float velocity = 1.0f);
+
 } // namespace trapforge
