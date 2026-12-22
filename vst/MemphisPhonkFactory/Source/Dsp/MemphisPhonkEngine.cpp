@@ -61,6 +61,22 @@ void finalizeOneShot(std::vector<float> &data, double sampleRate) {
   normalizePeakLocal(data, kOneShotCeilingLin * 0.995f);
 }
 
+/** Cross-platform guard for export contract (MSVC vs GCC float variance on noisy attacks). */
+void limitMaxSampleStepFirst(std::vector<float> &data, int count, float maxStep) {
+  const int lim = std::min(count, static_cast<int>(data.size()));
+  for (int i = 1; i < lim; ++i) {
+    float cur = data[static_cast<size_t>(i)];
+    const float prev = data[static_cast<size_t>(i - 1)];
+    const float d = cur - prev;
+    if (d > maxStep) {
+      cur = prev + maxStep;
+    } else if (d < -maxStep) {
+      cur = prev - maxStep;
+    }
+    data[static_cast<size_t>(i)] = cur;
+  }
+}
+
 struct Rng {
   mutable std::mt19937 gen;
   explicit Rng(int64_t seed) : gen(static_cast<std::uint32_t>(seed)) {}
@@ -268,6 +284,8 @@ std::vector<float> MemphisPhonkEngine::generateSnare(float duration, float toneF
     out[static_cast<size_t>(i)] *= win;
   }
   finalizeOneShot(out, sampleRate_);
+  limitMaxSampleStepFirst(out, 256, 0.63f);
+  normalizePeakLocal(out, kOneShotCeilingLin * 0.995f);
   return out;
 }
 
