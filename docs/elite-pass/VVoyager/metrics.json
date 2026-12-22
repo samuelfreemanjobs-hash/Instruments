@@ -5,18 +5,14 @@
   "conditions": {
     "sampleRateHz": 48000,
     "blockSize": 512,
-    "note": "Pass #1: PolyBLEP pulse. Pass #2: multiplicative filter-cutoff smoothing (~22 ms) on the base cutoff Hz before keytrack/env/LFO."
+    "note": "Pass #1: PolyBLEP pulse. Pass #2: smoothed filter base cutoff. Pass #3: smoothed resonance + cutoff-aware Q tracking + band-limited sub for bass fundamentals; sub alias metric uses f_sub = f_midi/2."
   },
   "pass1": {
     "weakestArea": "pulseOscAlias",
     "deltaDb": { "pulseAliasPeakDbfs": -8.1111 }
   },
   "pass2": {
-    "weakestArea": {
-      "id": "filterCutoffZipper",
-      "diagnosis": "Host/automation cutoff steps hit the ladder directly; alias and oscillator metrics unchanged from pass #1. Per-sample zipper peak (consecutive-sample Δ) was the loudest remaining smoothness defect for trap filter rides.",
-      "fix": "juce::SmoothedValue multiplicative ramp on filter base cutoff per voice; snapped to APVTS on noteOn/prepare."
-    },
+    "weakestArea": "filterCutoffZipper",
     "before": {
       "cutoffZipperDeltaDbfs": -18.4944,
       "sawAliasPeakDbfs": 6.8549,
@@ -34,6 +30,41 @@
     "deltaDb": {
       "cutoffZipperDeltaDbfs": -0.7835,
       "cpuPercentOneVoice": 0.0057
+    }
+  },
+  "pass3": {
+    "weakestArea": {
+      "id": "filterScrapeZipper",
+      "diagnosis": "After passes #1–#2, pulse alias (wide-open FFT) and cutoff zipper were improved; the loudest remaining *automation smoothness* defect on trap filter scrapes (high Q + cutoff steps) was resonance/Q slamming the ladder per host block. Sub-osc alias harness now uses f_sub = f_note/2 (legacy pulse/sub numbers are not comparable).",
+      "fix": "~18 ms SmoothedValue on filter resonance; mild cutoff-aware Q taper (analog-style); band-limited odd-harmonic sub below 360 Hz; legato retrigger keeps filter ADSR continuity."
+    },
+    "before": {
+      "filterScrapeZipperDeltaDbfs": -22.9377,
+      "cutoffZipperDeltaDbfs": -19.2779,
+      "pulseAliasPeakDbfs": 18.6273,
+      "subOscAliasPeakDbfs": 34.9901,
+      "sawAliasPeakDbfs": 6.8549,
+      "filterHighResPeakDbfs": -13.1616,
+      "retriggerClickPeakDbfs": -15.2116,
+      "cpuPercentOneVoice": 0.931051
+    },
+    "after": {
+      "filterScrapeZipperDeltaDbfs": -23.2239,
+      "cutoffZipperDeltaDbfs": -21.5998,
+      "pulseAliasPeakDbfs": 18.3553,
+      "subOscAliasPeakDbfs": 34.6895,
+      "sawAliasPeakDbfs": 6.55611,
+      "filterHighResPeakDbfs": -13.1312,
+      "retriggerClickPeakDbfs": -15.3684,
+      "cpuPercentOneVoice": 0.824778
+    },
+    "deltaDb": {
+      "filterScrapeZipperDeltaDbfs": -0.2862,
+      "cutoffZipperDeltaDbfs": -2.3219,
+      "pulseAliasPeakDbfs": -0.272,
+      "subOscAliasPeakDbfs": -0.3006,
+      "sawAliasPeakDbfs": -0.2988,
+      "cpuPercentOneVoice": -0.1063
     }
   }
 }

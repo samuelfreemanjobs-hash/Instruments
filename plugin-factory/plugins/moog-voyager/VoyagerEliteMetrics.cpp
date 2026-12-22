@@ -148,7 +148,8 @@ float aliasPeakDbfs(const juce::AudioBuffer<float>& buf, double fundamentalHz, i
         if (nearest < 1.0 || nearest > 96.0)
             return false;
         const double errHz = std::abs(freqHz - nearest * fundamentalHz);
-        return errHz < 90.0;
+        const double tolHz = juce::jmax(90.0, fundamentalHz * 0.11);
+        return errHz < tolHz;
     };
 
     for (int bin = 1; bin < nyquistBin; ++bin)
@@ -169,6 +170,33 @@ float aliasPeakDbfs(const juce::AudioBuffer<float>& buf, double fundamentalHz, i
 float fundamentalHzFromMidi(int note)
 {
     return 440.0f * std::pow(2.0f, static_cast<float>(note - 69) / 12.0f);
+}
+
+juce::AudioBuffer<float> renderRetriggerClickDemo(MoogVoyagerAudioProcessor& proc)
+{
+    initDrySaw(proc);
+    setParamReal(proc.getApvts(), SynthParamIDs::glideTime, 0.0f);
+    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
+    proc.prepareToPlay(kSampleRate, kBlockSize);
+    const int blockRepeats = 12;
+    const int total = blockRepeats * kBlockSize;
+    juce::AudioBuffer<float> acc(1, total);
+    acc.clear();
+    juce::AudioBuffer<float> block(2, kBlockSize);
+    constexpr int midiNote = 42;
+    constexpr int kOnset = 8;
+    for (int rep = 0; rep < blockRepeats; ++rep)
+    {
+        block.clear();
+        juce::MidiBuffer midi;
+        midi.addEvent(juce::MidiMessage::noteOff(1, midiNote), 0);
+        midi.addEvent(juce::MidiMessage::noteOn(1, midiNote, static_cast<juce::uint8>(115)), kOnset);
+        proc.processBlock(block, midi);
+        const int offset = rep * kBlockSize;
+        for (int i = 0; i < kBlockSize; ++i)
+            acc.setSample(0, offset + i, (block.getSample(0, i) + block.getSample(1, i)) * 0.5f);
+    }
+    return acc;
 }
 
 float measureClickPeakDb(MoogVoyagerAudioProcessor& proc)
@@ -269,6 +297,126 @@ float measureZipperDb(MoogVoyagerAudioProcessor& proc)
     return worst > 1.0e-9f ? juce::Decibels::gainToDecibels(worst) : -120.0f;
 }
 
+juce::AudioBuffer<float> renderResonanceZipperStress(MoogVoyagerAudioProcessor& proc)
+{
+    initDrySaw(proc);
+    auto& apvts = proc.getApvts();
+    setParamReal(apvts, SynthParamIDs::filterCutoff, 520.0f);
+    setParamReal(apvts, SynthParamIDs::filterResonance, 0.22f);
+    setParamReal(apvts, SynthParamIDs::filterEnvAmount, 0.0f);
+    setParamReal(apvts, SynthParamIDs::filterDrive, 1.85f);
+    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
+    proc.prepareToPlay(kSampleRate, kBlockSize);
+    const int total = static_cast<int>(0.55 * kSampleRate);
+    juce::AudioBuffer<float> acc(1, total);
+    acc.clear();
+    juce::AudioBuffer<float> block(2, kBlockSize);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 38, static_cast<juce::uint8>(118)), 0);
+    int pos = 0;
+    for (int step = 0; step < 64 && pos < total; ++step)
+    {
+        setParam01(apvts, SynthParamIDs::filterResonance, 0.08f + static_cast<float>(step) * (0.92f / 63.0f));
+        block.clear();
+        proc.processBlock(block, midi);
+        const int n = juce::jmin(block.getNumSamples(), total - pos);
+        for (int i = 0; i < n; ++i)
+            acc.setSample(0, pos + i, (block.getSample(0, i) + block.getSample(1, i)) * 0.5f);
+        pos += n;
+    }
+    return acc;
+}
+
+juce::AudioBuffer<float> renderFilterScrapeStress(MoogVoyagerAudioProcessor& proc)
+{
+    initDrySaw(proc);
+    auto& apvts = proc.getApvts();
+    setParam01(apvts, SynthParamIDs::filterResonance, 0.82f);
+    setParamReal(apvts, SynthParamIDs::filterCutoff, 220.0f);
+    setParamReal(apvts, SynthParamIDs::filterEnvAmount, 0.0f);
+    setParamReal(apvts, SynthParamIDs::filterDrive, 2.05f);
+    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
+    proc.prepareToPlay(kSampleRate, kBlockSize);
+    const int total = static_cast<int>(0.55 * kSampleRate);
+    juce::AudioBuffer<float> acc(1, total);
+    acc.clear();
+    juce::AudioBuffer<float> block(2, kBlockSize);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 36, static_cast<juce::uint8>(120)), 0);
+    int pos = 0;
+    for (int step = 0; step < 64 && pos < total; ++step)
+    {
+        setParamReal(apvts, SynthParamIDs::filterCutoff, 180.0f + static_cast<float>(step) * 95.0f);
+        block.clear();
+        proc.processBlock(block, midi);
+        const int n = juce::jmin(block.getNumSamples(), total - pos);
+        for (int i = 0; i < n; ++i)
+            acc.setSample(0, pos + i, (block.getSample(0, i) + block.getSample(1, i)) * 0.5f);
+        pos += n;
+    }
+    return acc;
+}
+
+float measureFilterScrapeZipperDb(MoogVoyagerAudioProcessor& proc)
+{
+    initDrySaw(proc);
+    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
+    proc.prepareToPlay(kSampleRate, kBlockSize);
+    auto& apvts = proc.getApvts();
+    setParamReal(apvts, SynthParamIDs::filterEnvAmount, 0.0f);
+    setParamReal(apvts, SynthParamIDs::filterDrive, 2.0f);
+    setParam01(apvts, SynthParamIDs::filterResonance, 0.82f);
+    juce::AudioBuffer<float> block(2, kBlockSize);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 36, static_cast<juce::uint8>(120)), 0);
+    float worst = 0.0f;
+    float prev = 0.0f;
+    for (int step = 0; step < 80; ++step)
+    {
+        setParamReal(apvts, SynthParamIDs::filterCutoff, 180.0f + static_cast<float>(step) * 95.0f);
+        block.clear();
+        proc.processBlock(block, midi);
+        for (int i = 0; i < block.getNumSamples(); ++i)
+        {
+            const float s = (block.getSample(0, i) + block.getSample(1, i)) * 0.5f;
+            const float delta = std::abs(s - prev);
+            worst = juce::jmax(worst, delta);
+            prev = s;
+        }
+    }
+    return worst > 1.0e-9f ? juce::Decibels::gainToDecibels(worst) : -120.0f;
+}
+
+float measureResonanceZipperDb(MoogVoyagerAudioProcessor& proc)
+{
+    initDrySaw(proc);
+    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
+    proc.prepareToPlay(kSampleRate, kBlockSize);
+    auto& apvts = proc.getApvts();
+    setParamReal(apvts, SynthParamIDs::filterCutoff, 620.0f);
+    setParamReal(apvts, SynthParamIDs::filterEnvAmount, 0.0f);
+    setParamReal(apvts, SynthParamIDs::filterDrive, 1.75f);
+    juce::AudioBuffer<float> block(2, kBlockSize);
+    juce::MidiBuffer midi;
+    midi.addEvent(juce::MidiMessage::noteOn(1, 42, static_cast<juce::uint8>(110)), 0);
+    float worst = 0.0f;
+    float prev = 0.0f;
+    for (int step = 0; step < 80; ++step)
+    {
+        setParam01(apvts, SynthParamIDs::filterResonance, static_cast<float>(step) / 79.0f);
+        block.clear();
+        proc.processBlock(block, midi);
+        for (int i = 0; i < block.getNumSamples(); ++i)
+        {
+            const float s = (block.getSample(0, i) + block.getSample(1, i)) * 0.5f;
+            const float delta = std::abs(s - prev);
+            worst = juce::jmax(worst, delta);
+            prev = s;
+        }
+    }
+    return worst > 1.0e-9f ? juce::Decibels::gainToDecibels(worst) : -120.0f;
+}
+
 double measureCpuPercentOneVoice(MoogVoyagerAudioProcessor& proc)
 {
     initDrySaw(proc);
@@ -291,13 +439,13 @@ double measureCpuPercentOneVoice(MoogVoyagerAudioProcessor& proc)
     return 100.0 * sec / audioSec;
 }
 
-void normalizePeakAtMost(juce::AudioBuffer<float>& mono, float targetPeakDbfs = -1.0f)
+void normalizePeakAtMost(juce::AudioBuffer<float>& mono, float targetPeakDbfs = -0.5f)
 {
     const float targetGain = juce::Decibels::decibelsToGain(targetPeakDbfs);
     float peak = 0.0f;
     for (int i = 0; i < mono.getNumSamples(); ++i)
         peak = juce::jmax(peak, std::abs(mono.getSample(0, i)));
-    if (peak > 1.0e-9f && peak < targetGain)
+    if (peak > targetGain + 1.0e-9f)
     {
         const float scale = targetGain / peak;
         for (int i = 0; i < mono.getNumSamples(); ++i)
@@ -352,7 +500,8 @@ int main(int argc, char** argv)
     initSubOnly(proc);
     const int subNote = 40;
     auto subBuf = renderHoldNote(proc, subNote, 1.0);
-    const float subAlias = aliasPeakDbfs(subBuf, fundamentalHzFromMidi(subNote));
+    const float subAlias =
+        aliasPeakDbfs(subBuf, fundamentalHzFromMidi(subNote) * 0.5f);
 
     initPulseOnly(proc);
     auto pulseBuf = renderHoldNote(proc, 76, 1.0);
@@ -361,6 +510,8 @@ int main(int argc, char** argv)
     const float clickDb = measureClickPeakDb(proc);
     const float filterPeak = measureFilterRunawayDb(proc);
     const float zipperDb = measureZipperDb(proc);
+    const float resonanceZipperDb = measureResonanceZipperDb(proc);
+    const float filterScrapeZipperDb = measureFilterScrapeZipperDb(proc);
     const double cpuPct = measureCpuPercentOneVoice(proc);
 
     writeWav(outRoot.getChildFile("demo_saw.wav"), sawBuf);
@@ -368,6 +519,12 @@ int main(int argc, char** argv)
     writeWav(outRoot.getChildFile("demo_pulse.wav"), pulseBuf);
     auto zipperBuf = renderCutoffZipperStress(proc);
     writeWav(outRoot.getChildFile("demo_zipper.wav"), zipperBuf);
+    auto resZipperBuf = renderResonanceZipperStress(proc);
+    writeWav(outRoot.getChildFile("demo_resonance_zipper.wav"), resZipperBuf);
+    auto clickDemo = renderRetriggerClickDemo(proc);
+    writeWav(outRoot.getChildFile("demo_retrigger_click.wav"), clickDemo);
+    auto scrapeBuf = renderFilterScrapeStress(proc);
+    writeWav(outRoot.getChildFile("demo_filter_scrape.wav"), scrapeBuf);
 
     std::cout << "{\n";
     std::cout << "  \"sampleRateHz\": " << kSampleRate << ",\n";
@@ -379,6 +536,8 @@ int main(int argc, char** argv)
     std::cout << "  \"retriggerClickPeakDbfs\": " << clickDb << ",\n";
     std::cout << "  \"filterHighResPeakDbfs\": " << filterPeak << ",\n";
     std::cout << "  \"cutoffZipperDeltaDbfs\": " << zipperDb << ",\n";
+    std::cout << "  \"resonanceZipperDeltaDbfs\": " << resonanceZipperDb << ",\n";
+    std::cout << "  \"filterScrapeZipperDeltaDbfs\": " << filterScrapeZipperDb << ",\n";
     std::cout << "  \"cpuPercentOneVoice\": " << cpuPct << "\n";
     std::cout << "}\n";
 

@@ -1,0 +1,14 @@
+{
+  "sampleRateHz": 48000,
+  "blockSize": 512,
+  "sawOutputPeakDbfs": -15.1924,
+  "sawAliasPeakDbfs": 6.8549,
+  "subOscAliasPeakDbfs": 34.9901,
+  "pulseAliasPeakDbfs": 18.6273,
+  "retriggerClickPeakDbfs": -15.2116,
+  "filterHighResPeakDbfs": -13.1616,
+  "cutoffZipperDeltaDbfs": -19.2779,
+  "resonanceZipperDeltaDbfs": -25.1326,
+  "filterScrapeZipperDeltaDbfs": -22.9377,
+  "cpuPercentOneVoice": 0.931051
+}

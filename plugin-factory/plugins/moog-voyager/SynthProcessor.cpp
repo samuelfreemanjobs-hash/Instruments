@@ -8,6 +8,19 @@ namespace
 constexpr int kNumVoices = 1;
 constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
 
+/** Odd-harmonic square (Gibbs rolloff) — alias-free for bass fundamentals at 48 kHz. */
+float bandLimitedOddSquare(float phase01, float fundamentalHz, float sampleRate) noexcept
+{
+    const float f0 = juce::jmax(16.0f, fundamentalHz);
+    const int maxHarmonic =
+        juce::jmax(1, juce::jmin(31, static_cast<int>(0.41f * sampleRate / f0)));
+    const float x = phase01 * kTwoPi;
+    float sum = 0.0f;
+    for (int k = 1; k <= maxHarmonic; k += 2)
+        sum += std::sin(static_cast<float>(k) * x) / static_cast<float>(k);
+    return juce::jlimit(-1.05f, 1.05f, sum * (4.0f / juce::MathConstants<float>::pi));
+}
+
 float polyBlep(float phase, float dt) noexcept
 {
     if (dt <= 0.0f)
@@ -59,8 +72,12 @@ void MoogVoyagerAudioProcessor::SynthVoice::prepare(double sampleRate, int maxBl
     filterAdsr.setSampleRate(sampleRate);
     ampAdsr.setSampleRate(sampleRate);
     filterBaseCutoffSmoothed.reset(sampleRate, 0.022);
+    filterResonanceSmoothed.reset(sampleRate, 0.018);
     const float cutoff = owner.readVoiceParams().filterCutoffHz;
     filterBaseCutoffSmoothed.setCurrentAndTargetValue(juce::jmax(20.0f, cutoff));
+    const auto p = owner.readVoiceParams();
+    filterResonanceSmoothed.setCurrentAndTargetValue(
+        juce::jlimit(0.0f, 1.0f, p.filterResonance + p.stackResBias));
     prepared = true;
 }
 
@@ -134,6 +151,7 @@ void MoogVoyagerAudioProcessor::SynthVoice::startNote(int midiNoteNumber, float 
         prepare(getSampleRate(), 512);
 
     const auto params = owner.readVoiceParams();
+    const bool legatoRetrigger = isVoiceActive();
     currentMidiNote = midiNoteNumber;
     velocityGain = juce::jlimit(0.0f, 1.0f, velocity);
 
@@ -147,11 +165,17 @@ void MoogVoyagerAudioProcessor::SynthVoice::startNote(int midiNoteNumber, float 
         glideCoeff = 1.0f - std::exp(-1.0f / (params.glideSeconds * sr));
     }
 
-    filterBaseCutoffSmoothed.setCurrentAndTargetValue(juce::jmax(20.0f, params.filterCutoffHz));
+    if (!legatoRetrigger)
+    {
+        filterBaseCutoffSmoothed.setCurrentAndTargetValue(juce::jmax(20.0f, params.filterCutoffHz));
+        filterResonanceSmoothed.setCurrentAndTargetValue(
+            juce::jlimit(0.0f, 1.0f, params.filterResonance + params.stackResBias));
+    }
 
     filterAdsr.setParameters(params.filterEnv);
     ampAdsr.setParameters(params.ampEnv);
-    filterAdsr.noteOn();
+    if (!legatoRetrigger)
+        filterAdsr.noteOn();
     ampAdsr.noteOn();
 }
 
@@ -237,11 +261,19 @@ void MoogVoyagerAudioProcessor::SynthVoice::renderNextBlock(juce::AudioBuffer<fl
             subPhase += subInc;
             if (subPhase >= 1.0f)
                 subPhase -= 1.0f;
-            const float subDt = juce::jlimit(0.0f, 0.5f, subInc);
-            const float subSq = subPhase < 0.5f ? 1.0f : -1.0f;
-            const float subBlep = subSq + polyBlep(subPhase, subDt)
-                                  - polyBlep(std::fmod(subPhase + 0.5f, 1.0f), subDt);
-            mixed += subBlep * params.subOscLevel;
+            float subOut = 0.0f;
+            if (subHz < 360.0f)
+            {
+                subOut = bandLimitedOddSquare(subPhase, subHz, sr);
+            }
+            else
+            {
+                const float subDt = juce::jlimit(0.0f, 0.5f, subInc);
+                const float subSq = subPhase < 0.5f ? 1.0f : -1.0f;
+                subOut = subSq + polyBlep(subPhase, subDt)
+                         - polyBlep(std::fmod(subPhase + 0.5f, 1.0f), subDt);
+            }
+            mixed += subOut * params.subOscLevel;
         }
 
         const float mixerDrive = params.mixerDrive * params.stackMixerScale * (params.mixerOd ? 1.55f : 1.0f);
@@ -257,7 +289,12 @@ void MoogVoyagerAudioProcessor::SynthVoice::renderNextBlock(juce::AudioBuffer<fl
             computeCutoffHz(cutoffParams, filterEnv, lfo, currentMidiNote) * params.stackCutoffScale;
 
         ladder.setCutoffFrequencyHz(cutoff);
-        ladder.setResonance(juce::jlimit(0.0f, 1.0f, params.filterResonance + params.stackResBias));
+        const float targetRes = juce::jlimit(0.0f, 1.0f, params.filterResonance + params.stackResBias);
+        filterResonanceSmoothed.setTargetValue(targetRes);
+        float resonance = filterResonanceSmoothed.getNextValue();
+        const float cutoffNorm = juce::jlimit(0.0f, 1.0f, cutoff / (sr * 0.44f));
+        resonance *= 1.0f - 0.32f * cutoffNorm * cutoffNorm;
+        ladder.setResonance(juce::jlimit(0.0f, 1.0f, resonance));
         const float ladderDrive = params.filterDrive * params.stackFilterDriveScale * (params.filterOd ? 1.6f : 1.0f);
         ladder.setDrive(ladderDrive);
 
