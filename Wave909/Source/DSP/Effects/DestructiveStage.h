@@ -1,5 +1,7 @@
 #pragma once
 
+#include "DSP/TwoTimesNonlinear.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -18,14 +20,22 @@ public:
     {
         holdCounter_ = 0;
         heldSample_ = 0.0f;
+        saturate2x_.reset();
     }
 
     float process (float input, float driveNorm, float crushNorm, bool destructive) noexcept
     {
+        driveNorm = std::clamp (driveNorm, 0.0f, 1.0f);
         if (! destructive)
-            return std::tanh (input * (1.0f + driveNorm * 0.5f));
+        {
+            const float gain = 1.0f + driveNorm * 0.5f;
+            if (driveNorm <= 0.35f)
+                return std::tanh (input * gain);
+            return saturate2x_.process (input, [gain] (float x) noexcept { return std::tanh (x * gain); });
+        }
 
-        const float driven = std::tanh (input * (1.0f + driveNorm * 8.0f));
+        const float gain = 1.0f + driveNorm * 8.0f;
+        const float driven = saturate2x_.process (input, [gain] (float x) noexcept { return std::tanh (x * gain); });
         const float crushed = quantize (driven, crushNorm);
 
         const int holdSamples = 1 + static_cast<int> (crushNorm * 24.0f);
@@ -49,6 +59,7 @@ private:
     double sampleRate_ = 44100.0;
     int holdCounter_ = 0;
     float heldSample_ = 0.0f;
+    TwoTimesNonlinear saturate2x_;
 };
 
 } // namespace wave909::dsp

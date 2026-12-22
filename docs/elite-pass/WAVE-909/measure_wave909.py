@@ -20,9 +20,12 @@ import numpy as np
 
 REPO = Path(__file__).resolve().parents[3]
 RENDER = REPO / "build/Wave909/Wave909OfflineRender"
-OUT_DIR = Path(__file__).resolve().parent
+ROOT_OUT = Path(__file__).resolve().parent
+OUT_DIR = ROOT_OUT
 SR = 48000.0
 BLOCK = 512
+GATE_SCENARIO = "wt_high_darkbell_c7"
+GATE_METRIC_KEY = "inharmonic_alias_peak_dbfs"
 
 
 def midi_to_hz(n: int) -> float:
@@ -279,14 +282,138 @@ def run_suite(tag: str) -> dict:
     return results
 
 
+def normalize_peak_half_db(x: np.ndarray) -> np.ndarray:
+    pk = float(np.max(np.abs(x)))
+    if pk < 1e-9:
+        return x
+    target = 10.0 ** (-0.5 / 20.0)
+    return x * (target / pk)
+
+
+def write_gate_comparison_plots() -> None:
+    """Before / after / delta (Δ dB) triptych for the gate scenario."""
+    wav_b = OUT_DIR / "wav_before" / f"{GATE_SCENARIO}.wav"
+    wav_a = OUT_DIR / "wav_after" / f"{GATE_SCENARIO}.wav"
+    if not wav_b.is_file() or not wav_a.is_file():
+        return
+
+    xb, sr = read_wav_mono(wav_b)
+    xa, sr = read_wav_mono(wav_a)
+    xb = normalize_peak_half_db(xb)
+    xa = normalize_peak_half_db(xa)
+
+    seg_b = steady_slice(xb, sr)
+    seg_a = steady_slice(xa, sr)
+    n = min(len(seg_b), len(seg_a))
+    seg_b = seg_b[:n]
+    seg_a = seg_a[:n]
+
+    freqs_b, db_b = spectrum_db(seg_b, sr)
+    freqs_a, db_a = spectrum_db(seg_a, sr)
+    delta = db_a - db_b
+    y_lo = -100.0
+    y_hi = max(float(np.max(db_b)), float(np.max(db_a)), y_lo + 20.0) + 3.0
+
+    comp_dir = OUT_DIR / "spectrum_compare"
+    comp_dir.mkdir(parents=True, exist_ok=True)
+    art_dir = Path("/opt/cursor/artifacts/wave909-pass3")
+    art_dir.mkdir(parents=True, exist_ok=True)
+
+    for out_path in (comp_dir / f"{GATE_SCENARIO}_gate_metric.png", art_dir / f"{GATE_SCENARIO}_gate_metric.png"):
+        fig, axes = plt.subplots(3, 1, figsize=(10, 7), dpi=120, sharex=True)
+        axes[0].plot(freqs_b, db_b, color="#c44", linewidth=0.8)
+        axes[0].set_ylabel("dBFS")
+        axes[0].set_ylim(y_lo, y_hi)
+        axes[0].set_title(f"{GATE_SCENARIO} — before (parent)")
+        axes[0].grid(True, alpha=0.3)
+
+        axes[1].plot(freqs_a, db_a, color="#2a8", linewidth=0.8)
+        axes[1].set_ylabel("dBFS")
+        axes[1].set_ylim(y_lo, y_hi)
+        axes[1].set_title(f"{GATE_SCENARIO} — after (pass #3)")
+        axes[1].grid(True, alpha=0.3)
+
+        axes[2].plot(freqs_a, delta, color="#333", linewidth=0.8)
+        axes[2].axhline(0.0, color="#999", linewidth=0.6)
+        axes[2].set_xlim(0, min(20000, sr * 0.5))
+        axes[2].set_ylim(-24, 24)
+        axes[2].set_xlabel("Hz")
+        axes[2].set_ylabel("Δ dB")
+        axes[2].set_title(f"Δ spectrum (after − before) — gate: {GATE_METRIC_KEY}")
+        axes[2].grid(True, alpha=0.3)
+
+        fig.tight_layout()
+        fig.savefig(out_path)
+        plt.close(fig)
+
+
+def write_pass_metrics(pass_num: int, before: dict, after: dict) -> None:
+    deltas: dict = {}
+    for sid, bsc in before.get("scenarios", {}).items():
+        asc = after.get("scenarios", {}).get(sid, {})
+        entry: dict = {}
+        for key in ("inharmonic_alias_peak_dbfs", "hf_alias_band_peak_dbfs", "click_delta_peak_dbfs"):
+            bv = bsc.get(key)
+            av = asc.get(key)
+            if bv is not None and av is not None:
+                entry[f"{key}_delta_db"] = round(av - bv, 2)
+        if entry:
+            deltas[sid] = entry
+
+    payload = {
+        "plugin": "WAVE-909",
+        "pass": pass_num,
+        "measurement": {"sample_rate_hz": SR, "block_size": BLOCK},
+        "gate": {"scenario": GATE_SCENARIO, "metric": GATE_METRIC_KEY},
+        "before": {
+            "cpu_pct_one_instance_16voice": before.get("cpu_pct_one_instance_16voice"),
+            "scenarios": {k: {m: v.get(m) for m in (
+                "inharmonic_alias_peak_dbfs",
+                "hf_alias_band_peak_dbfs",
+                "click_delta_peak_dbfs",
+                "thd_percent",
+            ) if v.get(m) is not None} for k, v in before.get("scenarios", {}).items()},
+        },
+        "after": {
+            "cpu_pct_one_instance_16voice": after.get("cpu_pct_one_instance_16voice"),
+            "scenarios": {k: {m: v.get(m) for m in (
+                "inharmonic_alias_peak_dbfs",
+                "hf_alias_band_peak_dbfs",
+                "click_delta_peak_dbfs",
+                "thd_percent",
+            ) if v.get(m) is not None} for k, v in after.get("scenarios", {}).items()},
+        },
+        "deltas": deltas,
+    }
+    gate_b = before.get("scenarios", {}).get(GATE_SCENARIO, {}).get(GATE_METRIC_KEY)
+    gate_a = after.get("scenarios", {}).get(GATE_SCENARIO, {}).get(GATE_METRIC_KEY)
+    if gate_b is not None and gate_a is not None:
+        payload["gate_metric_delta_db"] = round(gate_a - gate_b, 2)
+
+    out = OUT_DIR / "metrics.json"
+    out.write_text(json.dumps(payload, indent=2) + "\n")
+
+
 def main() -> int:
+    global OUT_DIR
     if not RENDER.is_file():
         print(f"Missing {RENDER}; build Wave909OfflineRender first", file=sys.stderr)
         return 1
-    tag = sys.argv[1] if len(sys.argv) > 1 else "run"
+    args = sys.argv[1:]
+    tag = "run"
+    if args and args[0] in ("before", "after", "run"):
+        tag = args.pop(0)
+    if args and args[0] == "--pass3":
+        OUT_DIR = ROOT_OUT / "pass3"
+        args.pop(0)
+
     data = run_suite(tag)
     out_json = OUT_DIR / f"metrics_{tag}.json"
     out_json.write_text(json.dumps(data, indent=2) + "\n")
+    if tag == "after" and (OUT_DIR / "metrics_before.json").is_file():
+        before = json.loads((OUT_DIR / "metrics_before.json").read_text())
+        write_gate_comparison_plots()
+        write_pass_metrics(3, before, data)
     print(json.dumps(data, indent=2))
     return 0
 

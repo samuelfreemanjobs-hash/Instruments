@@ -1,0 +1,100 @@
+{
+  "sample_rate_hz": 48000.0,
+  "block_size": 512,
+  "tag": "after",
+  "scenarios": {
+    "wt_high_darkbell_c7": {
+      "desc": "Bright wavetable high note (alias probe)",
+      "program": 3,
+      "midi_note": 96,
+      "f0_hz": 2093.004522404789,
+      "peak_dbfs": -0.4999999999999999,
+      "inharmonic_alias_peak_dbfs": -22.703645674064852,
+      "hf_alias_band_peak_dbfs": -22.077821616288006,
+      "thd_percent": 30.92017117940199,
+      "click_delta_peak_dbfs": null,
+      "wav": "wav_after/wt_high_darkbell_c7.wav",
+      "spectrum_png": "spectrum_after/wt_high_darkbell_c7.png"
+    },
+    "wt_high_metallic_c7": {
+      "desc": "Destructive metallic high note",
+      "program": 6,
+      "midi_note": 96,
+      "f0_hz": 2093.004522404789,
+      "peak_dbfs": -0.4999999999999999,
+      "inharmonic_alias_peak_dbfs": -37.15803978482371,
+      "hf_alias_band_peak_dbfs": -48.74462305560528,
+      "thd_percent": 23.23922598318532,
+      "click_delta_peak_dbfs": null,
+      "wav": "wav_after/wt_high_metallic_c7.wav",
+      "spectrum_png": "spectrum_after/wt_high_metallic_c7.png"
+    },
+    "drive_phonk_cowbell": {
+      "desc": "Phonk cowbell drive+circuit",
+      "program": 4,
+      "midi_note": 72,
+      "f0_hz": 523.2511306011972,
+      "peak_dbfs": -0.49999999999999883,
+      "inharmonic_alias_peak_dbfs": -21.76546715610291,
+      "hf_alias_band_peak_dbfs": -34.61090515681913,
+      "thd_percent": 9.775610456612885,
+      "click_delta_peak_dbfs": null,
+      "wav": "wav_after/drive_phonk_cowbell.wav",
+      "spectrum_png": "spectrum_after/drive_phonk_cowbell.png"
+    },
+    "subzero_808": {
+      "desc": "Sub-Zero 808 destructive",
+      "program": 0,
+      "midi_note": 36,
+      "f0_hz": 65.40639132514966,
+      "peak_dbfs": -0.4999999999999999,
+      "inharmonic_alias_peak_dbfs": -19.60852934067763,
+      "hf_alias_band_peak_dbfs": -51.25553222479059,
+      "thd_percent": 21.086877248066358,
+      "click_delta_peak_dbfs": null,
+      "wav": "wav_after/subzero_808.wav",
+      "spectrum_png": "spectrum_after/subzero_808.png"
+    },
+    "pluck_click": {
+      "desc": "Fast pluck onset click probe",
+      "program": 2,
+      "midi_note": 60,
+      "f0_hz": 261.6255653005986,
+      "peak_dbfs": -0.5000000000000009,
+      "inharmonic_alias_peak_dbfs": -51.618283322686615,
+      "hf_alias_band_peak_dbfs": -59.59779940264671,
+      "thd_percent": 16.445939509747124,
+      "click_delta_peak_dbfs": -34.10664633528719,
+      "wav": "wav_after/pluck_click.wav",
+      "spectrum_png": "spectrum_after/pluck_click.png"
+    },
+    "darkbell_c5": {
+      "desc": "Golden parity preset3",
+      "program": 3,
+      "midi_note": 72,
+      "f0_hz": 523.2511306011972,
+      "peak_dbfs": -0.4999999999999999,
+      "inharmonic_alias_peak_dbfs": -17.852637565963086,
+      "hf_alias_band_peak_dbfs": -17.852637565963086,
+      "thd_percent": 26.504297542644657,
+      "click_delta_peak_dbfs": null,
+      "wav": "wav_after/darkbell_c5.wav",
+      "spectrum_png": "spectrum_after/darkbell_c5.png"
+    },
+    "voice_steal_poly17": {
+      "desc": "16-voice hold + 17th steal",
+      "program": 0,
+      "midi_note": 36,
+      "f0_hz": 65.40639132514966,
+      "peak_dbfs": -0.4999999999999999,
+      "inharmonic_alias_peak_dbfs": -18.284689644539757,
+      "hf_alias_band_peak_dbfs": -55.007875586745705,
+      "thd_percent": 460.18885404576054,
+      "click_delta_peak_dbfs": -4.785086038236741,
+      "wav": "wav_after/voice_steal_poly17.wav",
+      "spectrum_png": "spectrum_after/voice_steal_poly17.png"
+    }
+  },
+  "cpu_pct_one_instance_16voice": 18.1,
+  "preset_count": 8
+}

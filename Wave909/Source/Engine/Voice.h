@@ -5,6 +5,7 @@
 #include "DSP/Effects/DestructiveStage.h"
 #include "DSP/Effects/TapeWobble.h"
 #include "DSP/Filter/ZdfLowpass.h"
+#include "DSP/OscillatorAntiAlias.h"
 #include "DSP/WavetableBank.h"
 
 #include <cmath>
@@ -37,6 +38,7 @@ public:
         scanPhase_ = 0.0;
         filter_.reset();
         destruct_.reset();
+        oscAa_.reset();
         tape_.reset();
         ampEnv_.reset();
         filtEnv_.reset();
@@ -75,6 +77,7 @@ public:
         applyParams (p);
         filter_.resetWithCutoff (p.filterCutoff);
         destruct_.reset();
+        oscAa_.reset();
         tape_.reset();
         ampEnv_.reset();
         filtEnv_.reset();
@@ -122,10 +125,13 @@ public:
         subPhase_ += phaseInc * 0.5;
 
         scanPhase_ += (0.2 + static_cast<double> (params_.wtScan) * 6.0) / sampleRate_;
-        const float wtPos = std::clamp (params_.wtPosition + static_cast<float> (std::sin (scanPhase_ * 6.283185307) * params_.wtScan * 0.35f),
+        const float scanScale = std::min (1.0f, static_cast<float> (0.028 / phaseInc));
+        const float wtPos = std::clamp (params_.wtPosition
+                                            + static_cast<float> (std::sin (scanPhase_ * 6.283185307) * params_.wtScan * 0.35f * scanScale),
                                         0.0f, 1.0f);
 
         float sample = bank_->sampleMorph (phase_, wtPos, phaseInc);
+        sample = oscAa_.process (sample, phaseInc);
         const float sub = std::sin (subPhase_ * 6.283185307) * params_.subLevel * 0.6f;
         sample = sample + sub;
 
@@ -205,6 +211,7 @@ private:
 
     dsp::ZdfLowpass filter_{};
     dsp::DestructiveStage destruct_{};
+    dsp::OscillatorAntiAlias oscAa_{};
     dsp::TapeWobble tape_{};
     dsp::AdsrEnvelope ampEnv_{};
     dsp::AdsrEnvelope filtEnv_{};

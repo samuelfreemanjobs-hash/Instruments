@@ -1,0 +1,129 @@
+{
+  "plugin": "WAVE-909",
+  "pass": 3,
+  "measurement": {
+    "sample_rate_hz": 48000.0,
+    "block_size": 512
+  },
+  "gate": {
+    "scenario": "wt_high_darkbell_c7",
+    "metric": "inharmonic_alias_peak_dbfs"
+  },
+  "before": {
+    "cpu_pct_one_instance_16voice": 15.88,
+    "scenarios": {
+      "wt_high_darkbell_c7": {
+        "inharmonic_alias_peak_dbfs": -22.37217422894346,
+        "hf_alias_band_peak_dbfs": -17.32320506765532,
+        "thd_percent": 62.26041966141834
+      },
+      "wt_high_metallic_c7": {
+        "inharmonic_alias_peak_dbfs": -36.62947067781847,
+        "hf_alias_band_peak_dbfs": -36.641026359495875,
+        "thd_percent": 28.069322148812226
+      },
+      "drive_phonk_cowbell": {
+        "inharmonic_alias_peak_dbfs": -17.89697348424499,
+        "hf_alias_band_peak_dbfs": -36.9679761001798,
+        "thd_percent": 16.94171137854112
+      },
+      "subzero_808": {
+        "inharmonic_alias_peak_dbfs": -19.95058515008417,
+        "hf_alias_band_peak_dbfs": -52.80453906674922,
+        "thd_percent": 37.93502968034994
+      },
+      "pluck_click": {
+        "inharmonic_alias_peak_dbfs": -53.894865664840324,
+        "hf_alias_band_peak_dbfs": -57.74309553752591,
+        "click_delta_peak_dbfs": -30.9452450350934,
+        "thd_percent": 46.466174694422406
+      },
+      "darkbell_c5": {
+        "inharmonic_alias_peak_dbfs": -16.59985494747631,
+        "hf_alias_band_peak_dbfs": -16.59985494747631,
+        "thd_percent": 48.10576045763705
+      },
+      "voice_steal_poly17": {
+        "inharmonic_alias_peak_dbfs": -19.05609741119426,
+        "hf_alias_band_peak_dbfs": -53.641878302806596,
+        "click_delta_peak_dbfs": -8.222980856049437,
+        "thd_percent": 469.2824300463303
+      }
+    }
+  },
+  "after": {
+    "cpu_pct_one_instance_16voice": 18.1,
+    "scenarios": {
+      "wt_high_darkbell_c7": {
+        "inharmonic_alias_peak_dbfs": -22.703645674064852,
+        "hf_alias_band_peak_dbfs": -22.077821616288006,
+        "thd_percent": 30.92017117940199
+      },
+      "wt_high_metallic_c7": {
+        "inharmonic_alias_peak_dbfs": -37.15803978482371,
+        "hf_alias_band_peak_dbfs": -48.74462305560528,
+        "thd_percent": 23.23922598318532
+      },
+      "drive_phonk_cowbell": {
+        "inharmonic_alias_peak_dbfs": -21.76546715610291,
+        "hf_alias_band_peak_dbfs": -34.61090515681913,
+        "thd_percent": 9.775610456612885
+      },
+      "subzero_808": {
+        "inharmonic_alias_peak_dbfs": -19.60852934067763,
+        "hf_alias_band_peak_dbfs": -51.25553222479059,
+        "thd_percent": 21.086877248066358
+      },
+      "pluck_click": {
+        "inharmonic_alias_peak_dbfs": -51.618283322686615,
+        "hf_alias_band_peak_dbfs": -59.59779940264671,
+        "click_delta_peak_dbfs": -34.10664633528719,
+        "thd_percent": 16.445939509747124
+      },
+      "darkbell_c5": {
+        "inharmonic_alias_peak_dbfs": -17.852637565963086,
+        "hf_alias_band_peak_dbfs": -17.852637565963086,
+        "thd_percent": 26.504297542644657
+      },
+      "voice_steal_poly17": {
+        "inharmonic_alias_peak_dbfs": -18.284689644539757,
+        "hf_alias_band_peak_dbfs": -55.007875586745705,
+        "click_delta_peak_dbfs": -4.785086038236741,
+        "thd_percent": 460.18885404576054
+      }
+    }
+  },
+  "deltas": {
+    "wt_high_darkbell_c7": {
+      "inharmonic_alias_peak_dbfs_delta_db": -0.33,
+      "hf_alias_band_peak_dbfs_delta_db": -4.75
+    },
+    "wt_high_metallic_c7": {
+      "inharmonic_alias_peak_dbfs_delta_db": -0.53,
+      "hf_alias_band_peak_dbfs_delta_db": -12.1
+    },
+    "drive_phonk_cowbell": {
+      "inharmonic_alias_peak_dbfs_delta_db": -3.87,
+      "hf_alias_band_peak_dbfs_delta_db": 2.36
+    },
+    "subzero_808": {
+      "inharmonic_alias_peak_dbfs_delta_db": 0.34,
+      "hf_alias_band_peak_dbfs_delta_db": 1.55
+    },
+    "pluck_click": {
+      "inharmonic_alias_peak_dbfs_delta_db": 2.28,
+      "hf_alias_band_peak_dbfs_delta_db": -1.85,
+      "click_delta_peak_dbfs_delta_db": -3.16
+    },
+    "darkbell_c5": {
+      "inharmonic_alias_peak_dbfs_delta_db": -1.25,
+      "hf_alias_band_peak_dbfs_delta_db": -1.25
+    },
+    "voice_steal_poly17": {
+      "inharmonic_alias_peak_dbfs_delta_db": 0.77,
+      "hf_alias_band_peak_dbfs_delta_db": -1.37,
+      "click_delta_peak_dbfs_delta_db": 3.44
+    }
+  },
+  "gate_metric_delta_db": -0.33
+}

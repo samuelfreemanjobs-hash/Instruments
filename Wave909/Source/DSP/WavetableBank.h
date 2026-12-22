@@ -55,7 +55,8 @@ public:
         positionNorm = std::clamp (positionNorm, 0.0f, 1.0f);
         phaseIncCycles = std::max (phaseIncCycles, 1.0e-12);
 
-        const double mipFloat = std::log2 (phaseIncCycles * static_cast<double> (kWavetableSize));
+        constexpr double kMipSafetyBias = 0.92;
+        const double mipFloat = std::log2 (phaseIncCycles * static_cast<double> (kWavetableSize)) + kMipSafetyBias;
         const float mipClamped = static_cast<float> (std::clamp (mipFloat, 0.0, static_cast<double> (kWavetableMipLevels - 1)));
         const auto mip0 = static_cast<std::size_t> (mipClamped);
         const auto mip1 = std::min (mip0 + 1, kWavetableMipLevels - 1);
@@ -95,8 +96,11 @@ private:
                 sum += norm * std::sin (juceTwoPi * phase * static_cast<double> (h) + phaseShift);
             }
 
-            const double fm = std::sin (juceTwoPi * phase * (3.0 + t * 7.0)) * (0.08 + t * 0.25);
-            const double grit = (waveIndex % 7 == 0) ? std::sin (juceTwoPi * phase * 13.0) * 0.15 : 0.0;
+            const double fmScale = 1.0 / (1.0 + static_cast<double> (mipLevel) * 0.42);
+            const double fm = std::sin (juceTwoPi * phase * (3.0 + t * 7.0)) * (0.08 + t * 0.25) * fmScale;
+            const double grit = (waveIndex % 7 == 0)
+                                    ? std::sin (juceTwoPi * phase * 13.0) * 0.15 * fmScale
+                                    : 0.0;
             out[i] = static_cast<float> (sum * (0.35 + t * 0.15) + fm + grit);
         }
 
