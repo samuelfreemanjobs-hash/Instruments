@@ -80,6 +80,28 @@ void writeMonoWav (const std::string& path, const std::vector<float>& mono, doub
     }
 }
 
+void bitReversePermute (std::vector<double>& re, std::vector<double>& im) noexcept
+{
+    const int n = static_cast<int> (re.size());
+    int bits = 0;
+    while ((1 << bits) < n)
+        ++bits;
+
+    for (int i = 0; i < n; ++i)
+    {
+        int j = 0;
+        for (int bit = 0; bit < bits; ++bit)
+            if ((i & (1 << bit)) != 0)
+                j |= 1 << (bits - 1 - bit);
+
+        if (i < j)
+        {
+            std::swap (re[static_cast<std::size_t> (i)], re[static_cast<std::size_t> (j)]);
+            std::swap (im[static_cast<std::size_t> (i)], im[static_cast<std::size_t> (j)]);
+        }
+    }
+}
+
 std::vector<double> magnitudeSpectrum (const std::vector<float>& mono)
 {
     std::vector<double> windowed (kFftSize, 0.0);
@@ -93,6 +115,7 @@ std::vector<double> magnitudeSpectrum (const std::vector<float>& mono)
     }
 
     std::vector<double> re (windowed), im (windowed.size(), 0.0);
+    bitReversePermute (re, im);
     const int n = kFftSize;
     for (int len = 2; len <= n; len <<= 1)
     {
@@ -819,15 +842,16 @@ std::vector<float> renderFilterSelfOscTail (bool usePass3EliteTuning)
     constexpr float resNorm = 0.95f;
     pluggva::dsp::ZdfLowpass filter;
     filter.prepare (kSr);
+    filter.setCoefficientSlew (false);
     float ic1 = 0.0f;
     float ic2 = 0.0f;
 
     constexpr int kSamples = kFftSize;
     std::vector<float> mono (static_cast<std::size_t> (kSamples), 0.0f);
 
-    for (int i = 0; i < 4096; ++i)
+    for (int i = 0; i < 8192; ++i)
     {
-        const float n = (i % 13 == 0) ? 0.35f : 0.0f;
+        const float n = (i % 11 == 0) ? 0.42f : 0.0f;
         if (usePass3EliteTuning)
             (void) pluggva::dsp::ZdfLowpass::pass3EliteProcess (n, cutoffNorm, resNorm, kSr, ic1, ic2);
         else

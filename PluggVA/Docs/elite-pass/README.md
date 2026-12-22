@@ -11,9 +11,9 @@ ctest --test-dir build -R PluggVAElitePassVerify --output-on-failure
 
 ## Focus (latest: continuous improvement pass #4)
 
-**Filter resonance / self-oscillation frequency tracking** — pass #3 left ~5.4% self-osc peak error vs the mapped cutoff at high resonance (drive OS and parameter slew were already strong). Pass #4 replaces the elite filter core with a **JUCE-style TPT state-variable lowpass** (linear `R2`/`g`/`h` coefficients, cubic Q map) and keeps the pass #3 integrator in `ZdfLowpass::pass3EliteProcess` for apples-to-apples offline A/B.
+**Filter resonance / self-oscillation frequency tracking** — pass #3 left ~5.4% self-osc peak error vs the mapped cutoff at high resonance (drive OS and parameter slew were already strong). Pass #4 replaces the elite filter core with a **JUCE-style TPT state-variable lowpass** (`R2` maps to the self-sustain edge at high resonance) and keeps the pass #3 integrator in `ZdfLowpass::pass3EliteProcess` for apples-to-apples offline A/B. The elite measurement FFT now uses proper bit-reversal so self-osc peaks are not mis-read.
 
-Primary metric: `filter_resonance_tracking_delta_pct` (pass #3 error minus pass #4 error, percentage points). Also regenerates all pass #1–#3 harness metrics for regression.
+Primary metric: `filter_resonance_tracking_delta_pct` (pass #3 error minus pass #4 error, percentage points). Self-osc spectrum PNG uses peak-normalized overlay plus a tail-RMS level note. Also regenerates all pass #1–#3 harness metrics for regression.
 
 Earlier stacked work (still exercised by this harness):
 

@@ -58,11 +58,12 @@ public:
     }
 
 private:
-    static float mapNormToQ (float resonanceNorm) noexcept
+    /** TPT damping `R2` (1/Q): low at high resonance for self-sustain without pass #3 tanh blow-up. */
+    static float mapResonanceToR2 (float resonanceNorm) noexcept
     {
         resonanceNorm = std::clamp (resonanceNorm, 0.0f, 1.0f);
-        const float shaped = resonanceNorm * resonanceNorm * resonanceNorm;
-        return 0.52f + shaped * 96.0f;
+        const float t = 1.0f - resonanceNorm;
+        return std::max (6.0e-6f, std::pow (t, 4.4f) * 0.56f);
     }
 
     /** JUCE / Cytomic TPT SVF — lowpass output with accurate resonance frequency. */
@@ -88,7 +89,7 @@ private:
 
         const float fcHz = 20.0f + std::pow (cState, 2.2f) * 19800.0f;
         const float g = std::tan (3.14159265f * fcHz / static_cast<float> (sampleRate));
-        const float R2 = 1.0f / mapNormToQ (rState);
+        const float R2 = mapResonanceToR2 (rState);
         const float h = 1.0f / (1.0f + R2 * g + g * g);
 
         const float yHP = h * (input - s1 * (g + R2) - s2);
@@ -96,6 +97,9 @@ private:
         s1 = yHP * g + yBP;
         const float yLP = yBP * g + s2;
         s2 = yBP * g + yLP;
+
+        if (std::abs (yLP) > 1.35f)
+            return std::tanh (yLP) * 1.35f;
 
         return yLP;
     }
