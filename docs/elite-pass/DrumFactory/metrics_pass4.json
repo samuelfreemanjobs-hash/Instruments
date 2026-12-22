@@ -1,0 +1,46 @@
+{
+  "pass": "snare_alias_transient_ci4",
+  "stacked_on_branch": "cursor/drum-factory-hat-alias-pass-6f7c",
+  "stacked_on_pr": 208,
+  "branch": "cursor/drum-factory-snare-transient-pass-2999",
+  "sample_rate_hz": 48000,
+  "weakest_area_fixed": "snare_nonlinear_hf_alias_and_attack_zipper",
+  "gate_metrics": {
+    "snare_hf_15k_22k_rel_db": { "better": "more_negative" },
+    "snare_attack_max_sample_step_first_256": { "better": "lower" }
+  },
+  "before": {
+    "source": "MemphisPhonkEliteMeasure on parent cursor/drum-factory-hat-alias-pass-6f7c",
+    "snare_hf_15k_22k_rel_db": -42.492,
+    "snare_attack_max_sample_step_first_256": 0.685579,
+    "cpu_percent_per_loop_48k": 0.629342
+  },
+  "after": {
+    "source": "metrics_pass4_after_raw.json",
+    "snare_hf_15k_22k_rel_db": -58.174728,
+    "snare_attack_max_sample_step_first_256": 0.526253,
+    "cpu_percent_per_loop_48k": 0.677222
+  },
+  "engineering": [
+    "Split snare body/noise layers with independent HP/LP paths",
+    "Analytic pitch sweep + tanh-softened body partial (6.8 kHz pre-sat LPF)",
+    "16-bit-safe cassette chain with 6.8 kHz pre-tanh LPF; dual cosine onset fades",
+    "ctest @ 48 kHz enforces snare HF < -48 dB rel and max step < 0.66"
+  ],
+  "artifacts": {
+    "spectrum": "spectrum_snare_pass4_before_after.png",
+    "waveform_onset": "waveform_snare_onset_pass4.png",
+    "wav_before": "wav_pass4_before/",
+    "wav_after": "wav_pass4_after/"
+  },
+  "regression_checks": {
+    "kick_pitch_error_hz": 0.329266,
+    "closed_hat_hf_15k_22k_rel_db": -49.114365,
+    "peak_ceiling_dbfs": -0.543538
+  },
+  "claims": {
+    "daw_tested": false,
+    "pluginval_strictness_5": "CI on push",
+    "windows_vst3_artifact": "memphis-phonk-factory-vst workflow"
+  }
+}

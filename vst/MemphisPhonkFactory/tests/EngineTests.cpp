@@ -40,7 +40,7 @@ static float tailPeak(const std::vector<float> &v, int tailSamples = 128) {
 static constexpr float kCeilingLin = 0.944060876285209f;
 
 int main() {
-  MemphisPhonkEngine engine(44100.0);
+  MemphisPhonkEngine engine(48000.0);
   const auto kick = engine.generateKick();
   const auto closedHat = engine.generateHihat(0.09f, false);
   EXPECT(!kick.empty(), "kick should have samples");
@@ -56,6 +56,15 @@ int main() {
   EXPECT(VoiceSpectralChecks::bandEnergyRelDb(closedHat, engine.getSampleRate(), 15000.0f,
                                                22000.0f) < -32.0f,
          "closed hat 15-22 kHz alias band below -32 dB rel (Occult Tape export)");
+
+  const auto snare = engine.generateSnare();
+  EXPECT(!snare.empty(), "snare should have samples");
+  EXPECT(peak(snare) <= kCeilingLin + 1.0e-4f, "snare peak <= -0.5 dBFS export ceiling");
+  const float snareStep = VoiceSpectralChecks::maxSampleStepFirst(snare);
+  EXPECT(snareStep < 0.66f, "snare transient max step (first 256) below 0.66");
+  EXPECT(VoiceSpectralChecks::bandEnergyRelDb(snare, engine.getSampleRate(), 15000.0f, 22000.0f) <
+             -48.0f,
+         "snare 15-22 kHz alias band below -48 dB rel");
 
   {
     const float defaultF0 = KickPitchMeasure::estimateFundamentalHz(kick, engine.getSampleRate());
@@ -79,7 +88,7 @@ int main() {
   opts.writeMpcManifest = true;
 
   const auto loop = engine.generateDrumLoop(opts.primaryBpm, opts.bars, opts.swing, opts.pattern);
-  EXPECT(loop.size() > 44100, "loop should be at least one second");
+  EXPECT(loop.size() > 48000, "loop should be at least one second");
   EXPECT(peak(loop) <= kCeilingLin + 1.0e-4f, "drum loop peak <= -0.5 dBFS ceiling");
 
   const juce::File tmp = juce::File::getSpecialLocation(juce::File::tempDirectory)

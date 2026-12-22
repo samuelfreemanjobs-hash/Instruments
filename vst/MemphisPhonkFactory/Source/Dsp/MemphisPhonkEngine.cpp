@@ -219,24 +219,54 @@ std::vector<float> MemphisPhonkEngine::generateSnare(float duration, float toneF
   }
   Rng rng(settings_.seed != 0 ? settings_.seed + 2 : 5151);
   const int n = static_cast<int>(sampleRate_ * duration);
-  std::vector<float> snare(static_cast<size_t>(n), 0.0f);
+  std::vector<float> bodyLayer(static_cast<size_t>(n), 0.0f);
+  std::vector<float> noiseLayer(static_cast<size_t>(n), 0.0f);
   std::vector<float> noise(static_cast<size_t>(n), 0.0f);
   for (int i = 0; i < n; ++i) {
     noise[static_cast<size_t>(i)] = rng.normal(1.0f);
   }
-  filterHighpass(noise, 1100.0f, 2);
-  filterLowpass(noise, 6800.0f, 2);
+  filterHighpass(noise, 1200.0f, 2);
+  filterLowpass(noise, 7200.0f, 2);
 
-  double phase = 0.0;
+  const double sr = sampleRate_;
+  const double tone = static_cast<double>(toneFreq);
+  const double pitchDrop = 90.0;
+  const double pitchTau = 45.0;
   for (int i = 0; i < n; ++i) {
-    const float t = static_cast<float>(i) / static_cast<float>(sampleRate_);
-    const float pitch = toneFreq + 90.0f * std::exp(-t * 45.0f);
-    phase += 2.0 * kPi * pitch / sampleRate_;
-    const float body = static_cast<float>(std::sin(phase)) * std::exp(-t * 18.0f * decayScale);
-    const float wires = noise[static_cast<size_t>(i)] * std::exp(-t * 12.0f * decayScale);
-    snare[static_cast<size_t>(i)] = body * 0.65f + wires * 0.85f;
+    const float t = static_cast<float>(i) / static_cast<float>(sr);
+    const double phase =
+        2.0 * kPi *
+        (tone * static_cast<double>(t) +
+         pitchDrop * (1.0 - std::exp(-pitchTau * static_cast<double>(t))) / pitchTau);
+    const float bodyOsc = std::tanh(static_cast<float>(std::sin(phase)) * 1.15f);
+    const float envBody = std::exp(-t * 18.0f * decayScale);
+    const float onset = 1.0f - std::exp(-t * 16000.0f);
+    bodyLayer[static_cast<size_t>(i)] = bodyOsc * envBody * onset;
+    const float envWire = std::exp(-t * 12.0f * decayScale);
+    noiseLayer[static_cast<size_t>(i)] = noise[static_cast<size_t>(i)] * envWire * onset;
   }
-  auto out = cassetteFx(std::move(snare), 2.8f, 12, settings_.hissLevel, 9000.0f);
+  filterLowpass(bodyLayer, 5400.0f, 2);
+  filterHighpass(noiseLayer, 1800.0f, 2);
+
+  std::vector<float> snare(static_cast<size_t>(n), 0.0f);
+  for (int i = 0; i < n; ++i) {
+    snare[static_cast<size_t>(i)] =
+        bodyLayer[static_cast<size_t>(i)] * 0.62f + noiseLayer[static_cast<size_t>(i)] * 0.88f;
+  }
+  const int preFxFade = std::max(8, static_cast<int>(sampleRate_ * 0.0018)); // 1.8 ms pre-saturation
+  for (int i = 0; i < preFxFade && i < n; ++i) {
+    const float g = static_cast<float>(i) / static_cast<float>(preFxFade - 1);
+    const float win = 0.5f - 0.5f * std::cos(static_cast<float>(kPi) * g);
+    snare[static_cast<size_t>(i)] *= win;
+  }
+  auto out = cassetteFx(std::move(snare), 2.35f, 16, settings_.hissLevel, 8600.0f, 6800.0f);
+  const int attackFade =
+      std::max(16, static_cast<int>(sampleRate_ * 0.0035)); // 3.5 ms cosine fade-in (post-FX)
+  for (int i = 0; i < attackFade && i < static_cast<int>(out.size()); ++i) {
+    const float g = static_cast<float>(i) / static_cast<float>(attackFade - 1);
+    const float win = 0.5f - 0.5f * std::cos(static_cast<float>(kPi) * g);
+    out[static_cast<size_t>(i)] *= win;
+  }
   finalizeOneShot(out, sampleRate_);
   return out;
 }
