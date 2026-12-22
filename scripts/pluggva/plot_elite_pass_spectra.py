@@ -136,6 +136,18 @@ def main() -> None:
             "Block-edge jump",
             (80, 12000),
         ),
+        (
+            "spectrum_filter_selfosc_before_after.png",
+            ELITE_DIR / "demo_before_filter_selfosc_pass3_mono.wav",
+            ELITE_DIR / "demo_after_filter_selfosc_tpt_mono.wav",
+            "Before (pass #3 ZDF feedback)",
+            "After (TPT SVF resonance tracking)",
+            "Plugg VA — high-res self-osc (cutoff 0.82, res 0.95)",
+            "filter_self_osc_freq_error_pct_pass3",
+            "filter_self_osc_freq_error_pct_elite",
+            "Self-osc freq error (%)",
+            (200, 18000),
+        ),
     ]
 
     metrics: dict = {}
@@ -179,7 +191,20 @@ def main() -> None:
         xb, yb = spectrum_db(fb, srb)
         xa, ya = spectrum_db(fa, sra)
 
-        ymax = max(np.max(yb), np.max(ya))
+        level_note = ""
+        if "filter_selfosc" in fname:
+            n_tail = min(len(fb), len(fa), 65536)
+            tail_b = fb[-n_tail:]
+            tail_a = fa[-n_tail:]
+            rms_b = float(np.sqrt(np.mean(tail_b**2)) + 1e-18)
+            rms_a = float(np.sqrt(np.mean(tail_a**2)) + 1e-18)
+            level_note = f"tail RMS ratio {rms_a / rms_b:.2f}x ({20.0 * np.log10(rms_a / rms_b):+.1f} dB)"
+            yb = yb - np.max(yb)
+            ya = ya - np.max(ya)
+            ymax = 6.0
+        else:
+            ymax = max(np.max(yb), np.max(ya))
+
         fig, axes = plt.subplots(2, 1, figsize=(10, 7), dpi=120, sharex=True)
 
         axes[0].plot(xb, yb, label=before_label, color="#e45756", alpha=0.9)
@@ -187,11 +212,14 @@ def main() -> None:
         axes[0].set_xlim(*xlim)
         axes[0].set_ylim(ymax - 80, ymax + 6)
         axes[0].set_ylabel("Magnitude (dB)")
-        axes[0].set_title(title + " (offline measurement)")
+        subtitle = title + " (offline measurement)"
+        if "filter_selfosc" in fname:
+            subtitle += " — peaks normalized to 0 dB for overlay"
+        axes[0].set_title(subtitle)
         axes[0].grid(True, alpha=0.25)
         axes[0].legend(loc="upper right")
 
-        # Difference panel — makes regressions/improvements visible.
+        # Difference panel — shape delta (peaks aligned for self-osc).
         ydiff = ya - yb
         axes[1].plot(xa, ydiff, color="#2a9d8f", linewidth=1.0)
         axes[1].axhline(0.0, color="#666666", linewidth=0.8)
@@ -205,11 +233,18 @@ def main() -> None:
         axes[1].grid(True, alpha=0.25)
 
         if key_b in metrics and key_a in metrics:
-            delta_key = "cutoff_step_zipper_delta_db" if "cutoff_step" in fname else "filter_env_zipper_hf_band_delta_db"
-            if delta_key in metrics and ("filterzip" in fname or "cutoff_step" in fname):
-                txt = f"{metric_label}: delta {metrics[delta_key]:.1f} dB HF (smoothed lower)"
+            if "filter_selfosc" in fname and "filter_resonance_tracking_delta_pct" in metrics:
+                delta = metrics["filter_resonance_tracking_delta_pct"]
+                txt = (
+                    f"{metric_label}: {metrics[key_b]:.2f}% -> {metrics[key_a]:.2f}% "
+                    f"(pass4 +{delta:.2f} pct-pts). {level_note}"
+                )
+            elif "cutoff_step" in fname and "cutoff_step_zipper_delta_db" in metrics:
+                txt = f"{metric_label}: delta {metrics['cutoff_step_zipper_delta_db']:.1f} dB HF (smoothed lower)"
+            elif "filterzip" in fname and "filter_env_zipper_hf_band_delta_db" in metrics:
+                txt = f"{metric_label}: delta {metrics['filter_env_zipper_hf_band_delta_db']:.1f} dB HF (smoothed lower)"
             else:
-                txt = f"{metric_label}: {metrics[key_b]:.1f} → {metrics[key_a]:.1f}"
+                txt = f"{metric_label}: {metrics[key_b]:.1f} -> {metrics[key_a]:.1f}"
             axes[0].text(0.02, 0.02, txt, transform=axes[0].transAxes, fontsize=9, va="bottom")
         out = ELITE_DIR / fname
         fig.tight_layout()

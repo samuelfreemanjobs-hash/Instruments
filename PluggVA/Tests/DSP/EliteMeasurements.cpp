@@ -80,6 +80,28 @@ void writeMonoWav (const std::string& path, const std::vector<float>& mono, doub
     }
 }
 
+void bitReversePermute (std::vector<double>& re, std::vector<double>& im) noexcept
+{
+    const int n = static_cast<int> (re.size());
+    int bits = 0;
+    while ((1 << bits) < n)
+        ++bits;
+
+    for (int i = 0; i < n; ++i)
+    {
+        int j = 0;
+        for (int bit = 0; bit < bits; ++bit)
+            if ((i & (1 << bit)) != 0)
+                j |= 1 << (bits - 1 - bit);
+
+        if (i < j)
+        {
+            std::swap (re[static_cast<std::size_t> (i)], re[static_cast<std::size_t> (j)]);
+            std::swap (im[static_cast<std::size_t> (i)], im[static_cast<std::size_t> (j)]);
+        }
+    }
+}
+
 std::vector<double> magnitudeSpectrum (const std::vector<float>& mono)
 {
     std::vector<double> windowed (kFftSize, 0.0);
@@ -93,6 +115,7 @@ std::vector<double> magnitudeSpectrum (const std::vector<float>& mono)
     }
 
     std::vector<double> re (windowed), im (windowed.size(), 0.0);
+    bitReversePermute (re, im);
     const int n = kFftSize;
     for (int len = 2; len <= n; len <<= 1)
     {
@@ -813,36 +836,46 @@ double filterEnvZipperHfLfMarginDb (bool smoothCutoff)
     return 10.0 * std::log10 ((lf + 1e-18) / (hf + 1e-18));
 }
 
-double filterSelfOscErrorPct (bool useLegacyHandRolled)
+std::vector<float> renderFilterSelfOscTail (bool usePass3EliteTuning)
 {
     constexpr float cutoffNorm = 0.82f;
     constexpr float resNorm = 0.95f;
     pluggva::dsp::ZdfLowpass filter;
     filter.prepare (kSr);
+    filter.setCoefficientSlew (false);
     float ic1 = 0.0f;
     float ic2 = 0.0f;
 
-    const float fcHz = 20.0f + std::pow (cutoffNorm, 2.2f) * 19800.0f;
     constexpr int kSamples = kFftSize;
-    std::vector<float> mono (kSamples, 0.0f);
+    std::vector<float> mono (static_cast<std::size_t> (kSamples), 0.0f);
 
-    // Warm filter resonance with shaped noise burst.
-    for (int i = 0; i < 4096; ++i)
+    for (int i = 0; i < 8192; ++i)
     {
-        const float n = (i % 13 == 0) ? 0.35f : 0.0f;
-        if (useLegacyHandRolled)
-            (void) pluggva::dsp::ZdfLowpass::legacyProcess (n, cutoffNorm, resNorm, kSr, ic1, ic2);
+        const float n = (i % 11 == 0) ? 0.42f : 0.0f;
+        if (usePass3EliteTuning)
+            (void) pluggva::dsp::ZdfLowpass::pass3EliteProcess (n, cutoffNorm, resNorm, kSr, ic1, ic2);
         else
             (void) filter.process (n, cutoffNorm, resNorm);
     }
 
     for (int i = 0; i < kSamples; ++i)
     {
-        if (useLegacyHandRolled)
-            mono[static_cast<std::size_t> (i)] = pluggva::dsp::ZdfLowpass::legacyProcess (0.0f, cutoffNorm, resNorm, kSr, ic1, ic2);
+        if (usePass3EliteTuning)
+            mono[static_cast<std::size_t> (i)] = pluggva::dsp::ZdfLowpass::pass3EliteProcess (0.0f, cutoffNorm, resNorm, kSr, ic1, ic2);
         else
             mono[static_cast<std::size_t> (i)] = filter.process (0.0f, cutoffNorm, resNorm);
     }
+
+    return mono;
+}
+
+double filterSelfOscErrorPct (bool usePass3EliteTuning)
+{
+    constexpr float cutoffNorm = 0.82f;
+    constexpr float resNorm = 0.95f;
+    const auto mono = renderFilterSelfOscTail (usePass3EliteTuning);
+
+    const float fcHz = 20.0f + std::pow (cutoffNorm, 2.2f) * 19800.0f;
 
     const auto mag = magnitudeSpectrum (mono);
     const double fLo = static_cast<double> (fcHz) * 0.65;
@@ -925,8 +958,10 @@ int main (int argc, char** argv)
         const double edgeSmooth = cutoffStepBlockEdgeJump (true, 64, 64);
         const double cutoffStepZipperDeltaDb = 20.0 * std::log10 ((edgeLegacy + 1e-12) / (edgeSmooth + 1e-12));
         const double pass3PrimaryDeltaDb = std::max ({ stealJumpDeltaDb, noteOnHygieneDeltaDb, cutoffStepZipperDeltaDb });
-        const double filterErrLegacy = filterSelfOscErrorPct (true);
+        const double filterErrPass3 = filterSelfOscErrorPct (true);
         const double filterErrElite = filterSelfOscErrorPct (false);
+        const double filterResonanceTrackingDeltaPct = filterErrPass3 - filterErrElite;
+        const double pass4PrimaryDeltaPct = filterResonanceTrackingDeltaPct;
         const double zipperLegacy = filterEnvZipperHfLfMarginDb (false);
         const double zipperSmooth = filterEnvZipperHfLfMarginDb (true);
         const float pluckF0 = midiToHz (64);
@@ -976,10 +1011,17 @@ int main (int argc, char** argv)
         applyPeakCeiling (stepAfter, -0.5f);
         writeMonoWav (outDir + "/demo_after_cutoff_step_zipper_mono.wav", stepAfter, kSr);
 
+        auto selfOscBefore = renderFilterSelfOscTail (true);
+        applyPeakCeiling (selfOscBefore, -0.5f);
+        writeMonoWav (outDir + "/demo_before_filter_selfosc_pass3_mono.wav", selfOscBefore, kSr);
+        auto selfOscAfter = renderFilterSelfOscTail (false);
+        applyPeakCeiling (selfOscAfter, -0.5f);
+        writeMonoWav (outDir + "/demo_after_filter_selfosc_tpt_mono.wav", selfOscAfter, kSr);
+
         std::ofstream report (outDir + "/measurements.json");
         report << "{\n"
-               << "  \"focus\": \"voice_steal_and_drive_retrigger\",\n"
-               << "  \"pass\": \"elite_continuous_improvement_3\",\n"
+               << "  \"focus\": \"filter_resonance_tracking\",\n"
+               << "  \"pass\": \"elite_continuous_improvement_4\",\n"
                << "  \"drive_stress_note\": 76,\n"
                << "  \"drive_norm\": 0.88,\n"
                << "  \"harmonic_alias_ratio_db_pass173\": " << harmRatioLegacy << ",\n"
@@ -1006,8 +1048,11 @@ int main (int argc, char** argv)
                << "  \"cutoff_step_zipper_delta_db\": " << cutoffStepZipperDeltaDb << ",\n"
                << "  \"cutoff_step_block_edge_jump_unsmoothed\": " << edgeLegacy << ",\n"
                << "  \"cutoff_step_block_edge_jump_smoothed\": " << edgeSmooth << ",\n"
-               << "  \"filter_self_osc_freq_error_pct_legacy\": " << filterErrLegacy << ",\n"
+               << "  \"filter_self_osc_freq_error_pct_pass3\": " << filterErrPass3 << ",\n"
                << "  \"filter_self_osc_freq_error_pct_elite\": " << filterErrElite << ",\n"
+               << "  \"filter_self_osc_freq_error_pct_legacy\": " << filterErrPass3 << ",\n"
+               << "  \"filter_resonance_tracking_delta_pct\": " << filterResonanceTrackingDeltaPct << ",\n"
+               << "  \"pass4_primary_improvement_delta_pct\": " << pass4PrimaryDeltaPct << ",\n"
                << "  \"filter_env_hf_lf_margin_db_unsmoothed\": " << zipperLegacy << ",\n"
                << "  \"filter_env_hf_lf_margin_db_smoothed\": " << zipperSmooth << ",\n"
                << "  \"filter_env_zipper_spur_db_unsmoothed\": " << spurLegacy << ",\n"
@@ -1038,8 +1083,9 @@ int main (int argc, char** argv)
                   << "voice_steal_jump_elite_db=" << stealJumpElite << '\n'
                   << "voice_steal_jump_delta_db=" << stealJumpDeltaDb << '\n'
                   << "cutoff_step_zipper_delta_db=" << cutoffStepZipperDeltaDb << '\n'
-                  << "filter_self_osc_err_pct_legacy=" << filterErrLegacy << '\n'
-                  << "filter_self_osc_err_pct_elite=" << filterErrElite << '\n';
+                  << "filter_self_osc_err_pct_pass3=" << filterErrPass3 << '\n'
+                  << "filter_self_osc_err_pct_elite=" << filterErrElite << '\n'
+                  << "filter_resonance_tracking_delta_pct=" << filterResonanceTrackingDeltaPct << '\n';
 
         return EXIT_SUCCESS;
     }
