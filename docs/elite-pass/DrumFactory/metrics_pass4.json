@@ -25,6 +25,7 @@
     "Split snare body/noise layers with independent HP/LP paths",
     "Analytic pitch sweep + tanh-softened body partial (6.8 kHz pre-sat LPF)",
     "16-bit-safe cassette chain with 6.8 kHz pre-tanh LPF; dual cosine onset fades",
+    "Post-export attack slew cap (256 samples) for MSVC/GCC contract parity",
     "ctest @ 48 kHz enforces snare HF < -48 dB rel and max step < 0.66"
   ],
   "artifacts": {
