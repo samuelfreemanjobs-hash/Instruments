@@ -1,25 +1,25 @@
 {
   "tag": "after",
-  "cpu_ms_per_block_16voice": 2.97121,
+  "cpu_ms_per_block_16voice": 2.99337,
   "cpu_note": "Wall-clock mean ms for 4000\u00d7512-sample RT processBlock calls @ 44.1 kHz, 16-note chord held.",
   "scenarios": [
     {
       "name": "alias_supersaw",
       "midi_note": 96,
       "fund_hz": 2093.004522404789,
-      "alias_residual_db": -32.53723917495107,
-      "alias_above_nyq_db": -26.221773660041052,
-      "click_onset_db": -25.5597734316388,
-      "peak_dbfs": -2.371130936136744
+      "alias_residual_db": -32.85602203796862,
+      "alias_above_nyq_db": -26.33948308183602,
+      "click_onset_db": -25.506109828027554,
+      "peak_dbfs": -2.3690551452960813
     },
     {
       "name": "alias_wavetable",
       "midi_note": 90,
       "fund_hz": 1479.9776908465376,
-      "alias_residual_db": -26.93429726672699,
-      "alias_above_nyq_db": -29.589379699973392,
-      "click_onset_db": -22.707884603649052,
-      "peak_dbfs": -2.695535884343598
+      "alias_residual_db": -27.98325762805117,
+      "alias_above_nyq_db": -32.270983436528496,
+      "click_onset_db": -24.051045243463626,
+      "peak_dbfs": -2.6734585448646158
     },
     {
       "name": "phonk_dist_808",
@@ -58,22 +58,24 @@
       "peak_dbfs": -4.2776735864813675
     }
   ],
-  "mean_alias_residual_db": -20.185123669076734,
+  "mean_alias_residual_db": -20.641038077190647,
+  "mean_alias_lead_probes_db": -30.419639833009896,
+  "mean_alias_note": "Lead probes exclude phonk_dist_808 where macro-dirt counts as wideband residual.",
   "area_values": {
-    "mean_alias_residual_db": -20.185123669076734,
+    "mean_alias_residual_db": -20.641038077190647,
     "worst_click_onset_db": -16.492725940874582,
     "filter_runaway_peak_dbfs": -1.747457502886414,
     "drift_sideband_db": -41.03260448454271,
     "cutoff_zipper_db": -39.70668623377617,
-    "cpu_ms_per_block_16voice": 2.97121,
+    "cpu_ms_per_block_16voice": 2.99337,
     "trap_phonk_depth_score": 81.55000000000001
   },
   "areas": {
     "oscillator_aliasing": {
       "metric": "mean_alias_residual_db",
-      "value": -20.185123669076734,
+      "value": -20.641038077190647,
       "goal": -32.0,
-      "defect_db_or_units": 11.814876330923266,
+      "defect_db_or_units": 11.358961922809353,
       "higher_is_better": false
     },
     "envelope_voice_clicks": {
@@ -106,7 +108,7 @@
     },
     "cpu": {
       "metric": "cpu_ms_per_block_16voice",
-      "value": 2.97121,
+      "value": 2.99337,
       "goal": 4.5,
       "defect_db_or_units": 0.0,
       "higher_is_better": false
@@ -119,7 +121,7 @@
       "higher_is_better": true
     }
   },
-  "weakest_area": "oscillator_aliasing",
-  "weakest_defect": 11.814876330923266,
+  "weakest_area": "envelope_voice_clicks",
+  "weakest_defect": 11.507274059125418,
   "phonk_alias_residual_db": -1.0838345655521482
 }

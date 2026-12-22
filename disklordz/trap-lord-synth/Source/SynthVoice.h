@@ -105,6 +105,7 @@ private:
     int noiseOnsetSamples = 1;
     int filterOnsetCounter = 0;
     int filterOnsetSamples = 1;
+    float morphAaLp = 0.f;
     float pitchTrackedCutoff (float baseHz) const;
     static constexpr double tau = juce::MathConstants<double>::twoPi;
 };

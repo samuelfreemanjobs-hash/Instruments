@@ -156,6 +156,7 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
         ladderZ1 = ladderZ2 = ladderZ3 = ladderZ4 = 0.f;
         svf.reset();
     }
+    morphAaLp = 0.f;
     pitchWheelMoved (wheel);
     env.noteOn();
 }
@@ -261,7 +262,9 @@ float TrapVoice::saturateDrive (float x)
     const float d = juce::jmax (0.01f, patch.drive);
     const float norm = std::max (.001f, std::tanh (d));
     const bool bassEngine = patch.engine == 4 || patch.engine == 22;
-    const bool useOversample = bassEngine ? d >= 2.4f : d >= 3.0f && midiNote >= 84;
+    const bool useOversample = bassEngine ? d >= 2.4f
+                                          : (patch.engine == 7 && d >= 3.15f && midiNote >= 86)
+                                         || (d >= 3.0f && midiNote >= 84);
 
     if (! useOversample)
         return std::tanh (x * d) / norm;
@@ -291,7 +294,7 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
     {
         case 0: // supersaw
         {
-            const bool os2 = step > 0.038;
+            const bool os2 = step > 0.034;
             const double dStep = os2 ? step * 0.5 : step;
             float sum = 0.f;
             const int voices = juce::jmax (1, patch.unisonVoices);
@@ -501,6 +504,13 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
 
         const int eng = juce::jlimit (0, 23, patch.engine);
         float x = synthesizeEngine (eng, phase, step, morph);
+        if ((patch.engine == 7 || patch.engine == 0) && step > 0.032)
+        {
+            const float fc = juce::jmin (12800.f, float (glideFreq) * (patch.engine == 0 ? 11.f : 9.f));
+            const float c = float (1. - std::exp (-tau * fc / sampleRate));
+            morphAaLp += c * (x - morphAaLp);
+            x = morphAaLp;
+        }
         if (patch.engine != 4 && patch.engine != 22)
             x += voiceDrift * std::sin (float (tau * phase * 1.3));
 
