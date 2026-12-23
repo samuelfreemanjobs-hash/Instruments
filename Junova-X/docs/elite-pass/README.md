@@ -2,7 +2,22 @@
 
 Offline renders and plots for measurable DSP quality (no DAW claims).
 
-## Latest pass (`pass-20261212`)
+## Latest pass (`pass-20261214`)
+
+| Area | Why chosen | Before | After |
+|------|------------|--------|-------|
+| **Poly voice steal** | #159 smart-steal tie-break stole the **newest** voice at equal sustain — **2.27 dB** worse 7th-note click vs hard steal | `voice-steal-metrics.json` (`pr159_smart_steal_regression_db`: **−24.22 dB**) | Oldest-voice tie-break + release-tail preference: **−26.49 dB** (`voice-steal-after.wav`) |
+
+Regenerate:
+
+```bash
+cmake --build build --target JunovaEliteProof
+./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261214
+python3 Junova-X/tools/plot_voice_steal.py Junova-X/docs/elite-pass/pass-20261214 3.3
+python3 Junova-X/tools/plot_filter_alias.py Junova-X/docs/elite-pass/pass-20261214
+```
+
+## Previous pass (`pass-20261212`)
 
 | Area | Why chosen | Before | After |
 |------|------------|--------|-------|

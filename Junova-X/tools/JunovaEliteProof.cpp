@@ -429,23 +429,35 @@ int main (int argc, char** argv)
         stealBase.ampRelease = 2.0f;
         stealBase.oversampleMode = 2;
 
+        auto pr159Steal = stealBase;
+        pr159Steal.measurementPr159VoiceStealRegression = true;
+        juce::AudioBuffer<float> bufStealPr159;
+        juce::AudioBuffer<float> bufStealFixed;
+        renderPolySteal (engine, pr159Steal, sr, bufStealPr159);
+        renderPolySteal (engine, stealBase, sr, bufStealFixed);
+        writeWav (outDir.getChildFile ("voice-steal-pr159-regression.wav"), bufStealPr159, sr);
+        writeWav (outDir.getChildFile ("voice-steal-fixed.wav"), bufStealFixed, sr);
+        writeWav (outDir.getChildFile ("voice-steal-before.wav"), bufStealPr159, sr);
+        writeWav (outDir.getChildFile ("voice-steal-after.wav"), bufStealFixed, sr);
+
         auto legacySteal = stealBase;
         legacySteal.measurementLegacyVoiceSteal = true;
-        juce::AudioBuffer<float> bufStealBefore;
-        juce::AudioBuffer<float> bufStealAfter;
-        renderPolySteal (engine, legacySteal, sr, bufStealBefore);
-        renderPolySteal (engine, stealBase, sr, bufStealAfter);
-        writeWav (outDir.getChildFile ("voice-steal-before.wav"), bufStealBefore, sr);
-        writeWav (outDir.getChildFile ("voice-steal-after.wav"), bufStealAfter, sr);
+        juce::AudioBuffer<float> bufStealLegacy;
+        renderPolySteal (engine, legacySteal, sr, bufStealLegacy);
+        writeWav (outDir.getChildFile ("voice-steal-legacy-v0.wav"), bufStealLegacy, sr);
+
         const double stealOnset = 6.0 * 0.55;
-        const float slewBefore = maxSlewDb (bufStealBefore, sr, stealOnset, 6.0);
-        const float slewAfter = maxSlewDb (bufStealAfter, sr, stealOnset, 6.0);
+        const float slewPr159 = maxSlewDb (bufStealPr159, sr, stealOnset, 6.0);
+        const float slewFixed = maxSlewDb (bufStealFixed, sr, stealOnset, 6.0);
+        const float slewLegacy = maxSlewDb (bufStealLegacy, sr, stealOnset, 6.0);
         std::ofstream stealBench (outDir.getChildFile ("voice-steal-metrics.txt").getFullPathName().toStdString());
         stealBench << "steal_onset_sec=" << stealOnset << "\n";
-        stealBench << "max_slew_vs_body_db_before=" << slewBefore << "\n";
-        stealBench << "max_slew_vs_body_db_after=" << slewAfter << "\n";
-        stealBench << "slew_improvement_db=" << (slewBefore - slewAfter) << "\n";
-        std::cout << "voice_steal_slew_before_db=" << slewBefore << " after_db=" << slewAfter << "\n";
+        stealBench << "max_slew_vs_body_db_pr159_regression=" << slewPr159 << "\n";
+        stealBench << "max_slew_vs_body_db_fixed=" << slewFixed << "\n";
+        stealBench << "max_slew_vs_body_db_legacy_v0=" << slewLegacy << "\n";
+        stealBench << "slew_improvement_pr159_to_fixed_db=" << (slewPr159 - slewFixed) << "\n";
+        std::cout << "voice_steal_slew_pr159_db=" << slewPr159 << " fixed_db=" << slewFixed
+                  << " legacy_v0_db=" << slewLegacy << "\n";
 
         auto pwmOnly = dryC7SawBase();
         pwmOnly.dcoSawOn = false;
