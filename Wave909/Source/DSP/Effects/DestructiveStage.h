@@ -29,13 +29,11 @@ public:
         if (! destructive)
         {
             const float gain = 1.0f + driveNorm * 0.5f;
-            if (driveNorm <= 0.35f)
-                return std::tanh (input * gain);
             return saturate2x_.process (input, [gain] (float x) noexcept { return std::tanh (x * gain); });
         }
 
         const float gain = 1.0f + driveNorm * 8.0f;
-        const float driven = saturate2x_.process (input, [gain] (float x) noexcept { return std::tanh (x * gain); });
+        const float driven = std::tanh (input * gain);
         const float crushed = quantize (driven, crushNorm);
 
         const int holdSamples = 1 + static_cast<int> (crushNorm * 24.0f);

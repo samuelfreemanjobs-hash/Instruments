@@ -52,78 +52,78 @@
     }
   },
   "after": {
-    "cpu_pct_one_instance_16voice": 18.1,
+    "cpu_pct_one_instance_16voice": 16.29,
     "scenarios": {
       "wt_high_darkbell_c7": {
-        "inharmonic_alias_peak_dbfs": -22.703645674064852,
-        "hf_alias_band_peak_dbfs": -22.077821616288006,
-        "thd_percent": 30.92017117940199
+        "inharmonic_alias_peak_dbfs": -20.903278972945888,
+        "hf_alias_band_peak_dbfs": -25.192150917768718,
+        "thd_percent": 29.818759685024748
       },
       "wt_high_metallic_c7": {
-        "inharmonic_alias_peak_dbfs": -37.15803978482371,
-        "hf_alias_band_peak_dbfs": -48.74462305560528,
-        "thd_percent": 23.23922598318532
+        "inharmonic_alias_peak_dbfs": -36.785427429202514,
+        "hf_alias_band_peak_dbfs": -40.93480347794204,
+        "thd_percent": 24.564446413256626
       },
       "drive_phonk_cowbell": {
-        "inharmonic_alias_peak_dbfs": -21.76546715610291,
-        "hf_alias_band_peak_dbfs": -34.61090515681913,
-        "thd_percent": 9.775610456612885
+        "inharmonic_alias_peak_dbfs": -18.20718985151912,
+        "hf_alias_band_peak_dbfs": -36.86969687001983,
+        "thd_percent": 23.105417926068274
       },
       "subzero_808": {
-        "inharmonic_alias_peak_dbfs": -19.60852934067763,
-        "hf_alias_band_peak_dbfs": -51.25553222479059,
-        "thd_percent": 21.086877248066358
+        "inharmonic_alias_peak_dbfs": -19.95058515008417,
+        "hf_alias_band_peak_dbfs": -52.80453906674922,
+        "thd_percent": 37.93502968034994
       },
       "pluck_click": {
-        "inharmonic_alias_peak_dbfs": -51.618283322686615,
-        "hf_alias_band_peak_dbfs": -59.59779940264671,
-        "click_delta_peak_dbfs": -34.10664633528719,
-        "thd_percent": 16.445939509747124
+        "inharmonic_alias_peak_dbfs": -53.38848575380606,
+        "hf_alias_band_peak_dbfs": -62.915680348039515,
+        "click_delta_peak_dbfs": -30.68830680459834,
+        "thd_percent": 45.91016083482369
       },
       "darkbell_c5": {
-        "inharmonic_alias_peak_dbfs": -17.852637565963086,
-        "hf_alias_band_peak_dbfs": -17.852637565963086,
-        "thd_percent": 26.504297542644657
+        "inharmonic_alias_peak_dbfs": -21.450546024502465,
+        "hf_alias_band_peak_dbfs": -21.450546024502465,
+        "thd_percent": 44.3761231626785
       },
       "voice_steal_poly17": {
-        "inharmonic_alias_peak_dbfs": -18.284689644539757,
-        "hf_alias_band_peak_dbfs": -55.007875586745705,
-        "click_delta_peak_dbfs": -4.785086038236741,
-        "thd_percent": 460.18885404576054
+        "inharmonic_alias_peak_dbfs": -19.05225787055779,
+        "hf_alias_band_peak_dbfs": -53.6466847078243,
+        "click_delta_peak_dbfs": -8.145015489985282,
+        "thd_percent": 469.9894757322871
       }
     }
   },
   "deltas": {
     "wt_high_darkbell_c7": {
-      "inharmonic_alias_peak_dbfs_delta_db": -0.33,
-      "hf_alias_band_peak_dbfs_delta_db": -4.75
+      "inharmonic_alias_peak_dbfs_delta_db": 1.47,
+      "hf_alias_band_peak_dbfs_delta_db": -7.87
     },
     "wt_high_metallic_c7": {
-      "inharmonic_alias_peak_dbfs_delta_db": -0.53,
-      "hf_alias_band_peak_dbfs_delta_db": -12.1
+      "inharmonic_alias_peak_dbfs_delta_db": -0.16,
+      "hf_alias_band_peak_dbfs_delta_db": -4.29
     },
     "drive_phonk_cowbell": {
-      "inharmonic_alias_peak_dbfs_delta_db": -3.87,
-      "hf_alias_band_peak_dbfs_delta_db": 2.36
+      "inharmonic_alias_peak_dbfs_delta_db": -0.31,
+      "hf_alias_band_peak_dbfs_delta_db": 0.1
     },
     "subzero_808": {
-      "inharmonic_alias_peak_dbfs_delta_db": 0.34,
-      "hf_alias_band_peak_dbfs_delta_db": 1.55
+      "inharmonic_alias_peak_dbfs_delta_db": 0.0,
+      "hf_alias_band_peak_dbfs_delta_db": 0.0
     },
     "pluck_click": {
-      "inharmonic_alias_peak_dbfs_delta_db": 2.28,
-      "hf_alias_band_peak_dbfs_delta_db": -1.85,
-      "click_delta_peak_dbfs_delta_db": -3.16
+      "inharmonic_alias_peak_dbfs_delta_db": 0.51,
+      "hf_alias_band_peak_dbfs_delta_db": -5.17,
+      "click_delta_peak_dbfs_delta_db": 0.26
     },
     "darkbell_c5": {
-      "inharmonic_alias_peak_dbfs_delta_db": -1.25,
-      "hf_alias_band_peak_dbfs_delta_db": -1.25
+      "inharmonic_alias_peak_dbfs_delta_db": -4.85,
+      "hf_alias_band_peak_dbfs_delta_db": -4.85
     },
     "voice_steal_poly17": {
-      "inharmonic_alias_peak_dbfs_delta_db": 0.77,
-      "hf_alias_band_peak_dbfs_delta_db": -1.37,
-      "click_delta_peak_dbfs_delta_db": 3.44
+      "inharmonic_alias_peak_dbfs_delta_db": 0.0,
+      "hf_alias_band_peak_dbfs_delta_db": -0.0,
+      "click_delta_peak_dbfs_delta_db": 0.08
     }
   },
-  "gate_metric_delta_db": -0.33
+  "gate_metric_delta_db": 1.47
 }

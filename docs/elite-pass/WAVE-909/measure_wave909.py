@@ -311,8 +311,10 @@ def write_gate_comparison_plots() -> None:
     freqs_b, db_b = spectrum_db(seg_b, sr)
     freqs_a, db_a = spectrum_db(seg_a, sr)
     delta = db_a - db_b
-    y_lo = -100.0
-    y_hi = max(float(np.max(db_b)), float(np.max(db_a)), y_lo + 20.0) + 3.0
+    y_lo = -90.0
+    y_hi_b = float(np.percentile(db_b[freqs_b < 20000], 99.5)) + 4.0
+    y_hi_a = float(np.percentile(db_a[freqs_a < 20000], 99.5)) + 4.0
+    y_hi = max(y_hi_b, y_hi_a, -40.0)
 
     comp_dir = OUT_DIR / "spectrum_compare"
     comp_dir.mkdir(parents=True, exist_ok=True)

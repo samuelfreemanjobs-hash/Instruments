@@ -46,6 +46,7 @@ public:
         stealFadeRemaining_ = 0;
         stealFadeTail_ = 0.0f;
         onsetRampRemaining_ = 0;
+        oscAaSeedPending_ = false;
     }
 
     bool isActive() const noexcept { return active_; }
@@ -76,8 +77,12 @@ public:
 
         applyParams (p);
         filter_.resetWithCutoff (p.filterCutoff);
-        destruct_.reset();
-        oscAa_.reset();
+        if (! stealing)
+            destruct_.reset();
+        if (! stealing)
+            oscAa_.reset();
+        else
+            oscAaSeedPending_ = true;
         tape_.reset();
         ampEnv_.reset();
         filtEnv_.reset();
@@ -125,12 +130,15 @@ public:
         subPhase_ += phaseInc * 0.5;
 
         scanPhase_ += (0.2 + static_cast<double> (params_.wtScan) * 6.0) / sampleRate_;
-        const float scanScale = std::min (1.0f, static_cast<float> (0.028 / phaseInc));
-        const float wtPos = std::clamp (params_.wtPosition
-                                            + static_cast<float> (std::sin (scanPhase_ * 6.283185307) * params_.wtScan * 0.35f * scanScale),
+        const float wtPos = std::clamp (params_.wtPosition + static_cast<float> (std::sin (scanPhase_ * 6.283185307) * params_.wtScan * 0.35f),
                                         0.0f, 1.0f);
 
         float sample = bank_->sampleMorph (phase_, wtPos, phaseInc);
+        if (oscAaSeedPending_)
+        {
+            oscAa_.seed (sample);
+            oscAaSeedPending_ = false;
+        }
         sample = oscAa_.process (sample, phaseInc);
         const float sub = std::sin (subPhase_ * 6.283185307) * params_.subLevel * 0.6f;
         sample = sample + sub;
@@ -220,6 +228,7 @@ private:
     float stealFadeTail_ = 0.0f;
     int stealFadeRemaining_ = 0;
     int onsetRampRemaining_ = 0;
+    bool oscAaSeedPending_ = false;
 };
 
 } // namespace wave909::engine

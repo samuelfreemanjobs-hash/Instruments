@@ -44,9 +44,9 @@ Output gain + soft limiter
 
 ## Oversampling / anti-alias
 
-**Elite pass #3:** Per-sample 2× internal rate on saturation (drive path + ZDF resonance feedback) via `TwoTimesNonlinear`; wavetable mip safety bias + pitch-aware `OscillatorAntiAlias` one-pole; WT-scan depth scales down at high phase increment.
+**Elite pass #3 (rework):** Corrected pitch-aware `OscillatorAntiAlias` (bypass → stronger retention as phase increment rises); pristine drive always uses `TwoTimesNonlinear` (no threshold click); destructive path stays single-rate like pass #2 for voice-steal parity; WT-scan scales down at high phase increment. Wavetable bank unchanged from pass #2 (pass #3 mip/FM rebuild regressed steal probes [measured]).
 
-**Why:** Pass #2 metrics — weakest probe `wt_high_darkbell_c7` HF alias band ≈ −17 dBFS after mips alone; nonlinearities and bright scans still fold [measured].
+**Why:** Pass #2 metrics — weakest probe `wt_high_darkbell_c7` inharmonic alias; inverted one-pole and drive threshold caused silence/clicks [measured].
 
 ## Voice engine
 
