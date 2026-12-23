@@ -261,6 +261,45 @@ std::vector<float> renderDriveSweep(MemphisGritAudioProcessor& proc, int totalSa
   return out;
 }
 
+/** Steady ~1.5 kHz @ mix 0.5 (mild grit) — wet/dry latency / phase coherence probe. */
+std::vector<float> renderMixHalfCoherence(MemphisGritAudioProcessor& proc, int totalSamples) {
+  constexpr float kHz = 1547.0f;
+  std::vector<float> out(static_cast<size_t>(totalSamples), 0.0f);
+  juce::MidiBuffer midi;
+  juce::AudioBuffer<float> block(2, kBlock);
+
+  proc.prepareToPlay(kSampleRate, kBlock);
+  setBool(proc, MemphisGritAudioProcessor::kParamBypass, false);
+  setParam(proc, MemphisGritAudioProcessor::kParamMix, 0.5f);
+  setParam(proc, MemphisGritAudioProcessor::kParamDrive, 0.08f);
+  setParam(proc, MemphisGritAudioProcessor::kParamLofi, 0.04f);
+  setParam(proc, MemphisGritAudioProcessor::kParamMid, 0.0f);
+  setParam(proc, MemphisGritAudioProcessor::kParamOutputDb, -5.0f);
+
+  int written = 0;
+  int sampleIndex = 0;
+  while (written < totalSamples) {
+    const int n = juce::jmin(kBlock, totalSamples - written);
+    for (int i = 0; i < n; ++i) {
+      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(kSampleRate);
+      const float x = 0.55f * std::sin(juce::MathConstants<float>::twoPi * kHz * t);
+      block.setSample(0, i, x);
+      block.setSample(1, i, x);
+    }
+    for (int i = n; i < kBlock; ++i) {
+      block.clear(0, i, 1);
+      block.clear(1, i, 1);
+    }
+    proc.processBlock(block, midi);
+    for (int i = 0; i < n; ++i) {
+      out[static_cast<size_t>(written + i)] = block.getSample(0, i);
+    }
+    written += n;
+    sampleIndex += n;
+  }
+  return out;
+}
+
 /** Fast mix + lo-fi ramp while holding 220 Hz Memphis bass tone — exposes block-rate zipper. */
 std::vector<float> renderParamSweep(MemphisGritAudioProcessor& proc, int totalSamples) {
   std::vector<float> out(static_cast<size_t>(totalSamples), 0.0f);
@@ -268,6 +307,7 @@ std::vector<float> renderParamSweep(MemphisGritAudioProcessor& proc, int totalSa
   constexpr int kSweepBlock = 64;
   juce::AudioBuffer<float> block(2, kSweepBlock);
 
+  proc.prepareToPlay(kSampleRate, kSweepBlock);
   setBool(proc, MemphisGritAudioProcessor::kParamBypass, false);
   setParam(proc, MemphisGritAudioProcessor::kParamDrive, 0.72f);
   setParam(proc, MemphisGritAudioProcessor::kParamLofi, 0.62f);
@@ -337,7 +377,7 @@ int main(int argc, char** argv) {
   if (argc < 2) {
     std::fprintf(
         stderr,
-        "Usage: %s <out> [--cpu-only|--tone-1k <p>|--param-sweep <p>|--drive-sweep <p>|--lofi-sweep <p>|--lofi-tone <p>]\n",
+        "Usage: %s <out> [--cpu-only|--tone-1k <p>|--param-sweep <p>|--mix-half <p>|--drive-sweep <p>|--lofi-sweep <p>|--lofi-tone <p>]\n",
         argv[0]);
     return 2;
   }
@@ -345,6 +385,7 @@ int main(int argc, char** argv) {
   bool cpuOnly = false;
   const char* tone1kPath = nullptr;
   const char* paramSweepPath = nullptr;
+  const char* mixHalfPath = nullptr;
   const char* driveSweepPath = nullptr;
   const char* lofiSweepPath = nullptr;
   const char* lofiTonePath = nullptr;
@@ -355,6 +396,8 @@ int main(int argc, char** argv) {
       tone1kPath = argv[++i];
     } else if (std::strcmp(argv[i], "--param-sweep") == 0 && i + 1 < argc) {
       paramSweepPath = argv[++i];
+    } else if (std::strcmp(argv[i], "--mix-half") == 0 && i + 1 < argc) {
+      mixHalfPath = argv[++i];
     } else if (std::strcmp(argv[i], "--drive-sweep") == 0 && i + 1 < argc) {
       driveSweepPath = argv[++i];
     } else if (std::strcmp(argv[i], "--lofi-sweep") == 0 && i + 1 < argc) {
@@ -388,6 +431,10 @@ int main(int argc, char** argv) {
     if (paramSweepPath != nullptr) {
       const auto sweep = renderParamSweep(proc, total);
       writeWav(paramSweepPath, sweep);
+    }
+    if (mixHalfPath != nullptr) {
+      const auto half = renderMixHalfCoherence(proc, total);
+      writeWav(mixHalfPath, half);
     }
     if (driveSweepPath != nullptr) {
       const auto sweep = renderDriveSweep(proc, total);

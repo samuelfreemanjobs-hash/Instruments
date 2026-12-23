@@ -31,6 +31,15 @@ void MemphisGritDsp::prepare(double sampleRate, int maxBlockSize, int numChannel
   oversampling_->initProcessing(static_cast<size_t>(maxBlockSize_));
   oversampling_->reset();
 
+  dryLatencySamples_ = getLatencySamples();
+  juce::dsp::ProcessSpec dryDelaySpec;
+  dryDelaySpec.sampleRate = sampleRate;
+  dryDelaySpec.maximumBlockSize = static_cast<juce::uint32>(maxBlockSize_);
+  dryDelaySpec.numChannels = static_cast<juce::uint32>(numChannels_);
+  dryLatencyDelay_.setMaximumDelayInSamples(dryLatencySamples_ + maxBlockSize + 8);
+  dryLatencyDelay_.prepare(dryDelaySpec);
+  dryLatencyDelay_.setDelay(static_cast<float>(dryLatencySamples_));
+
   holdCounters_.assign(static_cast<size_t>(numChannels_), 0);
   holdIntervals_.assign(static_cast<size_t>(numChannels_), 1);
   holdValues_.assign(static_cast<size_t>(numChannels_), 0.0f);
@@ -69,6 +78,7 @@ void MemphisGritDsp::reset() {
   std::fill(decimLpState_.begin(), decimLpState_.end(), 0.0f);
   std::fill(holdXfadeLeft_.begin(), holdXfadeLeft_.end(), 0);
   std::fill(holdXfadeFrom_.begin(), holdXfadeFrom_.end(), 0.0f);
+  dryLatencyDelay_.reset();
 }
 
 int MemphisGritDsp::getLatencySamples() const noexcept {
@@ -155,6 +165,21 @@ void MemphisGritDsp::runPostDecimationSample(float& sample, float lofi, int chan
   sample = juce::jlimit(-kCeilingLinear, kCeilingLinear, x);
 }
 
+void MemphisGritDsp::delayDryToMatchWetLatency() noexcept {
+  if (dryLatencySamples_ <= 0) {
+    return;
+  }
+  const int numSamples = dryBuffer_.getNumSamples();
+  const int numChannels = dryBuffer_.getNumChannels();
+  for (int ch = 0; ch < numChannels; ++ch) {
+    for (int i = 0; i < numSamples; ++i) {
+      const float in = dryBuffer_.getSample(ch, i);
+      dryLatencyDelay_.pushSample(ch, in);
+      dryBuffer_.setSample(ch, i, dryLatencyDelay_.popSample(ch));
+    }
+  }
+}
+
 void MemphisGritDsp::process(juce::AudioBuffer<float>& buffer) {
   const int numSamples = buffer.getNumSamples();
   const int numChannels = buffer.getNumChannels();
@@ -164,6 +189,7 @@ void MemphisGritDsp::process(juce::AudioBuffer<float>& buffer) {
 
   dryBuffer_.makeCopyOf(buffer, true);
   wetBuffer_.makeCopyOf(buffer, true);
+  delayDryToMatchWetLatency();
 
   for (int i = 0; i < numSamples; ++i) {
     wetDriveStep_[static_cast<size_t>(i)] = driveSmooth_.process(driveTarget_);

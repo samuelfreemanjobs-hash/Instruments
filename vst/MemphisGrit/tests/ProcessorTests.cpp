@@ -150,5 +150,40 @@ int main() {
     expect(worstStep < 0.22f, "mix ramp max sample-step bounded");
   }
 
+  // Partial mix: dry delay matches wet oversampling latency (1.5 kHz comb probe).
+  {
+    constexpr float kProbeHz = 1547.0f;
+    setBool(proc, MemphisGritAudioProcessor::kParamBypass, false);
+    setParam(proc, MemphisGritAudioProcessor::kParamMix, 0.5f);
+    setParam(proc, MemphisGritAudioProcessor::kParamDrive, 0.08f);
+    setParam(proc, MemphisGritAudioProcessor::kParamLofi, 0.04f);
+    setParam(proc, MemphisGritAudioProcessor::kParamMid, 0.0f);
+    setParam(proc, MemphisGritAudioProcessor::kParamOutputDb, -6.0f);
+
+    juce::AudioBuffer<float> buf(1, kBlock);
+    juce::MidiBuffer midi;
+    for (int pass = 0; pass < 120; ++pass) {
+      for (int i = 0; i < kBlock; ++i) {
+        const float t = static_cast<float>(pass * kBlock + i) / static_cast<float>(kSr);
+        buf.setSample(0, i, 0.55f * std::sin(juce::MathConstants<float>::twoPi * kProbeHz * t));
+      }
+      proc.processBlock(buf, midi);
+    }
+    const float rmsHalf = rms(buf, 0);
+
+    setParam(proc, MemphisGritAudioProcessor::kParamMix, 1.0f);
+    for (int pass = 0; pass < 40; ++pass) {
+      for (int i = 0; i < kBlock; ++i) {
+        const float t = static_cast<float>((120 + pass) * kBlock + i) / static_cast<float>(kSr);
+        buf.setSample(0, i, 0.55f * std::sin(juce::MathConstants<float>::twoPi * kProbeHz * t));
+      }
+      proc.processBlock(buf, midi);
+    }
+    const float rmsFull = rms(buf, 0);
+
+    expect(rmsHalf > rmsFull * 0.42f && std::isfinite(rmsHalf),
+           "partial mix mid-band energy not comb-nulled vs full wet");
+  }
+
   return gFailures == 0 ? 0 : 1;
 }
