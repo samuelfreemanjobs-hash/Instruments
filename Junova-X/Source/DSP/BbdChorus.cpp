@@ -35,6 +35,22 @@ float readDelayHermite (const std::array<float, 4096>& buf, int writeIndex, floa
     return hermite4 (at (base + 1), at (base), at (base - 1), at (base - 2), frac);
 }
 
+float readDelayLinear (const std::array<float, 4096>& buf, int writeIndex, float delaySamples) noexcept
+{
+    const int cap = static_cast<int> (buf.size());
+    delaySamples = juce::jmax (2.0f, delaySamples);
+    const int base = static_cast<int> (delaySamples);
+    const float frac = delaySamples - static_cast<float> (base);
+
+    auto at = [&] (int offset) -> float
+    {
+        const int idx = (writeIndex - offset + cap) % cap;
+        return buf[static_cast<std::size_t> (idx)];
+    };
+
+    return at (base) + frac * (at (base - 1) - at (base));
+}
+
 float onePoleLowpass (float in, float& state, float coeff) noexcept
 {
     state += coeff * (in - state);
@@ -47,6 +63,8 @@ void modulateDelay (const std::array<float, 4096>& buf,
                     float swingMs,
                     float mod,
                     double sampleRate,
+                    bool legacyRead,
+                    float wetCoeff,
                     float& wetLp,
                     float& out) noexcept
 {
@@ -54,14 +72,19 @@ void modulateDelay (const std::array<float, 4096>& buf,
     const float centerSamples = centerMs * 0.001f * sr;
     const float halfSwing = 0.5f * swingMs * 0.001f * sr;
     const float d = centerSamples + halfSwing * mod;
-    out = readDelayHermite (buf, writeIndex, d);
-    out = onePoleLowpass (out, wetLp, 0.14f);
+    out = legacyRead ? readDelayLinear (buf, writeIndex, d) : readDelayHermite (buf, writeIndex, d);
+    out = onePoleLowpass (out, wetLp, wetCoeff);
 }
 } // namespace
 
 void BbdChorus::prepare (double sampleRate) noexcept
 {
     sampleRate_ = sampleRate;
+    const float sr = static_cast<float> (sampleRate);
+    constexpr float kWetLpHz = 7200.0f;
+    constexpr float kClockLpHz = 11000.0f;
+    wetLpCoeff_ = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * kWetLpHz / sr);
+    clockNoiseLpCoeff_ = 1.0f - std::exp (-juce::MathConstants<float>::twoPi * kClockLpHz / sr);
     rng_.setSeed (0xBD13u);
     reset();
 }
@@ -75,6 +98,8 @@ void BbdChorus::reset() noexcept
     delayR_.fill (0.0f);
     wetLpL_ = 0.0f;
     wetLpR_ = 0.0f;
+    wetLpL2_ = 0.0f;
+    wetLpR2_ = 0.0f;
     clockNoiseLp_ = 0.0f;
 }
 
@@ -99,20 +124,34 @@ void BbdChorus::process (float& left, float& right, int mode) noexcept
     delayL_[static_cast<std::size_t> (delayWrite_)] = left;
     delayR_[static_cast<std::size_t> (delayWrite_)] = right;
 
+    const bool legacy = measurementLegacy_;
+    /** Legacy elite harness: unfiltered linear taps (pre-pass-5 modulation hash). */
+    const float wetCoeff = legacy ? 1.0f : wetLpCoeff_;
+    const float clockCoeff = legacy ? 0.06f : clockNoiseLpCoeff_;
+    const float clockGain = legacy ? 0.00022f : 0.00017f;
+
     float wL = 0.0f;
     float wR = 0.0f;
     if (mode == 3)
     {
         float aL = 0.0f;
         float aR = 0.0f;
-        modulateDelay (delayL_, delayWrite_, 3.0f, 4.66f, mod1, sampleRate_, wetLpL_, aL);
-        modulateDelay (delayR_, delayWrite_, 3.0f, 4.66f, -mod1, sampleRate_, wetLpR_, aR);
+        modulateDelay (delayL_, delayWrite_, 3.0f, 4.66f, mod1, sampleRate_, legacy, wetCoeff, wetLpL_, aL);
+        modulateDelay (delayR_, delayWrite_, 3.0f, 4.66f, -mod1, sampleRate_, legacy, wetCoeff, wetLpR_, aR);
         float bL = 0.0f;
         float bR = 0.0f;
-        float tmpLpL = wetLpL_;
-        float tmpLpR = wetLpR_;
-        modulateDelay (delayL_, delayWrite_, 3.0f, 4.0f, mod2, sampleRate_, tmpLpL, bL);
-        modulateDelay (delayR_, delayWrite_, 3.0f, 4.0f, -mod2, sampleRate_, tmpLpR, bR);
+        if (legacy)
+        {
+            float tmpLpL = wetLpL_;
+            float tmpLpR = wetLpR_;
+            modulateDelay (delayL_, delayWrite_, 3.0f, 4.0f, mod2, sampleRate_, legacy, wetCoeff, tmpLpL, bL);
+            modulateDelay (delayR_, delayWrite_, 3.0f, 4.0f, -mod2, sampleRate_, legacy, wetCoeff, tmpLpR, bR);
+        }
+        else
+        {
+            modulateDelay (delayL_, delayWrite_, 3.0f, 4.0f, mod2, sampleRate_, legacy, wetCoeff, wetLpL2_, bL);
+            modulateDelay (delayR_, delayWrite_, 3.0f, 4.0f, -mod2, sampleRate_, legacy, wetCoeff, wetLpR2_, bR);
+        }
         wL = 0.5f * (aL + bL);
         wR = 0.5f * (aR + bR);
     }
@@ -120,16 +159,16 @@ void BbdChorus::process (float& left, float& right, int mode) noexcept
     {
         const float centerMs = 3.0f;
         const float swingMs = mode >= 2 ? 4.0f : 4.66f;
-        modulateDelay (delayL_, delayWrite_, centerMs, swingMs, mod1, sampleRate_, wetLpL_, wL);
-        modulateDelay (delayR_, delayWrite_, centerMs, swingMs, -mod1, sampleRate_, wetLpR_, wR);
+        modulateDelay (delayL_, delayWrite_, centerMs, swingMs, mod1, sampleRate_, legacy, wetCoeff, wetLpL_, wL);
+        modulateDelay (delayR_, delayWrite_, centerMs, swingMs, -mod1, sampleRate_, legacy, wetCoeff, wetLpR_, wR);
     }
 
     delayWrite_ = (delayWrite_ + 1) % static_cast<int> (delayL_.size());
 
     const float clockNoise = rng_.nextFloat() * 2.0f - 1.0f;
-    clockNoiseLp_ += 0.06f * (clockNoise - clockNoiseLp_);
-    wL += clockNoiseLp_ * 0.00022f;
-    wR += clockNoiseLp_ * 0.00022f;
+    clockNoiseLp_ += clockCoeff * (clockNoise - clockNoiseLp_);
+    wL += clockNoiseLp_ * clockGain;
+    wR += clockNoiseLp_ * clockGain;
 
     constexpr float kDry = 0.863f;
     constexpr float kWet = 1.257f;
