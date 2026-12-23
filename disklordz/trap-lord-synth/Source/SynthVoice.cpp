@@ -238,9 +238,10 @@ float TrapVoice::blepTriangle (double ph, double dt)
     return float (2.0 * std::asin (std::sin (tau * ph)) / juce::MathConstants<double>::pi);
 }
 
-float TrapVoice::wavetableMorph (double ph, double dt, float morph)
+float TrapVoice::wavetableMorph (double ph, double dt, float morph, double rateStep)
 {
-    if (dt <= 0.031)
+    const double audioRate = rateStep > 0. ? rateStep : dt;
+    if (audioRate <= 0.031)
         return naiveWavetableMorph (ph, morph);
     const float m = juce::jlimit (0.f, 1.f, morph);
     const float sine = std::sin (float (tau * ph));
@@ -341,11 +342,18 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
         }
         case 7: // wavetable morph (synth only)
         {
-            const auto morphAt = [&] (double p, double st) { return wavetableMorph (p, st, morph); };
+            const auto morphAt = [&] (double p, double st) { return wavetableMorph (p, st, morph, step); };
             if (step <= 0.032)
                 return morphAt (ph, step);
-            const double half = step * 0.5;
-            return 0.5f * (morphAt (ph, half) + morphAt (wrap (ph + half), half));
+            const double q = step * 0.25;
+            double p = ph;
+            float acc = 0.f;
+            for (int i = 0; i < 4; ++i)
+            {
+                acc += morphAt (p, q);
+                p = wrap (p + q);
+            }
+            return acc * 0.25f;
         }
         case 8:
         {
@@ -365,7 +373,7 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
             return car * mod * (0.2f + patch.ringModDepth);
         }
         case 12: // noise pad body
-            return wavetableMorph (ph, step, morph) * (1.f - patch.noiseMix) + hashNoise (noiseSeed) * patch.noiseMix;
+            return wavetableMorph (ph, step, morph, step) * (1.f - patch.noiseMix) + hashNoise (noiseSeed) * patch.noiseMix;
         case 13: // 4-op FM shimmer
         {
             const double m1 = std::sin (tau * ph * 1.0);
@@ -382,13 +390,13 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
         case 17: // soft PWM keys
             return 0.5f * blepPulse (ph, step, morph) + 0.35f * std::sin (tau * ph);
         case 18: // digital wave keys
-            return wavetableMorph (wrap (ph * 1.003), step * 1.003, juce::jlimit (0.15f, 0.85f, morph * 1.1f));
+            return wavetableMorph (wrap (ph * 1.003), step * 1.003, juce::jlimit (0.15f, 0.85f, morph * 1.1f), step * 1.003);
         case 19: // bowed noise
             return 0.35f * hashNoise (noiseSeed) + 0.45f * blepSaw (ph, step) + 0.2f * std::sin (tau * ph);
         case 20: // swell bed (low fundamentals + drift)
             return 0.5f * std::sin (tau * ph * 0.5) + 0.3f * std::sin (tau * ph) + 0.2f * triangle (float (ph * 0.25));
         case 21: // pluck keys
-            return 0.55f * std::sin (tau * ph + patch.fmIndex * std::sin (tau * ph * 5.)) + 0.35f * wavetableMorph (ph, step, morph);
+            return 0.55f * std::sin (tau * ph + patch.fmIndex * std::sin (tau * ph * 5.)) + 0.35f * wavetableMorph (ph, step, morph, step);
         case 22: // distorted 808
         {
             float noiseAmt = 0.08f;
@@ -506,7 +514,9 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         float x = synthesizeEngine (eng, phase, step, morph);
         if ((patch.engine == 7 || patch.engine == 0) && step > 0.032)
         {
-            const float fc = juce::jmin (12800.f, float (glideFreq) * (patch.engine == 0 ? 11.f : 9.f));
+            const float fc = patch.engine == 7
+                                 ? juce::jmin (9200.f, float (glideFreq) * 6.4f)
+                                 : juce::jmin (12800.f, float (glideFreq) * 11.f);
             const float c = float (1. - std::exp (-tau * fc / sampleRate));
             morphAaLp += c * (x - morphAaLp);
             x = morphAaLp;

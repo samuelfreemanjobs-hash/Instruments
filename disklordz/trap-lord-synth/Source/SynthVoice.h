@@ -68,7 +68,8 @@ private:
     static float blepSaw (double phase, double dt);
     static float blepPulse (double phase, double dt, float width);
     static float blepTriangle (double phase, double dt);
-    static float wavetableMorph (double phase, double dt, float morph);
+    /** @param rateStep audio-rate phase increment per sample (for band-limit decision); defaults to @p dt */
+    static float wavetableMorph (double phase, double dt, float morph, double rateStep = 0.);
     static double wrap (double p);
     static float triangle (float p);
     static float ladderStep (float in, float& z1, float& z2, float& z3, float& z4, float g);

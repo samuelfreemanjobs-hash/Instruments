@@ -305,7 +305,7 @@ def plot_alias_scenario(
     ra = residual_spectrum_db(fa, ma, f0, sr)
     alias_delta = alias_after - alias_before
 
-    fig, axes = plt.subplots(3, 1, figsize=(10, 9), sharex=True)
+    fig, axes = plt.subplots(3, 1, figsize=(10, 9), gridspec_kw={"height_ratios": [2, 2, 1]})
     ax0, ax1, ax2 = axes
 
     ax0.semilogx(fb[1:], nb[1:], label="before", alpha=0.88, linewidth=1.1)
@@ -322,6 +322,7 @@ def plot_alias_scenario(
     ax1.set_ylim(-72, -8)
     ax1.set_ylabel("dB rel. fundamental")
     ax1.set_title("Non-harmonic residual (harmonic-masked, matches gate)")
+    ax1.set_xlabel("Hz")
     ax1.legend(loc="upper right")
     ax1.grid(True, which="both", alpha=0.25)
 
@@ -337,8 +338,8 @@ def plot_alias_scenario(
     ax2.set_title(f"Gate metric — Δ {alias_delta:+.2f} dB mean-probe contribution")
     ax2.grid(True, axis="y", alpha=0.25)
     ax2.legend(loc="upper right")
+    ax2.set_xlim(-0.6, 1.6)
 
-    ax2.set_xlabel("Hz")
     fig.tight_layout()
     png.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(png, dpi=150)

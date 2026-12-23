@@ -1,6 +1,6 @@
 {
   "tag": "after",
-  "cpu_ms_per_block_16voice": 2.99337,
+  "cpu_ms_per_block_16voice": 2.99842,
   "cpu_note": "Wall-clock mean ms for 4000\u00d7512-sample RT processBlock calls @ 44.1 kHz, 16-note chord held.",
   "scenarios": [
     {
@@ -16,10 +16,10 @@
       "name": "alias_wavetable",
       "midi_note": 90,
       "fund_hz": 1479.9776908465376,
-      "alias_residual_db": -27.98325762805117,
-      "alias_above_nyq_db": -32.270983436528496,
-      "click_onset_db": -24.051045243463626,
-      "peak_dbfs": -2.6734585448646158
+      "alias_residual_db": -27.035465712228188,
+      "alias_above_nyq_db": -27.6607157880008,
+      "click_onset_db": -23.30431098247358,
+      "peak_dbfs": -2.513206925635955
     },
     {
       "name": "phonk_dist_808",
@@ -58,24 +58,24 @@
       "peak_dbfs": -4.2776735864813675
     }
   ],
-  "mean_alias_residual_db": -20.641038077190647,
-  "mean_alias_lead_probes_db": -30.419639833009896,
+  "mean_alias_residual_db": -20.325107438582986,
+  "mean_alias_lead_probes_db": -29.945743875098405,
   "mean_alias_note": "Lead probes exclude phonk_dist_808 where macro-dirt counts as wideband residual.",
   "area_values": {
-    "mean_alias_residual_db": -20.641038077190647,
+    "mean_alias_residual_db": -20.325107438582986,
     "worst_click_onset_db": -16.492725940874582,
     "filter_runaway_peak_dbfs": -1.747457502886414,
     "drift_sideband_db": -41.03260448454271,
     "cutoff_zipper_db": -39.70668623377617,
-    "cpu_ms_per_block_16voice": 2.99337,
+    "cpu_ms_per_block_16voice": 2.99842,
     "trap_phonk_depth_score": 81.55000000000001
   },
   "areas": {
     "oscillator_aliasing": {
       "metric": "mean_alias_residual_db",
-      "value": -20.641038077190647,
+      "value": -20.325107438582986,
       "goal": -32.0,
-      "defect_db_or_units": 11.358961922809353,
+      "defect_db_or_units": 11.674892561417014,
       "higher_is_better": false
     },
     "envelope_voice_clicks": {
@@ -108,7 +108,7 @@
     },
     "cpu": {
       "metric": "cpu_ms_per_block_16voice",
-      "value": 2.99337,
+      "value": 2.99842,
       "goal": 4.5,
       "defect_db_or_units": 0.0,
       "higher_is_better": false
@@ -121,7 +121,7 @@
       "higher_is_better": true
     }
   },
-  "weakest_area": "envelope_voice_clicks",
-  "weakest_defect": 11.507274059125418,
+  "weakest_area": "oscillator_aliasing",
+  "weakest_defect": 11.674892561417014,
   "phonk_alias_residual_db": -1.0838345655521482
 }
