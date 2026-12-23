@@ -3,8 +3,8 @@
 /**
  * Memphis Grit — lo-fi distortion / vintage-sampler degradation (DiskLordz FX).
  *
- *   DRY ─────────────────────────────────────────┐
- *                                                 ├── MIX → OUTPUT trim → ceiling
+ *   DRY ── latency-matched delay (= OS group delay) ─┐
+ *                                                    ├── MIX → OUTPUT trim → ceiling
  *   WET  → mid emphasis → 4× OS tanh drive → bit crush → lo-fi LP → sample-hold decimation
  *        (4-sample hold crossfade; drive / lo-fi / mid applied per host sample on wet path)
  */
@@ -40,11 +40,14 @@ private:
   static float applyMidGrit(float x, float midNorm) noexcept;
 
   void runPostDecimationSample(float& sample, float lofi, int channel) noexcept;
+  void delayDryToMatchWetLatency() noexcept;
 
   juce::AudioBuffer<float> dryBuffer_;
   juce::AudioBuffer<float> wetBuffer_;
 
   std::unique_ptr<juce::dsp::Oversampling<float>> oversampling_;
+  juce::dsp::DelayLine<float, juce::dsp::DelayLineInterpolationTypes::None> dryLatencyDelay_;
+  int dryLatencySamples_ = 0;
 
   DspParamSmooth driveSmooth_;
   DspParamSmooth lofiSmooth_;

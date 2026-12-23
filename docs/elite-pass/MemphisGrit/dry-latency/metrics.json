@@ -1,0 +1,22 @@
+{
+  "sample_rate": 48000,
+  "latency_samples_reported": 4,
+  "before": {
+    "mix_half_rms_dbfs": -14.326189918451407,
+    "mix_half_tone_peak_dbfs": -11.33186179755694,
+    "mix_half_midband_rms_dbfs": -41.614818489555375,
+    "mix_sweep_partial_rms_dbfs": -8.070765542792142,
+    "mix_sweep_partial_220hz_peak_dbfs": -5.467008837285801
+  },
+  "after": {
+    "mix_half_rms_dbfs": -11.940790478544557,
+    "mix_half_tone_peak_dbfs": -8.939707571916722,
+    "mix_half_midband_rms_dbfs": -39.222664236011376,
+    "mix_sweep_partial_rms_dbfs": -7.949183281288863,
+    "mix_sweep_partial_220hz_peak_dbfs": -5.331600685003105
+  },
+  "delta_mix_half_tone_db": 2.3921542256402173,
+  "delta_mix_half_rms_db": 2.38539943990685,
+  "delta_mix_half_midband_rms_db": 2.3921542535439997,
+  "delta_mix_sweep_partial_220hz_db": 0.13540815228269576
+}
