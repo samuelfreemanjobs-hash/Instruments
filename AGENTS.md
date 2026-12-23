@@ -124,7 +124,17 @@ python3 vst-testing-ops/test_runner.py                     # single-VST pluginva
 streamlit run vst-testing-ops/app.py                       # operations dashboard
 ```
 
-**After editing plugin C++ (`Source/`, `Wave9090/`, etc.):** run `run_business.py --profile ci` before pushing; on failure read `vst-testing-ops/error_log.txt` and fix until green. Intentional DSP output changes: `tests/golden/refresh_golden.sh` then commit updated WAVs.
+**Junova-X:**
+
+```bash
+cmake --build build -j --target JunovaX_Standalone JunovaX_VST3 JunovaX_CLAP
+bash Junova-X/scripts/finish_line.sh --mode full
+python3 vst-testing-ops/run_business.py --profile junova-ship
+```
+
+Finish gates: [Junova-X/docs/FINISH_LINE.md](Junova-X/docs/FINISH_LINE.md) · [docs/PRODUCT_FINISH_PLAYBOOK.md](docs/PRODUCT_FINISH_PLAYBOOK.md)
+
+**After editing plugin C++ (`Source/`, `Wave9090/`, `Junova-X/`, etc.):** run `run_business.py --profile ci` before pushing; on failure read `vst-testing-ops/error_log.txt` and fix until green. Intentional DSP output changes: `tests/golden/refresh_golden.sh` then commit updated WAVs.
 
 - [docs/REPO_AUTOMATION.md](docs/REPO_AUTOMATION.md) — branch protection, Slack CI, golden WAV policy
 
