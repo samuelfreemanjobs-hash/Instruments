@@ -35,6 +35,25 @@ ZEN_PROFILES: dict[str, dict[str, tuple[float, float]]] = {
         "amp_sustain": (0.75, 0.98),
         "detune": (0.0, 0.08),
     },
+    "dark_trap_pad": {
+        "amp_attack": (0.42, 0.82),
+        "amp_release": (0.52, 0.9),
+        "amp_sustain": (0.58, 0.88),
+        "filter_cutoff": (0.2, 0.5),
+        "filter_resonance": (0.1, 0.45),
+        "detune": (0.15, 0.4),
+        "lfo_depth": (0.1, 0.38),
+    },
+    "phonk_cowbell": {
+        "osc1_wave": (0.5, 0.95),
+        "osc2_wave": (0.35, 0.9),
+        "filter_cutoff": (0.6, 0.94),
+        "filter_resonance": (0.32, 0.75),
+        "amp_attack": (0.0, 0.07),
+        "amp_decay": (0.1, 0.35),
+        "amp_sustain": (0.0, 0.28),
+        "detune": (0.2, 0.48),
+    },
     "ambient_texture": {
         "amp_attack": (0.5, 0.95),
         "amp_release": (0.6, 0.95),
@@ -49,6 +68,8 @@ PROFILE_LABELS: dict[str, str] = {
     "rnb_pad": "90s R&B Lush Pad",
     "fm_pluck": "FM / Bell Pluck",
     "sub_808": "Sub / 808 Bass",
+    "dark_trap_pad": "Dark Trap Pad",
+    "phonk_cowbell": "Phonk Cowbell Lead",
     "ambient_texture": "Ambient Texture",
 }
 

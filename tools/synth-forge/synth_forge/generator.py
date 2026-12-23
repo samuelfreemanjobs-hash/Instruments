@@ -38,6 +38,27 @@ ARCHETYPES: dict[str, dict[str, float]] = {
         "filter_resonance": 0.72,
         "filter_cutoff": 0.42,
     },
+    "trap_808": {
+        "osc1_wave": 0.05,
+        "filter_cutoff": 0.18,
+        "amp_attack": 0.02,
+        "amp_sustain": 0.92,
+        "detune": 0.03,
+    },
+    "dark_trap_pad": {
+        "amp_attack": 0.62,
+        "amp_release": 0.72,
+        "filter_cutoff": 0.34,
+        "detune": 0.22,
+        "lfo_depth": 0.22,
+    },
+    "phonk_cowbell": {
+        "osc1_wave": 0.82,
+        "filter_cutoff": 0.78,
+        "filter_resonance": 0.55,
+        "amp_decay": 0.22,
+        "detune": 0.32,
+    },
     "dx_ep": {
         "osc1_wave": 0.15,
         "osc2_wave": 0.35,
@@ -61,6 +82,9 @@ CATEGORY_ALIASES: dict[str, str] = {
     "whistle": "g_funk_whistle",
     "reese": "phonk_reese",
     "phonk": "phonk_reese",
+    "808": "trap_808",
+    "cowbell": "phonk_cowbell",
+    "trap_pad": "dark_trap_pad",
     "dx7": "dx_ep",
     "rhodes": "dx_ep",
     "hyperpop": "hyperpop_lead",
@@ -75,7 +99,11 @@ def resolve_archetype(category: str) -> str:
     for token, archetype in CATEGORY_ALIASES.items():
         if token in key:
             return archetype
-    return "luxury_west_coast" if "pad" in key else "generic"
+    if "pad" in key:
+        return "dark_trap_pad"
+    if "808" in key or "sub" in key:
+        return "trap_808"
+    return "generic"
 
 
 def _base_from_archetype(category: str, rng: random.Random | None = None) -> SynthParameters:
