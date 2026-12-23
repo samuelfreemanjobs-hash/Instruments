@@ -59,6 +59,14 @@ target_include_directories (Wave9090DestructiveStageTests PRIVATE Source ${CMAKE
 target_compile_features (Wave9090DestructiveStageTests PRIVATE cxx_std_20)
 add_test (NAME Wave9090DestructiveStage COMMAND Wave9090DestructiveStageTests)
 
+add_executable (Wave9090TapeDriftTests
+    Tests/DSP/TapeDriftTests.cpp
+    Source/DSP/WavetableBank.cpp
+)
+target_include_directories (Wave9090TapeDriftTests PRIVATE Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
+target_compile_features (Wave9090TapeDriftTests PRIVATE cxx_std_20)
+add_test (NAME Wave9090TapeDrift COMMAND Wave9090TapeDriftTests)
+
 target_include_directories (Wave9090Tests PRIVATE Source)
 target_compile_features (Wave9090Tests PRIVATE cxx_std_20)
 

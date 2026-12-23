@@ -40,7 +40,9 @@ Output gain + soft limiter
 
 ## Tape wobble macro
 
-**Decision:** Single macro scales: (1) slow sine pitch LFO, (2) faster flutter LFO, (3) noise floor gain, (4) sub detune cents.
+**Decision:** Single macro scales: (1) slow sine pitch LFO with capstan rate modulation, (2) faster flutter LFO, (3) pink-filtered pitch wander + macro slew, (4) subtle filter-cutoff breathe, (5) noise floor gain, (6) sub detune coupling. Per-voice LFO seeds at note-on.
+
+**Why:** Elite pass 5 measured shallow dual-sine drift; wander + breathe reads more cassette/Memphis without extra parameters.
 
 ## Oversampling
 

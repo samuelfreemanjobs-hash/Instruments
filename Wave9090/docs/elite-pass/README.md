@@ -1,6 +1,8 @@
 # WAVE-9090 elite sound pass evidence
 
-Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening. Pass 3 (stacked PR): **filter-envelope zipper** — stereo ZDF, coefficient slew, resonance smoothing. Pass 4 (stacked on #202): **destructive circuit anti-aliasing** — hold dezipper (mute-safe), improved 2× OS decimation, tiered destructive OS; phonk metrics gate **2.5–16 kHz** and **6–18 kHz** non-harmonic peaks vs fundamental. Spectrum PNG plots the same harmonic-masked alias residual (not raw FFT).
+Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening. Pass 3 (stacked PR): **filter-envelope zipper** — stereo ZDF, coefficient slew, resonance smoothing. Pass 4 (stacked on #202): **destructive circuit anti-aliasing** — hold dezipper (mute-safe), improved 2× OS decimation, tiered destructive OS; phonk metrics gate **2.5–16 kHz** and **6–18 kHz** non-harmonic peaks vs fundamental. Pass 5 (stacked on pass 4): **analog tape drift** — pink wander, capstan rate modulation, per-voice LFO seeding, macro slew, filter-cutoff breathe; gates pitch peak-to-peak + std vs legacy macro at 0.75.
+
+Spectrum PNG plots the same harmonic-masked alias residual (not raw FFT).
 
 See also `wave9090-pluginval-investigation.txt` and `wave9090-filter-quality-report.txt`.
 
@@ -13,6 +15,7 @@ cmake --build build --target Wave9090EliteMeasurements
 python3 Wave9090/Tests/plot_elite_measurements.py
 python3 Wave9090/Tests/plot_filter_zipper.py
 python3 Wave9090/Tests/plot_destruct_aliasing.py
+python3 Wave9090/Tests/plot_tape_drift.py
 ```
 
 ## Artifacts in this folder
@@ -33,6 +36,11 @@ python3 Wave9090/Tests/plot_destruct_aliasing.py
 | `wave9090-destruct-aliasing-spectrum.png` | Phonk 808 destructive alias residual (non-harmonic vs fund; CSVs under `/opt/cursor/artifacts` when measuring) |
 | `audio/phonk-808-destruct-before.wav` | Memphis-style 808 destruct (PR #202 path), peak −0.5 dBFS |
 | `audio/phonk-808-destruct-after.wav` | Pass 4 destructive anti-alias render, peak −0.5 dBFS |
+| `wave9090-tape-drift-report.txt` | Pass 5 pitch drift metrics (legacy vs production tape) |
+| `wave9090-pass5-metrics.json` | Pass 5 before/after JSON (pitch + CPU) |
+| `wave9090-tape-drift-pitch-waveform.png` | Pitch cents trace + lo-fi spectrum |
+| `audio/tape-drift-lofi-before.wav` | Lo-fi trap layer (legacy tape), peak −0.5 dBFS |
+| `audio/tape-drift-lofi-after.wav` | Lo-fi trap layer (pass 5 tape), peak −0.5 dBFS |
 
 ## Ported from stale PR #157 (not merged)
 

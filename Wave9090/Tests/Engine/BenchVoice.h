@@ -16,7 +16,7 @@
 namespace wave9090::test::bench
 {
 
-template <typename DestructiveStageT, typename Oversampler2xT, typename OsPolicy>
+template <typename DestructiveStageT, typename Oversampler2xT, typename OsPolicy, typename TapeT = dsp::TapeWobble>
 class BenchVoice final
 {
 public:
@@ -96,6 +96,7 @@ public:
         }
         subPhase_ = unisonPhases_[0] * 0.37;
         scanPhase_ = 0.0;
+        tape_.seed (rng_);
 
         applyParams (p);
         const float velCut = 0.35f + 0.65f * velocity_;
@@ -167,6 +168,8 @@ public:
 
         for (int i = 0; i < numSamples; ++i)
         {
+            tape_.tickSample();
+
             if (controlCountdown_ <= 0)
             {
                 controlCountdown_ = kControlInterval;
@@ -210,7 +213,8 @@ public:
             oscRs += sub * 0.7071f;
 
             const float filtEnv = filtEnv_.process();
-            cutoffSmoother_.setTarget (std::clamp ((params_.filterCutoff + filtEnv * params_.filtEnvAmt) * velCut, 0.0f, 1.0f));
+            const float cutRaw = (params_.filterCutoff + filtEnv * params_.filtEnvAmt) * velCut + tape_.filterCutoffOffset();
+            cutoffSmoother_.setTarget (std::clamp (cutRaw, 0.0f, 1.0f));
             const float cutoff = cutoffSmoother_.process();
             const float res = params_.filterRes;
 
@@ -271,6 +275,8 @@ public:
 
             outL[i] += sampleL;
             outR[i] += sampleR;
+
+            tape_.endSample();
         }
     }
 
@@ -364,7 +370,7 @@ private:
     Oversampler2xT destructOs_{};
     Oversampler2xT destructOs2_{};
     Oversampler2xT destructOs3_{};
-    dsp::TapeWobble tape_{};
+    TapeT tape_{};
     dsp::DcBlocker dcBlocker_{};
     dsp::ParamSmoother wtPosSmoother_{};
     dsp::ParamSmoother cutoffSmoother_{};
