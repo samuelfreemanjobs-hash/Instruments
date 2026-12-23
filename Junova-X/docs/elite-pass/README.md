@@ -2,7 +2,21 @@
 
 Offline renders and plots for measurable DSP quality (no DAW claims).
 
-## Latest pass (`pass-20261219`)
+## Latest pass (`pass-20261223`)
+
+| Area | Why chosen | Before | After |
+|------|------------|--------|-------|
+| **BBD chorus II sidebands** | Most excess 5.5–16 kHz energy after passes #1–#4 | `chorus-ii-before.wav` | Hermite taps + per-tap wet LP (`chorus-ii-after.wav`) — `chorus-mod-metrics.json` |
+
+Regenerate:
+
+```bash
+cmake --build build -j --target JunovaEliteProof
+./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261223
+python3 Junova-X/tools/plot_chorus_mod.py Junova-X/docs/elite-pass/pass-20261223
+```
+
+## Previous pass (`pass-20261219`)
 
 | Area | Why chosen | Before | After |
 |------|------------|--------|-------|

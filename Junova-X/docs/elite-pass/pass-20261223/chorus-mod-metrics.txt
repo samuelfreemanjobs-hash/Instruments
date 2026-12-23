@@ -1,0 +1,13 @@
+fixture=ab03-chorus-ii
+midi_note=57
+mod_sideband_5_5_10k_db_before=-20.8404
+mod_sideband_5_5_10k_db_after=-21.3844
+mod_sideband_improvement_5_5_10k_db=0.543991
+mod_sideband_10_16k_db_before=-27.7642
+mod_sideband_10_16k_db_after=-30.0926
+stereo_width_db_before=-1.94395
+stereo_width_db_after=-1.96457
+peak_ceiling_dbfs=-0.5
+cpu_percent_chorus_iii_legacy=4.68299
+cpu_percent_chorus_iii_ship=4.74665
+cpu_delta_pp=0.0636678
