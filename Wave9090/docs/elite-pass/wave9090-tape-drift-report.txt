@@ -1,0 +1,10 @@
+# WAVE-9090 elite pass 5 — analog tape drift (legacy dual-LFO vs wander + filter breathe)
+macro=0.750000 samples=441000
+BEFORE_pitch_pp_cents=41.550356
+AFTER_pitch_pp_cents=47.289343
+delta_pitch_pp_cents=5.738987
+BEFORE_pitch_std_cents=11.505046
+AFTER_pitch_std_cents=12.791379
+delta_pitch_std_cents=1.286333
+demo_wav_before=audio/tape-drift-lofi-before.wav
+demo_wav_after=audio/tape-drift-lofi-after.wav

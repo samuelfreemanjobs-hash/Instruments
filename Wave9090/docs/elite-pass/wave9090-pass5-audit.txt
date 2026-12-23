@@ -1,0 +1,14 @@
+# WAVE-9090 elite continuous-improvement audit (pass 5)
+
+| Area | Status after passes 1–4 | Pass 5 action |
+|------|-------------------------|---------------|
+| Oscillator / mips aliasing | Strong (C8 >90 dB suppression) | No change |
+| Filter stability / zipper | ZDF slew + stereo; pluck metrics gated | No change |
+| Voice / envelope clicks | isRendering + fade-in; retrigger −11 dB | No change |
+| Parameter smoothing | Cutoff/drive/crush/wtPos smoothed | No change |
+| Destructive HF alias | Pass 4 dezipper + tiered OS | No change |
+| **Analog drift / tape macro** | **Dual sine only; deferred pass 4** | **Wander + rate mod + filter breathe** |
+| CPU (16-voice bench) | ~6.886 µs/sample pass 4 | Gated ≤6.5% regression vs pass 4 |
+| Preset depth (trap/phonk) | 512 factory + seeds | No change |
+
+Weakest remaining measurable area picked: **tape macro pitch/filter drift depth** for lo-fi trap & phonk sustain layers.

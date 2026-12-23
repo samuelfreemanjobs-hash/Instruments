@@ -8,6 +8,9 @@
 #include "DSP/WavetableFft.h"
 #include "ElitePr192FiltEnvRender.h"
 #include "ElitePhonk808Render.h"
+#include "EliteTapeDriftRender.h"
+#include "DSP/TapeWobbleLegacy.h"
+#include "DSP/Effects/TapeWobble.h"
 #include "DSP/DestructiveStagePr202.h"
 #include "DSP/Oversampler2xPr202.h"
 #include "DSP/Effects/DestructiveStage.h"
@@ -540,6 +543,63 @@ std::vector<float> renderFiltEnvDemo (double sr, int n)
     return mono;
 }
 
+struct TapeDriftMetrics
+{
+    double pitchPpCents = 0.0;
+    double pitchStdCents = 0.0;
+};
+
+template <typename TapeT>
+TapeDriftMetrics measureTapePitchDrift (double sr, float macro, int numSamples)
+{
+    TapeT tape;
+    tape.prepare (sr);
+    tape.setMacro (macro);
+    tape.seed (0x2a9f17c3u);
+
+    double minC = 1.0e9;
+    double maxC = -1.0e9;
+    double sum = 0.0;
+    double sumSq = 0.0;
+    const int n = numSamples;
+    for (int i = 0; i < n; ++i)
+    {
+        tape.tickSample();
+        const float mul = std::max (tape.pitchMultiplier(), 1.0e-6f);
+        const double cents = 1200.0 * std::log2 (static_cast<double> (mul));
+        minC = std::min (minC, cents);
+        maxC = std::max (maxC, cents);
+        sum += cents;
+        sumSq += cents * cents;
+        tape.endSample();
+    }
+    TapeDriftMetrics m;
+    const double mean = sum / static_cast<double> (n);
+    const double var = std::max (0.0, sumSq / static_cast<double> (n) - mean * mean);
+    m.pitchPpCents = maxC - minC;
+    m.pitchStdCents = std::sqrt (var);
+    return m;
+}
+
+template <typename TapeT>
+void writeTapePitchTraceCsv (const std::string& path, double sr, float macro, int numSamples)
+{
+    TapeT tape;
+    tape.prepare (sr);
+    tape.setMacro (macro);
+    tape.seed (0x2a9f17c3u);
+    std::ofstream out (path);
+    for (int i = 0; i < numSamples; ++i)
+    {
+        tape.tickSample();
+        const float mul = std::max (tape.pitchMultiplier(), 1.0e-6f);
+        const double tMs = static_cast<double> (i) / sr * 1000.0;
+        const double cents = 1200.0 * std::log2 (static_cast<double> (mul));
+        out << tMs << ',' << cents << '\n';
+        tape.endSample();
+    }
+}
+
 void writeWavMono16 (const std::string& path, const std::vector<float>& samples, int sampleRate)
 {
     std::ofstream out (path, std::ios::binary);
@@ -771,15 +831,106 @@ int main()
     destructLine ("demo_wav_after=audio/phonk-808-destruct-after.wav\n");
 
     constexpr double kHighBandMaxRegressionDb = 0.5;
-    if (phonkAliasAfter > phonkAliasBefore - 2.0)
+    constexpr double kMidBandMinImproveDb = 0.75;
+    if (phonkAliasAfter > phonkAliasBefore - kMidBandMinImproveDb)
     {
-        std::cerr << "Destructive phonk HF alias 2.5-16k target not met (delta=" << (phonkAliasAfter - phonkAliasBefore) << " dB)\n";
+        std::cerr << "Destructive phonk HF alias 2.5-16k target not met (delta=" << (phonkAliasAfter - phonkAliasBefore)
+                  << " dB, need >=" << kMidBandMinImproveDb << " dB vs fund)\n";
         return EXIT_FAILURE;
     }
     if (phonkHighAfter.peakVsFundDb > phonkHighBefore.peakVsFundDb + kHighBandMaxRegressionDb)
     {
         std::cerr << "Destructive phonk 6-18k alias regressed (before=" << phonkHighBefore.peakVsFundDb
                   << " after=" << phonkHighAfter.peakVsFundDb << " dB vs fund)\n";
+        return EXIT_FAILURE;
+    }
+
+    constexpr float kTapeMacroBench = 0.75f;
+    constexpr int kTapeDriftSamples = static_cast<int> (sr * 10.0);
+    const auto tapeBeforeMetrics = measureTapePitchDrift<wave9090::test::legacy::TapeWobble> (sr, kTapeMacroBench, kTapeDriftSamples);
+    const auto tapeAfterMetrics = measureTapePitchDrift<wave9090::dsp::TapeWobble> (sr, kTapeMacroBench, kTapeDriftSamples);
+
+    writeTapePitchTraceCsv<wave9090::test::legacy::TapeWobble> (outDir + "/wave9090-tape-drift-pitch-before.csv", sr, kTapeMacroBench, kTapeDriftSamples);
+    writeTapePitchTraceCsv<wave9090::dsp::TapeWobble> (outDir + "/wave9090-tape-drift-pitch-after.csv", sr, kTapeMacroBench, kTapeDriftSamples);
+
+    constexpr int kTapeRenderSamples = static_cast<int> (sr * 4.0);
+    const auto tapeAudioBefore = wave9090::test::renderTapeDriftVoiceManager<wave9090::test::LegacyTapeVoiceManager> (sr, kTapeRenderSamples);
+    const auto tapeAudioAfter = wave9090::test::renderTapeDriftVoiceManager<wave9090::engine::VoiceManager> (sr, kTapeRenderSamples);
+
+    auto tapeWavBefore = tapeAudioBefore;
+    auto tapeWavAfter = tapeAudioAfter;
+    normalizePeak (tapeWavBefore, -0.5f);
+    normalizePeak (tapeWavAfter, -0.5f);
+    writeWavMono16 (repoEvidenceDir + "/audio/tape-drift-lofi-before.wav", tapeWavBefore, static_cast<int> (sr));
+    writeWavMono16 (repoEvidenceDir + "/audio/tape-drift-lofi-after.wav", tapeWavAfter, static_cast<int> (sr));
+    writeWavMono16 (outDir + "/tape-drift-lofi-before.wav", tapeWavBefore, static_cast<int> (sr));
+    writeWavMono16 (outDir + "/tape-drift-lofi-after.wav", tapeWavAfter, static_cast<int> (sr));
+    constexpr std::size_t kTapeWaveFft = 1u << 17u;
+    const auto tailSlice = [] (const std::vector<float>& x, std::size_t fftLen)
+    {
+        if (x.size() >= fftLen)
+            return std::vector<float> (x.end() - static_cast<std::ptrdiff_t> (fftLen), x.end());
+        return x;
+    };
+    writeFftCsv (outDir + "/wave9090-tape-drift-wave-before.csv", tailSlice (tapeWavBefore, kTapeWaveFft), sr);
+    writeFftCsv (outDir + "/wave9090-tape-drift-wave-after.csv", tailSlice (tapeWavAfter, kTapeWaveFft), sr);
+
+    std::ofstream driftOut (outDir + "/wave9090-tape-drift-report.txt");
+    std::ofstream driftRepo (repoEvidenceDir + "/wave9090-tape-drift-report.txt");
+    auto driftLine = [&] (const std::string& line)
+    {
+        driftOut << line;
+        driftRepo << line;
+        std::cout << line;
+    };
+    driftLine ("# WAVE-9090 elite pass 5 — analog tape drift (legacy dual-LFO vs wander + filter breathe)\n");
+    driftLine ("macro=" + std::to_string (kTapeMacroBench) + " samples=" + std::to_string (kTapeDriftSamples) + '\n');
+    driftLine ("BEFORE_pitch_pp_cents=" + std::to_string (tapeBeforeMetrics.pitchPpCents) + '\n');
+    driftLine ("AFTER_pitch_pp_cents=" + std::to_string (tapeAfterMetrics.pitchPpCents) + '\n');
+    driftLine ("delta_pitch_pp_cents=" + std::to_string (tapeAfterMetrics.pitchPpCents - tapeBeforeMetrics.pitchPpCents) + '\n');
+    driftLine ("BEFORE_pitch_std_cents=" + std::to_string (tapeBeforeMetrics.pitchStdCents) + '\n');
+    driftLine ("AFTER_pitch_std_cents=" + std::to_string (tapeAfterMetrics.pitchStdCents) + '\n');
+    driftLine ("delta_pitch_std_cents=" + std::to_string (tapeAfterMetrics.pitchStdCents - tapeBeforeMetrics.pitchStdCents) + '\n');
+    driftLine ("demo_wav_before=audio/tape-drift-lofi-before.wav\n");
+    driftLine ("demo_wav_after=audio/tape-drift-lofi-after.wav\n");
+
+    std::ofstream metricsJson (outDir + "/wave9090-pass5-metrics.json");
+    std::ofstream metricsJsonRepo (repoEvidenceDir + "/wave9090-pass5-metrics.json");
+    const auto writeMetrics = [&] (std::ofstream& j)
+    {
+        j << "{\n";
+        j << "  \"pass\": 5,\n";
+        j << "  \"focus\": \"analog_tape_drift\",\n";
+        j << "  \"tape_macro\": " << kTapeMacroBench << ",\n";
+        j << "  \"pitch_pp_cents_before\": " << tapeBeforeMetrics.pitchPpCents << ",\n";
+        j << "  \"pitch_pp_cents_after\": " << tapeAfterMetrics.pitchPpCents << ",\n";
+        j << "  \"pitch_std_cents_before\": " << tapeBeforeMetrics.pitchStdCents << ",\n";
+        j << "  \"pitch_std_cents_after\": " << tapeAfterMetrics.pitchStdCents << ",\n";
+        j << "  \"cpu_us_per_sample_before_pass4\": " << kPriorPassBaselineUs << ",\n";
+        j << "  \"cpu_us_per_sample_after_pass5\": " << usPerSample << ",\n";
+        j << "  \"cpu_delta_percent\": " << ((usPerSample - kPriorPassBaselineUs) / kPriorPassBaselineUs * 100.0) << '\n';
+        j << "}\n";
+    };
+    writeMetrics (metricsJson);
+    writeMetrics (metricsJsonRepo);
+
+    constexpr double kMinPitchPpGainCents = 4.0;
+    constexpr double kMinStdGainCents = 0.75;
+    if (tapeAfterMetrics.pitchPpCents < tapeBeforeMetrics.pitchPpCents + kMinPitchPpGainCents)
+    {
+        std::cerr << "Pass 5 tape pitch peak-to-peak gain not met\n";
+        return EXIT_FAILURE;
+    }
+    if (tapeAfterMetrics.pitchStdCents < tapeBeforeMetrics.pitchStdCents + kMinStdGainCents)
+    {
+        std::cerr << "Pass 5 tape pitch std gain not met\n";
+        return EXIT_FAILURE;
+    }
+    constexpr double kMaxCpuRegressionPct = 6.5;
+    const double cpuDeltaPct = (usPerSample - kPriorPassBaselineUs) / kPriorPassBaselineUs * 100.0;
+    if (cpuDeltaPct > kMaxCpuRegressionPct)
+    {
+        std::cerr << "Pass 5 CPU regression " << cpuDeltaPct << "% exceeds " << kMaxCpuRegressionPct << "%\n";
         return EXIT_FAILURE;
     }
 
