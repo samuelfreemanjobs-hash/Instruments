@@ -9,7 +9,8 @@ Passes #1–#3 hardened anti-aliasing, envelopes, and dark-trap timbre, but **pr
 ## Fix
 
 - `PreviewSynth::retargetNotes` — legato chord retarget (release departed voices only; attack newcomers; hold shared MIDI notes)
-- `PluginProcessor::startChord` — same diff for audition synth and optional host MIDI
+- `PluginProcessor::startChord` — legato diff on preview synth; host MIDI diffs `hostMidiHeldNotes_` separately
+- Host MIDI toggle ON catch-up + toggle OFF flush (independent of preview `heldNotes_`)
 - `noteOn` — reuse active voice for the same MIDI note (no phase/amp reset)
 
 ## Reproduce

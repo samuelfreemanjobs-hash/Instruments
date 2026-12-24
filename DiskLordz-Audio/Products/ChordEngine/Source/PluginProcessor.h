@@ -64,6 +64,9 @@ private:
     int lastTriggeredStep_ = -1;
 
     std::vector<int> heldNotes_;
+    /** Notes currently sounding on the host MIDI bus (independent of preview synth legato). */
+    std::vector<int> hostMidiHeldNotes_;
+    bool sendHostMidiPrev_ = true;
 
     int getRootPc() const;
     ScaleType getScale() const;
@@ -72,6 +75,14 @@ private:
     std::vector<int> notesForStep(int stepIndex) const;
     void startChord(int stepIndex, int sampleOffset, juce::MidiBuffer& midi);
     void stopHeldNotes(int sampleOffset, juce::MidiBuffer& midi);
+    void flushHostMidiNotes(int sampleOffset, juce::MidiBuffer& midi);
+    void retargetHostMidi(const std::vector<int>& notes,
+                          int sampleOffset,
+                          juce::MidiBuffer& midi,
+                          float velocity);
+    void syncHostMidiFromSendToggle(bool sendHostMidi,
+                                    int sampleOffset,
+                                    juce::MidiBuffer& midi);
     void advanceSequencer(double ppqPosition, int numSamples, double bpm, juce::MidiBuffer& midi);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ChordEngineAudioProcessor)
