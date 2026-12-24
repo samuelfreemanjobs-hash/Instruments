@@ -8,10 +8,11 @@ on:
       - "tools/synth-forge/synth_forge/data/minilogue_xd/**"
       - ".github/workflows/xd-patch-architect.yml"
   pull_request:
-    branches: [main]
     paths:
       - "vst/XDPatchArchitect/**"
       - "tools/synth-forge/synth_forge/data/minilogue_xd/**"
+      - "tools/synth-forge/synth_forge/preview_dsp.py"
+      - "tools/synth-forge/synth_forge/audio_engine.py"
       - ".github/workflows/xd-patch-architect.yml"
 
 concurrency:

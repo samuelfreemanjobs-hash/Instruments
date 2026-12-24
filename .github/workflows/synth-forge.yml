@@ -26,4 +26,5 @@ jobs:
       - run: pip install -e .
       - run: pytest tests -v
       - run: python3 scripts/measure_underground_bank.py --json-out evidence/elite-underground-pass/ci_metrics.json
+      - run: python3 scripts/measure_lfo_smooth_pass.py --json-out evidence/elite-lfo-smooth-pass/ci_metrics.json
       - run: python3 ../../disklordz/integrations/agents/hardware_preset_designer.py --self-test

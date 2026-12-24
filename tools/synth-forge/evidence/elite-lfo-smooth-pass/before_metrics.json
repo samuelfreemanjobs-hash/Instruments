@@ -1,0 +1,17 @@
+{
+  "phase": "baseline_before_lfo_smooth_audit",
+  "source": "Pre-audit #221 comparison paths on stacked branch #203 baseline semantics.",
+  "notes": [
+    "Before onset metric: render_samples(..., smooth_filter=false, onset_declick=false).",
+    "After onset metric: production defaults onset_declick=true.",
+    "Pre-audit filter swapped biquad coeffs every 256 samples with stale zi (block transient bug)."
+  ],
+  "modulation_probe": {
+    "onset_click_db_before_no_declick": -2.78,
+    "onset_click_db_after_declick": -4.69,
+    "onset_click_reduction_db": 1.91
+  },
+  "lfo_applied_in_preview_pass2": false,
+  "cpu_cowbell_pass2_ms": 35.0,
+  "bank_preview_gate_ok": true
+}

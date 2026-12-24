@@ -30,19 +30,39 @@ def _fundamental_hz(params: SynthParameters) -> float:
     return 220.0
 
 
-def _synthesize(params: SynthParameters, duration: float = 1.2, rate: int = 44100) -> np.ndarray:
+def _synthesize(
+    params: SynthParameters,
+    duration: float = 1.2,
+    rate: int = 44100,
+    *,
+    smooth_filter: bool = True,
+    onset_declick: bool = True,
+) -> np.ndarray:
     return synthesize_preview(
         params,
         duration=duration,
         rate=rate,
         fundamental_hz=_fundamental_hz(params),
+        smooth_filter=smooth_filter,
+        onset_declick=onset_declick,
     )
 
 
 def render_samples(
-    params: SynthParameters, duration: float = 1.2, rate: int = 44100
+    params: SynthParameters,
+    duration: float = 1.2,
+    rate: int = 44100,
+    *,
+    smooth_filter: bool = True,
+    onset_declick: bool = True,
 ) -> np.ndarray:
-    return _synthesize(params, duration=duration, rate=rate)
+    return _synthesize(
+        params,
+        duration=duration,
+        rate=rate,
+        smooth_filter=smooth_filter,
+        onset_declick=onset_declick,
+    )
 
 
 def measure_audio(
