@@ -36,6 +36,7 @@ def _synthesize(
     rate: int = 44100,
     *,
     smooth_filter: bool = True,
+    onset_declick: bool = True,
 ) -> np.ndarray:
     return synthesize_preview(
         params,
@@ -43,6 +44,7 @@ def _synthesize(
         rate=rate,
         fundamental_hz=_fundamental_hz(params),
         smooth_filter=smooth_filter,
+        onset_declick=onset_declick,
     )
 
 
@@ -52,8 +54,15 @@ def render_samples(
     rate: int = 44100,
     *,
     smooth_filter: bool = True,
+    onset_declick: bool = True,
 ) -> np.ndarray:
-    return _synthesize(params, duration=duration, rate=rate, smooth_filter=smooth_filter)
+    return _synthesize(
+        params,
+        duration=duration,
+        rate=rate,
+        smooth_filter=smooth_filter,
+        onset_declick=onset_declick,
+    )
 
 
 def measure_audio(

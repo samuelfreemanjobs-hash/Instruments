@@ -59,10 +59,21 @@ def _onset_click_db(samples: np.ndarray, rate: int) -> float:
     return 20 * math.log10(click_rms / body_rms)
 
 
-def _bench(params: SynthParameters, *, smooth_filter: bool, iterations: int = 80) -> dict[str, float]:
+def _bench(
+    params: SynthParameters,
+    *,
+    smooth_filter: bool,
+    onset_declick: bool = True,
+    iterations: int = 80,
+) -> dict[str, float]:
     t0 = time.perf_counter()
     for _ in range(iterations):
-        render_samples(params, duration=1.2, smooth_filter=smooth_filter)
+        render_samples(
+            params,
+            duration=1.2,
+            smooth_filter=smooth_filter,
+            onset_declick=onset_declick,
+        )
     elapsed = time.perf_counter() - t0
     return {
         "ms_per_render": round(elapsed / iterations * 1000, 3),
@@ -89,7 +100,12 @@ def _lfo_probe_params() -> SynthParameters:
 
 
 def build_comparison() -> dict[str, object]:
-    from synth_forge.preview_dsp import _lfo_hz, _modulated_cutoff_series, max_cutoff_block_jump_hz
+    from synth_forge.preview_dsp import (
+        _lfo_hz,
+        _modulated_cutoff_series,
+        max_cutoff_control_step_hz,
+        max_pseudo_block_output_spike,
+    )
 
     probe = _lfo_probe_params()
     sr = 44100
@@ -99,22 +115,30 @@ def build_comparison() -> dict[str, object]:
     ctrl = _modulated_cutoff_series(
         len(t), sr, probe.filter_cutoff, probe.lfo_rate, probe.lfo_depth, t
     )
-    raw = render_samples(probe, duration=dur, rate=sr, smooth_filter=False)
-    smooth = render_samples(probe, duration=dur, rate=sr, smooth_filter=True)
+    # Before path: no cutoff smooth, no onset de-click (#203-style transient baseline).
+    raw = render_samples(probe, duration=dur, rate=sr, smooth_filter=False, onset_declick=False)
+    # After path: smoothed cutoff control + onset de-click (#221 production defaults).
+    smooth = render_samples(probe, duration=dur, rate=sr, smooth_filter=True, onset_declick=True)
     return {
         "lfo_hz": round(lfo_hz, 3),
-        "max_filter_block_jump_hz_unsmoothed": round(
-            max_cutoff_block_jump_hz(ctrl, sr, smooth_cutoff=False), 1
+        "max_cutoff_control_step_hz_unsmoothed": round(
+            max_cutoff_control_step_hz(ctrl, sr, smooth_cutoff=False), 1
         ),
-        "max_filter_block_jump_hz_smoothed": round(
-            max_cutoff_block_jump_hz(ctrl, sr, smooth_cutoff=True), 1
+        "max_cutoff_control_step_hz_smoothed": round(
+            max_cutoff_control_step_hz(ctrl, sr, smooth_cutoff=True), 1
+        ),
+        "pseudo_block_output_spike_ratio_unsmoothed": round(
+            max_pseudo_block_output_spike(raw), 3
+        ),
+        "pseudo_block_output_spike_ratio_smoothed": round(
+            max_pseudo_block_output_spike(smooth), 3
         ),
         "zipper_sideband_db_unsmoothed": round(_modulation_sideband_db(raw, sr, lfo_hz), 2),
         "zipper_sideband_db_smoothed": round(_modulation_sideband_db(smooth, sr, lfo_hz), 2),
-        "onset_click_db_unsmoothed": round(_onset_click_db(raw, sr), 2),
-        "onset_click_db_smoothed": round(_onset_click_db(smooth, sr), 2),
-        "cpu_unsmoothed_lfo": _bench(probe, smooth_filter=False),
-        "cpu_smoothed_lfo": _bench(probe, smooth_filter=True),
+        "onset_click_db_before_no_declick": round(_onset_click_db(raw, sr), 2),
+        "onset_click_db_after_declick": round(_onset_click_db(smooth, sr), 2),
+        "cpu_unsmoothed_lfo": _bench(probe, smooth_filter=False, onset_declick=False, iterations=40),
+        "cpu_smoothed_lfo": _bench(probe, smooth_filter=True, onset_declick=True, iterations=40),
         "cpu_typical_phonk_cowbell": _bench(
             SynthParameters(
                 category="phonk_cowbell",
@@ -124,7 +148,8 @@ def build_comparison() -> dict[str, object]:
                 lfo_depth=0.15,
             ),
             smooth_filter=True,
-            iterations=120,
+            onset_declick=True,
+            iterations=80,
         ),
     }
 
@@ -147,41 +172,54 @@ def _write_plots(out_dir: Path) -> list[str]:
     probe = _lfo_probe_params()
     sr = 44100
     lfo_hz = _lfo_hz(probe.lfo_rate)
-    raw = render_samples(probe, duration=1.0, rate=sr, smooth_filter=False)
-    smooth = render_samples(probe, duration=1.0, rate=sr, smooth_filter=True)
+    before = render_samples(probe, duration=1.0, rate=sr, smooth_filter=False, onset_declick=False)
+    after = render_samples(probe, duration=1.0, rate=sr, smooth_filter=True, onset_declick=True)
 
-    fig, ax = plt.subplots(figsize=(9, 4.5))
-    for samples, label, color in (
-        (raw, "LFO filter, no cutoff smoothing", "#f97316"),
-        (smooth, "LFO filter + 8 ms cutoff smooth", "#38bdf8"),
-    ):
-        spec = np.abs(rfft(samples))
-        freqs = np.fft.rfftfreq(len(samples), 1 / sr)
-        db = 20 * np.log10(spec + 1e-9)
-        ax.plot(freqs, db, label=label, color=color, linewidth=1.0, alpha=0.92)
-    peak = max(20 * math.log10(np.max(np.abs(rfft(raw))) + 1e-9), -20)
+    fig, ax = plt.subplots(figsize=(9, 5.0))
+    spec_before = 20 * np.log10(np.abs(rfft(before)) + 1e-9)
+    spec_after = 20 * np.log10(np.abs(rfft(after)) + 1e-9)
+    freqs = np.fft.rfftfreq(len(before), 1 / sr)
+    peak = max(float(np.max(spec_before)), float(np.max(spec_after)))
+    ax.plot(
+        freqs,
+        spec_before,
+        label="Before: quantized cutoff, no onset de-click",
+        color="#ea580c",
+        linewidth=1.1,
+        linestyle="-",
+    )
+    ax.plot(
+        freqs,
+        spec_after,
+        label="After: smoothed DF2T lowpass + onset de-click",
+        color="#0284c7",
+        linewidth=1.1,
+        linestyle="--",
+    )
     ax.set_xlim(0, 14000)
     ax.set_ylim(peak - 85, peak + 3)
     ax.set_xlabel("Frequency (Hz)")
     ax.set_ylabel("Magnitude (dB)")
-    ax.set_title(f"Phonk reese LFO ({lfo_hz:.2f} Hz): zipper sidebands vs smoothed cutoff")
-    ax.grid(True, alpha=0.3)
-    ax.legend(loc="upper right")
+    ax.set_title(f"Phonk reese LFO ({lfo_hz:.2f} Hz) — spectrum")
+    ax.grid(True, alpha=0.25)
+    ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.12), ncol=1, fontsize=9)
     path = out_dir / "lfo_zipper_spectrum.png"
     fig.tight_layout()
-    fig.savefig(path, dpi=150)
+    fig.savefig(path, dpi=150, bbox_inches="tight")
     plt.close(fig)
 
-    fig2, ax2 = plt.subplots(figsize=(9, 3.2))
+    fig2, (ax_a, ax_b) = plt.subplots(2, 1, figsize=(9, 4.8), sharex=True)
     click_n = int(0.012 * sr)
     t_ms = np.arange(click_n) / sr * 1000
-    ax2.plot(t_ms, raw[:click_n], label="Unsmoothed", color="#f97316", linewidth=1.0)
-    ax2.plot(t_ms, smooth[:click_n], label="Smoothed + onset de-click", color="#38bdf8", linewidth=1.0)
-    ax2.set_xlabel("Time (ms)")
-    ax2.set_ylabel("Amplitude")
-    ax2.set_title("Note-on transient (phonk reese, fast attack)")
-    ax2.grid(True, alpha=0.3)
-    ax2.legend(loc="upper right")
+    ax_a.plot(t_ms, before[:click_n], color="#ea580c", linewidth=1.0)
+    ax_a.set_ylabel("Amplitude")
+    ax_a.set_title("Before — note-on (fast attack, no de-click ramp)")
+    ax_a.grid(True, alpha=0.25)
+    ax_b.plot(t_ms, after[:click_n], color="#0284c7", linewidth=1.0)
+    ax_b.set_xlabel("Time (ms)")
+    ax_b.set_ylabel("Amplitude")
+    ax_b.set_title("After — onset de-click + smoothed modulated filter")
+    ax_b.grid(True, alpha=0.25)
     path2 = out_dir / "onset_declick_waveform.png"
     fig2.tight_layout()
     fig2.savefig(path2, dpi=150)
@@ -208,21 +246,27 @@ def main() -> None:
     cmp = build_comparison()
     metrics: dict[str, object] = {
         "phase": args.phase,
-        "weakness": "LFO depth/rate ignored in preview; unsmoothed time-varying biquad zipper + sharp onsets.",
+        "weakness": "LFO filter zipper + onsets; audit: per-sample DF2T filter + isolated onset_declick in metrics.",
         "modulation_probe": cmp,
         "bank_preview_gate": _bank_gate(),
     }
     if args.phase.startswith("after"):
         metrics["improvement"] = {
-            "block_jump_reduction_hz": round(
-                cmp["max_filter_block_jump_hz_unsmoothed"] - cmp["max_filter_block_jump_hz_smoothed"],
+            "control_step_reduction_hz": round(
+                cmp["max_cutoff_control_step_hz_unsmoothed"]
+                - cmp["max_cutoff_control_step_hz_smoothed"],
                 1,
+            ),
+            "pseudo_block_spike_ratio_reduction": round(
+                cmp["pseudo_block_output_spike_ratio_unsmoothed"]
+                - cmp["pseudo_block_output_spike_ratio_smoothed"],
+                3,
             ),
             "zipper_sideband_reduction_db": round(
                 cmp["zipper_sideband_db_unsmoothed"] - cmp["zipper_sideband_db_smoothed"], 2
             ),
             "onset_click_reduction_db": round(
-                cmp["onset_click_db_unsmoothed"] - cmp["onset_click_db_smoothed"], 2
+                cmp["onset_click_db_before_no_declick"] - cmp["onset_click_db_after_declick"], 2
             ),
         }
     args.json_out.parent.mkdir(parents=True, exist_ok=True)

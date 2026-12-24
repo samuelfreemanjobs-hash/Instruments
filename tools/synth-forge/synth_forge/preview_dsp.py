@@ -5,16 +5,13 @@ from __future__ import annotations
 import math
 
 import numpy as np
-from scipy.signal import lfilter, lfilter_zi
+from scipy.signal import lfilter
 
 from synth_forge.models import SynthParameters
 
 # ~8 ms at 44.1 kHz — removes filter-cutoff zipper under LFO without dulling sweeps.
 _FILTER_SMOOTH_TAU_SEC = 0.008
 _ONSET_DECLICK_SEC = 0.0035
-_FILTER_BLOCK_SAMPLES = 256
-
-
 def _exp_env_segment(length: int, start: float, end: float, tau_sec: float, rate: int) -> np.ndarray:
     if length <= 0:
         return np.array([], dtype=np.float32)
@@ -146,7 +143,7 @@ def _cutoff_control_series(
     return sm
 
 
-def _biquad_lowpass_time_varying(
+def _lowpass_time_varying(
     samples: np.ndarray,
     rate: int,
     cutoff_norm_series: np.ndarray,
@@ -154,42 +151,52 @@ def _biquad_lowpass_time_varying(
     *,
     smooth_cutoff: bool,
 ) -> np.ndarray:
-    """Block-wise LFO filter with optional cutoff smoothing (zipper control)."""
+    """Per-sample RBJ lowpass (DF2T); filter state carries across coefficient updates."""
     n = len(samples)
     x = samples.astype(np.float64)
     ctrl = _cutoff_control_series(cutoff_norm_series, rate, smooth_cutoff=smooth_cutoff)
     out = np.empty(n, dtype=np.float64)
-    zi: np.ndarray | None = None
-    pos = 0
-    block = _FILTER_BLOCK_SAMPLES
-    while pos < n:
-        end = min(pos + block, n)
-        fc = map_filter_cutoff_hz(float(ctrl[pos]))
+    z1 = 0.0
+    z2 = 0.0
+    for i in range(n):
+        fc = map_filter_cutoff_hz(float(ctrl[i]))
         b0, b1, b2, a1, a2 = _biquad_coeffs(rate, fc, resonance)
-        b = np.array([b0, b1, b2], dtype=np.float64)
-        a = np.array([1.0, a1, a2], dtype=np.float64)
-        if zi is None:
-            zi = lfilter_zi(b, a) * x[pos]
-        chunk_out, zi = lfilter(b, a, x[pos:end], zi=zi)
-        out[pos:end] = chunk_out
-        pos = end
+        xi = x[i]
+        yi = b0 * xi + z1
+        z1 = b1 * xi - a1 * yi + z2
+        z2 = b2 * xi - a2 * yi
+        out[i] = yi
     return out.astype(np.float32)
 
 
-def max_cutoff_block_jump_hz(
-    cutoff_norm_series: np.ndarray, rate: int, *, smooth_cutoff: bool, block: int = _FILTER_BLOCK_SAMPLES
+def max_cutoff_control_step_hz(
+    cutoff_norm_series: np.ndarray, rate: int, *, smooth_cutoff: bool
 ) -> float:
-    """Diagnostic: largest Hz jump between block filter retargets."""
+    """Diagnostic: largest mapped Hz step on the cutoff control (1 sample)."""
     ctrl = _cutoff_control_series(cutoff_norm_series, rate, smooth_cutoff=smooth_cutoff)
     jumps = [0.0]
-    for i in range(block, len(ctrl), block):
+    for i in range(1, len(ctrl)):
         jumps.append(
-            abs(
-                map_filter_cutoff_hz(float(ctrl[i]))
-                - map_filter_cutoff_hz(float(ctrl[i - block]))
-            )
+            abs(map_filter_cutoff_hz(float(ctrl[i])) - map_filter_cutoff_hz(float(ctrl[i - 1])))
         )
     return float(max(jumps))
+
+
+def max_pseudo_block_output_spike(
+    samples: np.ndarray, block: int = 256
+) -> float:
+    """Peak |diff| at block boundaries vs median interior diff (detects zi/coeff swaps)."""
+    if len(samples) < block * 3:
+        return 0.0
+    d = np.abs(np.diff(samples.astype(np.float64)))
+    interior = d[block:-block]
+    if interior.size == 0:
+        return 0.0
+    med = float(np.median(interior)) + 1e-12
+    boundary = [float(d[i]) for i in range(block - 1, len(d), block)]
+    if not boundary:
+        return 0.0
+    return float(max(boundary) / med)
 
 
 def _onset_declick_env(n: int, rate: int) -> np.ndarray:
@@ -216,6 +223,7 @@ def synthesize_preview(
     *,
     fundamental_hz: float,
     smooth_filter: bool = True,
+    onset_declick: bool = True,
 ) -> np.ndarray:
     n = int(rate * duration)
     t = np.arange(n, dtype=np.float64) / rate
@@ -239,7 +247,8 @@ def synthesize_preview(
         params.amp_release,
     )
     mix *= env * params.master_volume
-    mix *= _onset_declick_env(n, rate)
+    if onset_declick:
+        mix *= _onset_declick_env(n, rate)
 
     if params.lfo_depth <= 0.02 or params.lfo_rate <= 0.01:
         mix = _biquad_lowpass(
@@ -262,7 +271,7 @@ def synthesize_preview(
         params.lfo_depth,
         t,
     )
-    mix = _biquad_lowpass_time_varying(
+    mix = _lowpass_time_varying(
         mix,
         rate,
         cutoff_series,

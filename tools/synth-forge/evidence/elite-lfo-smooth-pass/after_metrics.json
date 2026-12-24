@@ -1,25 +1,27 @@
 {
   "phase": "after_lfo_smooth_elite",
-  "weakness": "LFO depth/rate ignored in preview; unsmoothed time-varying biquad zipper + sharp onsets.",
+  "weakness": "LFO filter modulation zipper + sharp onsets; audit fixes TPT SVF + isolated de-click.",
   "modulation_probe": {
     "lfo_hz": 1.967,
-    "max_filter_block_jump_hz_unsmoothed": 283.3,
-    "max_filter_block_jump_hz_smoothed": 181.2,
-    "zipper_sideband_db_unsmoothed": -77.62,
-    "zipper_sideband_db_smoothed": -72.81,
-    "onset_click_db_unsmoothed": -4.68,
-    "onset_click_db_smoothed": -4.68,
+    "max_cutoff_control_step_hz_unsmoothed": 257.0,
+    "max_cutoff_control_step_hz_smoothed": 0.7,
+    "pseudo_block_output_spike_ratio_unsmoothed": 35.528,
+    "pseudo_block_output_spike_ratio_smoothed": 39.537,
+    "zipper_sideband_db_unsmoothed": -80.31,
+    "zipper_sideband_db_smoothed": -75.7,
+    "onset_click_db_before_no_declick": -2.78,
+    "onset_click_db_after_declick": -4.69,
     "cpu_unsmoothed_lfo": {
-      "ms_per_render": 157.722,
-      "renders_per_sec": 6.3
+      "ms_per_render": 219.384,
+      "renders_per_sec": 4.6
     },
     "cpu_smoothed_lfo": {
-      "ms_per_render": 162.696,
-      "renders_per_sec": 6.1
+      "ms_per_render": 227.477,
+      "renders_per_sec": 4.4
     },
     "cpu_typical_phonk_cowbell": {
-      "ms_per_render": 42.249,
-      "renders_per_sec": 23.7
+      "ms_per_render": 112.437,
+      "renders_per_sec": 8.9
     }
   },
   "bank_preview_gate": {
@@ -30,36 +32,36 @@
         "category": "xd_trap_808",
         "synth_id": "minilogue_xd",
         "pass": true,
-        "peak_dbfs": -7.35,
+        "peak_dbfs": -7.36,
         "centroid_hz": 58.6
       },
       {
         "category": "xd_dark_trap_pad",
         "synth_id": "minilogue_xd",
         "pass": true,
-        "peak_dbfs": -4.97,
-        "centroid_hz": 602.6
+        "peak_dbfs": -4.98,
+        "centroid_hz": 603.1
       },
       {
         "category": "xd_phonk_cowbell",
         "synth_id": "minilogue_xd",
         "pass": true,
         "peak_dbfs": -1.51,
-        "centroid_hz": 1675.6
+        "centroid_hz": 1675.8
       },
       {
         "category": "xd_pluck",
         "synth_id": "minilogue_xd",
         "pass": true,
         "peak_dbfs": -1.51,
-        "centroid_hz": 810.5
+        "centroid_hz": 810.9
       },
       {
         "category": "phonk_reese",
         "synth_id": "minilogue_xd",
         "pass": true,
         "peak_dbfs": -14.41,
-        "centroid_hz": 1861.8
+        "centroid_hz": 1859.0
       },
       {
         "category": "sub_808",
@@ -73,35 +75,40 @@
         "synth_id": "zenology",
         "pass": true,
         "peak_dbfs": -5.24,
-        "centroid_hz": 425.0
+        "centroid_hz": 425.3
       },
       {
         "category": "phonk_cowbell",
         "synth_id": "zenology",
         "pass": true,
         "peak_dbfs": -1.51,
-        "centroid_hz": 3790.6
+        "centroid_hz": 3792.3
       },
       {
         "category": "memphis_lead",
         "synth_id": "zenology",
         "pass": true,
         "peak_dbfs": -2.12,
-        "centroid_hz": 3601.6
+        "centroid_hz": 3600.1
       },
       {
         "category": "fm_pluck",
         "synth_id": "zenology",
         "pass": true,
         "peak_dbfs": -4.37,
-        "centroid_hz": 3746.6
+        "centroid_hz": 3747.2
       }
     ],
     "ok": true
   },
   "improvement": {
-    "block_jump_reduction_hz": 102.1,
-    "zipper_sideband_reduction_db": -4.81,
-    "onset_click_reduction_db": 0.0
-  }
+    "control_step_reduction_hz": 256.3,
+    "pseudo_block_spike_ratio_reduction": -4.009,
+    "zipper_sideband_reduction_db": -4.61,
+    "onset_click_reduction_db": 1.91
+  },
+  "plots": [
+    "lfo_zipper_spectrum.png",
+    "onset_declick_waveform.png"
+  ]
 }

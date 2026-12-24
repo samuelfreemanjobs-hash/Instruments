@@ -51,8 +51,8 @@ def test_lfo_depth_modulates_preview_spectrum():
     assert abs(m_a["spectral_centroid_hz"] - m_b["spectral_centroid_hz"]) > 40.0
 
 
-def test_smoothing_reduces_lfo_filter_block_jumps():
-    from synth_forge.preview_dsp import _lfo_hz, _modulated_cutoff_series, max_cutoff_block_jump_hz
+def test_smoothing_reduces_lfo_cutoff_control_steps():
+    from synth_forge.preview_dsp import _lfo_hz, _modulated_cutoff_series, max_cutoff_control_step_hz
 
     rate = 44100
     duration = 2.0
@@ -70,11 +70,49 @@ def test_smoothing_reduces_lfo_filter_block_jumps():
     ctrl = _modulated_cutoff_series(
         n, rate, params.filter_cutoff, params.lfo_rate, params.lfo_depth, t
     )
-    jump_raw = max_cutoff_block_jump_hz(ctrl, rate, smooth_cutoff=False)
-    jump_smooth = max_cutoff_block_jump_hz(ctrl, rate, smooth_cutoff=True)
+    jump_raw = max_cutoff_control_step_hz(ctrl, rate, smooth_cutoff=False)
+    jump_smooth = max_cutoff_control_step_hz(ctrl, rate, smooth_cutoff=True)
     assert _lfo_hz(params.lfo_rate) > 0.5
     assert jump_smooth < jump_raw * 0.75
-    assert jump_raw > 80.0
+    assert jump_raw > 30.0
+
+
+def test_fast_lfo_modulation_output_is_finite_and_stable():
+    probe = SynthParameters(
+        category="phonk_reese",
+        osc1_wave=0.72,
+        master_volume=0.82,
+        filter_cutoff=0.42,
+        filter_resonance=0.55,
+        lfo_rate=0.88,
+        lfo_depth=0.95,
+        amp_attack=0.02,
+    )
+    s = render_samples(probe, duration=1.5, smooth_filter=True)
+    assert np.isfinite(s).all()
+    d = np.abs(np.diff(s.astype(np.float64)))
+    assert float(np.percentile(d, 99.9)) < 0.4
+
+
+def test_onset_declick_reduces_fast_attack_click():
+    probe = SynthParameters(
+        category="phonk_reese",
+        osc1_wave=0.72,
+        master_volume=0.82,
+        filter_cutoff=0.42,
+        lfo_rate=0.62,
+        lfo_depth=0.88,
+        amp_attack=0.01,
+        amp_sustain=0.2,
+        amp_release=0.05,
+    )
+    raw = render_samples(probe, duration=0.35, smooth_filter=True, onset_declick=False)
+    declicked = render_samples(probe, duration=0.35, smooth_filter=True, onset_declick=True)
+    rate = 44100
+    click_len = max(64, int(0.004 * rate))
+    raw_rms = float(np.sqrt(np.mean(raw[:click_len] ** 2)) + 1e-12)
+    dec_rms = float(np.sqrt(np.mean(declicked[:click_len] ** 2)) + 1e-12)
+    assert dec_rms < raw_rms * 0.9
 
 
 def test_phonk_cowbell_alias_energy_bounded():
