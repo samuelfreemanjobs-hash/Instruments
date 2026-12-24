@@ -22,6 +22,12 @@ public:
         legacyDriveResetOnStart_ = enabled;
     }
 
+    /** Pass #4 unison oscillator path (single-rate polyBLEP) for offline A/B. */
+    void setPass4UnisonOscPath (bool enabled) noexcept
+    {
+        pass4UnisonOscPath_ = enabled;
+    }
+
     void prepare (double sampleRate) noexcept
     {
         sampleRate_ = sampleRate;
@@ -50,6 +56,8 @@ public:
         filtEnv_.reset();
         driftPhase_ = 0.0;
         subPhase_ = 0.0;
+        unisonHfGuardState_ = 0.0f;
+        osc2HfGuardState_ = 0.0f;
         filtEnvCvState_ = 0.0f;
         cutoffCvState_ = 0.68f;
         macroCutoffState_ = 0.68f;
@@ -155,16 +163,32 @@ public:
             const float detune = unisonDetuneCents (i);
             const float f = freq * std::pow (2.0f, detune / 1200.0f);
             osc1Stack_[i].setFrequency (f);
+            osc1Stack_[i].setAntialias2x (false);
         }
         osc2_.setFrequency (freq2 * std::pow (2.0f, params_.osc2DetuneCents / 1200.0f));
+        osc2_.setAntialias2x (false);
 
         float oscMix = 0.0f;
         for (std::size_t i = 0; i < unisonCount_; ++i)
-            oscMix += osc1Stack_[i].process (params_.osc1Wave, params_.pulseWidth) / static_cast<float> (unisonCount_);
+        {
+            const float v = pass4UnisonOscPath_
+                              ? osc1Stack_[i].pass4Process (params_.osc1Wave, params_.pulseWidth)
+                              : osc1Stack_[i].process (params_.osc1Wave, params_.pulseWidth);
+            oscMix += v / static_cast<float> (unisonCount_);
+        }
+
+        if (! pass4UnisonOscPath_ && unisonCount_ >= 2 && freq >= kUnisonHfGuardMinHz_)
+            oscMix = applyUnisonHfGuard (oscMix, freq, unisonHfGuardState_);
 
         oscMix *= params_.osc1Level;
 
-        const float osc2Out = osc2_.process (params_.osc2Wave, params_.pulseWidth) * params_.osc2Level;
+        const float osc2Raw = pass4UnisonOscPath_
+                                ? osc2_.pass4Process (params_.osc2Wave, params_.pulseWidth)
+                                : osc2_.process (params_.osc2Wave, params_.pulseWidth);
+        float osc2Sample = osc2Raw;
+        if (! pass4UnisonOscPath_ && params_.osc2Level > 0.01f && freq2 >= kUnisonHfGuardMinHz_)
+            osc2Sample = applyUnisonHfGuard (osc2Sample, freq2, osc2HfGuardState_);
+        const float osc2Out = osc2Sample * params_.osc2Level;
         float sample = oscMix + osc2Out;
 
         subPhase_ += static_cast<double> (freq) * 0.5 / sampleRate_;
@@ -258,6 +282,22 @@ private:
         return norm * spread;
     }
 
+    static float applyUnisonHfGuard (float input, float fundamentalHz, float& state,
+                                     double sampleRate) noexcept
+    {
+        const float nyquistGuard = static_cast<float> (sampleRate) * 0.332f;
+        const float pitchGuard = std::max (fundamentalHz, 80.0f) * 6.95f;
+        const float fcHz = std::min (nyquistGuard, pitchGuard);
+        const float coef = 1.0f - std::exp (-6.283185307f * fcHz / static_cast<float> (sampleRate));
+        state += coef * (input - state);
+        return state;
+    }
+
+    float applyUnisonHfGuard (float input, float fundamentalHz, float& state) noexcept
+    {
+        return applyUnisonHfGuard (input, fundamentalHz, state, sampleRate_);
+    }
+
     void glideTowardTarget() noexcept
     {
         if (params_.glideMs <= 0.0f)
@@ -280,6 +320,8 @@ private:
     float driftSeed_ = 0.0f;
     double driftPhase_ = 0.0;
     double subPhase_ = 0.0;
+    float unisonHfGuardState_ = 0.0f;
+    float osc2HfGuardState_ = 0.0f;
     std::size_t unisonCount_ = 1;
     std::array<dsp::PolyBlepOscillator, 5> osc1Stack_{};
     dsp::PolyBlepOscillator osc2_{};
@@ -295,6 +337,8 @@ private:
     float macroResState_ = 0.22f;
     float macroDriveState_ = 0.15f;
     bool legacyDriveResetOnStart_ = false;
+    bool pass4UnisonOscPath_ = false;
+    static constexpr float kUnisonHfGuardMinHz_ = 520.0f;
     static constexpr int kAntiClickSamples = 112;
     int antiClickSamples_ = kAntiClickSamples;
 };

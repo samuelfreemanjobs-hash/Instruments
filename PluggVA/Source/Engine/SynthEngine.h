@@ -29,6 +29,11 @@ public:
         voices_.setLegacyStealForMeasurement (enabled);
     }
 
+    void setPass4UnisonOscForMeasurement (bool enabled) noexcept
+    {
+        voices_.setPass4UnisonOscForMeasurement (enabled);
+    }
+
     void noteOn (int note, float velocity) noexcept
     {
         voices_.noteOn (note, velocity);

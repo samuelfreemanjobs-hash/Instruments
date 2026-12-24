@@ -28,7 +28,32 @@ public:
         phaseInc_ = hz / static_cast<float> (sampleRate_);
     }
 
+    void setAntialias2x (bool enabled) noexcept
+    {
+        antialias2x_ = enabled;
+    }
+
+    /** Pass #4 / PR #224 oscillator rate (single-step polyBLEP only). */
+    float pass4Process (Waveform wave, float pulseWidth) noexcept
+    {
+        return processSingleStep (wave, pulseWidth);
+    }
+
     float process (Waveform wave, float pulseWidth) noexcept
+    {
+        if (! antialias2x_)
+            return processSingleStep (wave, pulseWidth);
+
+        const float savedInc = phaseInc_;
+        phaseInc_ = savedInc * 0.5f;
+        float acc = processSingleStep (wave, pulseWidth);
+        acc += processSingleStep (wave, pulseWidth);
+        phaseInc_ = savedInc;
+        return acc * 0.5f;
+    }
+
+private:
+    float processSingleStep (Waveform wave, float pulseWidth) noexcept
     {
         pulseWidth = std::clamp (pulseWidth, 0.05f, 0.95f);
         const float t = static_cast<float> (phase_);
@@ -73,7 +98,6 @@ public:
         return out;
     }
 
-private:
     static float polyBlep (float t, float dt) noexcept
     {
         if (dt <= 0.0f)
@@ -98,6 +122,7 @@ private:
     double phase_ = 0.0;
     float phaseInc_ = 0.0f;
     float integrator_ = 0.0f;
+    bool antialias2x_ = false;
 };
 
 } // namespace pluggva::dsp
