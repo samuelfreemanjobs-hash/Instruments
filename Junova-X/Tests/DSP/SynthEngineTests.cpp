@@ -8,102 +8,151 @@ int runExpAdsrTests();
 
 namespace
 {
-bool testChorusIiSidebandGuard() noexcept
+auto hfBandRatio (const juce::AudioBuffer<float>& buf, double sampleRate, int note, float loHz, float hiHz) noexcept -> float
 {
-    constexpr double sr = 44100.0;
-    constexpr int note = 57;
     const float fundHz = 440.0f * std::pow (2.0f, (static_cast<float> (note) - 69.0f) / 12.0f);
-
-    auto renderChorus = [&] (bool legacy, juce::AudioBuffer<float>& out) -> float
+    const int tail = static_cast<int> (sampleRate * 1.5);
+    const int offset = juce::jmax (0, buf.getNumSamples() - tail);
+    const int use = juce::jmin (tail, 8192);
+    float fundMag = 0.0f;
+    float bandMag = 0.0f;
+    const int fundBin = juce::jmax (1, static_cast<int> (std::round (fundHz * static_cast<float> (use) / static_cast<float> (sampleRate))));
+    for (int k = 12; k < use / 2; ++k)
     {
-        junovax::dsp::SynthEngine engine;
-        engine.prepare (sr, 512);
-        junovax::dsp::RuntimeParams p;
-        p.chorusMode = 2;
-        p.dcoSawOn = true;
-        p.dcoPulseOn = true;
-        p.dcoPwm = 60.0f;
-        p.filterCutoff = 0.72f;
-        p.filterRes = 0.12f;
-        p.ampSustain = 0.85f;
-        p.ampAttack = 0.003f;
-        p.ampDecay = 0.25f;
-        p.oversampleMode = 1;
-        p.chorusHiss = true;
-        p.measurementLegacyChorus = legacy;
-        engine.setParams (p);
-        engine.reset();
-
-        const int total = static_cast<int> (sr * 2.5);
-        out.setSize (2, total, false, true, true);
-        out.clear();
-        juce::AudioBuffer<float> block (2, 512);
-        juce::MidiBuffer midi;
-        midi.addEvent (juce::MidiMessage::noteOn (1, note, static_cast<juce::uint8> (110)), 0);
-        int written = 0;
-        float peak = 0.0f;
-        while (written < total)
+        const float freq = static_cast<float> (k) * static_cast<float> (sampleRate) / static_cast<float> (use);
+        float re = 0.0f;
+        float im = 0.0f;
+        const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (use);
+        for (int i = 0; i < use; ++i)
         {
-            const int n = std::min (512, total - written);
-            block.setSize (2, n, false, false, true);
-            juce::MidiBuffer mb;
-            if (written == 0)
-                mb = midi;
-            engine.render (block, mb);
-            for (int ch = 0; ch < 2; ++ch)
-                out.copyFrom (ch, written, block, ch, 0, n);
-            peak = std::max (peak, engine.readAndResetPeak());
-            written += n;
+            const float s = buf.getSample (0, offset + i);
+            re += s * std::cos (omega * static_cast<float> (i));
+            im -= s * std::sin (omega * static_cast<float> (i));
         }
-        return peak;
-    };
+        const float mag = re * re + im * im;
+        if (k == fundBin)
+            fundMag = mag;
+        if (freq >= loHz && freq < hiHz)
+            bandMag += mag;
+    }
+    return bandMag / (fundMag + 1.0e-20f);
+}
 
+bool renderChorusFixture (double sampleRate,
+                          int chorusMode,
+                          int note,
+                          bool legacy,
+                          juce::AudioBuffer<float>& out) noexcept
+{
+    junovax::dsp::SynthEngine engine;
+    engine.prepare (sampleRate, 512);
+    junovax::dsp::RuntimeParams p;
+    p.chorusMode = chorusMode;
+    p.dcoSawOn = true;
+    p.dcoPulseOn = true;
+    p.dcoPwm = 60.0f;
+    p.filterCutoff = 0.72f;
+    p.filterRes = 0.12f;
+    p.ampSustain = 0.85f;
+    p.ampAttack = 0.003f;
+    p.ampDecay = 0.25f;
+    p.oversampleMode = 1;
+    p.chorusHiss = true;
+    p.measurementLegacyChorus = legacy;
+    engine.setParams (p);
+    engine.reset();
+
+    const int total = static_cast<int> (sampleRate * 2.5);
+    out.setSize (2, total, false, true, true);
+    out.clear();
+    juce::AudioBuffer<float> block (2, 512);
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (1, note, static_cast<juce::uint8> (110)), 0);
+    int written = 0;
+    float peak = 0.0f;
+    while (written < total)
+    {
+        const int n = std::min (512, total - written);
+        block.setSize (2, n, false, false, true);
+        juce::MidiBuffer mb;
+        if (written == 0)
+            mb = midi;
+        engine.render (block, mb);
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, written, block, ch, 0, n);
+        peak = std::max (peak, engine.readAndResetPeak());
+        written += n;
+    }
+    const float ceiling = juce::Decibels::decibelsToGain (-0.5f);
+    return peak <= ceiling + 0.01f;
+}
+
+bool testChorusEliteGuards() noexcept
+{
+    constexpr int note = 57;
     juce::AudioBuffer<float> bufLegacy;
     juce::AudioBuffer<float> bufShip;
-    const float peakLegacy = renderChorus (true, bufLegacy);
-    const float peakShip = renderChorus (false, bufShip);
-    const float ceiling = juce::Decibels::decibelsToGain (-0.5f);
-    if (peakShip > ceiling + 0.01f || peakLegacy > ceiling + 0.01f)
+
+    if (! renderChorusFixture (44100.0, 2, note, true, bufLegacy)
+        || ! renderChorusFixture (44100.0, 2, note, false, bufShip))
     {
-        std::cerr << "chorus peak over ceiling legacy=" << peakLegacy << " ship=" << peakShip << '\n';
+        std::cerr << "chorus II peak exceeds -0.5 dBFS\n";
+        return false;
+    }
+    const float e441Legacy = hfBandRatio (bufLegacy, 44100.0, note, 5500.0f, 10000.0f);
+    const float e441Ship = hfBandRatio (bufShip, 44100.0, note, 5500.0f, 10000.0f);
+    if (e441Ship > e441Legacy * 1.02f)
+    {
+        std::cerr << "chorus II @44.1k worse than #218 baseline legacy=" << e441Legacy << " ship=" << e441Ship << '\n';
         return false;
     }
 
-    const int tail = static_cast<int> (sr * 1.5);
-    const int offset = bufShip.getNumSamples() - tail;
-    const int nfft = 8192;
-    const int use = std::min (tail, nfft);
-    auto bandEnergy = [&] (const juce::AudioBuffer<float>& buf) -> float
+    if (! renderChorusFixture (44100.0, 3, note, true, bufLegacy)
+        || ! renderChorusFixture (44100.0, 3, note, false, bufShip))
     {
-        float fundMag = 0.0f;
-        float bandMag = 0.0f;
-        const int fundBin = juce::jmax (1, static_cast<int> (std::round (fundHz * static_cast<float> (use) / static_cast<float> (sr))));
-        for (int k = 12; k < use / 2; ++k)
-        {
-            const float freq = static_cast<float> (k) * static_cast<float> (sr) / static_cast<float> (use);
-            float re = 0.0f;
-            float im = 0.0f;
-            const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (use);
-            for (int i = 0; i < use; ++i)
-            {
-                const float s = buf.getSample (0, offset + i);
-                re += s * std::cos (omega * static_cast<float> (i));
-                im -= s * std::sin (omega * static_cast<float> (i));
-            }
-            const float mag = re * re + im * im;
-            if (k == fundBin)
-                fundMag = mag;
-            if (freq >= 5500.0f && freq < 10000.0f)
-                bandMag += mag;
-        }
-        return bandMag / (fundMag + 1.0e-20f);
-    };
+        std::cerr << "chorus I+II peak exceeds -0.5 dBFS\n";
+        return false;
+    }
+    const float e3HiLegacy = hfBandRatio (bufLegacy, 44100.0, note, 5500.0f, 10000.0f);
+    const float e3HiShip = hfBandRatio (bufShip, 44100.0, note, 5500.0f, 10000.0f);
+    if (e3HiShip > e3HiLegacy * 1.02f)
+    {
+        std::cerr << "chorus I+II @44.1k HF worse than #218 legacy=" << e3HiLegacy << " ship=" << e3HiShip << '\n';
+        return false;
+    }
+    const float e3MidLegacy = hfBandRatio (bufLegacy, 44100.0, note, 2500.0f, 5500.0f);
+    const float e3MidShip = hfBandRatio (bufShip, 44100.0, note, 2500.0f, 5500.0f);
+    if (e3MidShip >= e3MidLegacy * 0.98f)
+    {
+        std::cerr << "chorus I+II intermod not improved legacy=" << e3MidLegacy << " ship=" << e3MidShip << '\n';
+        return false;
+    }
 
-    const float eLegacy = bandEnergy (bufLegacy);
-    const float eShip = bandEnergy (bufShip);
-    if (eShip >= eLegacy * 0.98f)
+    if (! renderChorusFixture (48000.0, 2, note, true, bufLegacy)
+        || ! renderChorusFixture (48000.0, 2, note, false, bufShip))
     {
-        std::cerr << "chorus II sideband not improved legacy=" << eLegacy << " ship=" << eShip << '\n';
+        std::cerr << "chorus II @48k peak exceeds ceiling\n";
+        return false;
+    }
+    const float e48Legacy = hfBandRatio (bufLegacy, 48000.0, note, 5500.0f, 10000.0f);
+    const float e48Ship = hfBandRatio (bufShip, 48000.0, note, 5500.0f, 10000.0f);
+    if (e48Ship > e48Legacy * 1.02f)
+    {
+        std::cerr << "chorus II @48k HF worse than #218 legacy=" << e48Legacy << " ship=" << e48Ship << '\n';
+        return false;
+    }
+
+    if (! renderChorusFixture (96000.0, 2, note, true, bufLegacy)
+        || ! renderChorusFixture (96000.0, 2, note, false, bufShip))
+    {
+        std::cerr << "chorus II @96k peak exceeds ceiling\n";
+        return false;
+    }
+    const float e96Legacy = hfBandRatio (bufLegacy, 96000.0, note, 5500.0f, 12000.0f);
+    const float e96Ship = hfBandRatio (bufShip, 96000.0, note, 5500.0f, 12000.0f);
+    if (e96Ship >= e96Legacy * 0.98f)
+    {
+        std::cerr << "chorus II @96k HF not improved legacy=" << e96Legacy << " ship=" << e96Ship << '\n';
         return false;
     }
     return true;
@@ -181,7 +230,7 @@ int main()
         return EXIT_FAILURE;
     if (! testRapidSameNoteSixteenthPeaks())
         return EXIT_FAILURE;
-    if (! testChorusIiSidebandGuard())
+    if (! testChorusEliteGuards())
         return EXIT_FAILURE;
     junovax::dsp::SynthEngine engine;
     engine.prepare (48000.0, 512);

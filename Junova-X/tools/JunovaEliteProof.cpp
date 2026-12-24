@@ -925,32 +925,24 @@ int main (int argc, char** argv)
                   << " sweep_peak_before_hz=" << peakBefore << " after_hz=" << peakAfter
                   << " slow_28ms_hz=" << peakSlow28 << "\n";
 
-        auto chorusAb = dryC7SawBase();
-        chorusAb.chorusMode = 2;
-        chorusAb.dcoPulseOn = true;
-        chorusAb.dcoPwm = 60.0f;
-        chorusAb.filterCutoff = 0.72f;
-        chorusAb.filterRes = 0.12f;
-        chorusAb.ampSustain = 0.85f;
-        chorusAb.ampAttack = 0.003f;
-        chorusAb.ampDecay = 0.25f;
-        chorusAb.oversampleMode = 1;
-        chorusAb.chorusHiss = true;
+        auto chorusFixture = dryC7SawBase();
+        chorusFixture.dcoPulseOn = true;
+        chorusFixture.dcoPwm = 60.0f;
+        chorusFixture.filterCutoff = 0.72f;
+        chorusFixture.filterRes = 0.12f;
+        chorusFixture.ampSustain = 0.85f;
+        chorusFixture.ampAttack = 0.003f;
+        chorusFixture.ampDecay = 0.25f;
+        chorusFixture.oversampleMode = 1;
+        chorusFixture.chorusHiss = true;
         constexpr int chorusNote = 57;
-        auto chorusLegacy = chorusAb;
-        chorusLegacy.measurementLegacyChorus = true;
-        auto chorusShip = chorusAb;
-        juce::AudioBuffer<float> bufChorusBefore;
-        juce::AudioBuffer<float> bufChorusAfter;
-        renderEngine (engine, chorusLegacy, chorusNote, 3.0, sr, bufChorusBefore);
-        renderEngine (engine, chorusShip, chorusNote, 3.0, sr, bufChorusAfter);
 
-        auto bandEnergyVsFund = [&] (const juce::AudioBuffer<float>& buf, float loHz, float hiHz) -> float
+        auto bandEnergyVsFund = [&] (const juce::AudioBuffer<float>& buf, double sampleRateHz, int midiNote, float loHz, float hiHz) -> float
         {
             const int n = buf.getNumSamples();
-            const int tail = juce::jmin (n, static_cast<int> (sr * 1.75));
+            const int tail = juce::jmin (n, static_cast<int> (sampleRateHz * 1.75));
             const int offset = juce::jmax (0, n - tail);
-            const float chorusFundHz = midiNoteToHz (chorusNote);
+            const float chorusFundHz = midiNoteToHz (midiNote);
             const int nfft = 16384;
             std::vector<float> window (static_cast<std::size_t> (juce::jmin (tail, nfft)), 0.0f);
             for (int i = 0; i < static_cast<int> (window.size()); ++i)
@@ -958,10 +950,10 @@ int main (int argc, char** argv)
                                                                                    / static_cast<float> (window.size() - 1));
             float fundMag = 0.0f;
             float bandMag = 0.0f;
-            const int fundBin = juce::jmax (1, static_cast<int> (std::round (chorusFundHz * static_cast<float> (window.size()) / static_cast<float> (sr))));
+            const int fundBin = juce::jmax (1, static_cast<int> (std::round (chorusFundHz * static_cast<float> (window.size()) / static_cast<float> (sampleRateHz))));
             for (int k = 8; k < static_cast<int> (window.size()) / 2; ++k)
             {
-                const float freq = static_cast<float> (k) * static_cast<float> (sr) / static_cast<float> (window.size());
+                const float freq = static_cast<float> (k) * static_cast<float> (sampleRateHz) / static_cast<float> (window.size());
                 float re = 0.0f;
                 float im = 0.0f;
                 const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (window.size());
@@ -979,6 +971,36 @@ int main (int argc, char** argv)
             }
             return 10.0f * std::log10 ((bandMag / (fundMag + 1.0e-20f)) + 1.0e-12f);
         };
+
+        auto renderChorusAb = [&] (int mode, double sampleRateHz, bool legacy, juce::AudioBuffer<float>& buf)
+        {
+            auto p = chorusFixture;
+            p.chorusMode = mode;
+            p.measurementLegacyChorus = legacy;
+            renderEngine (engine, p, chorusNote, 3.0, sampleRateHz, buf);
+        };
+
+        juce::AudioBuffer<float> bufChorusBefore;
+        juce::AudioBuffer<float> bufChorusAfter;
+        renderChorusAb (2, sr, true, bufChorusBefore);
+        renderChorusAb (2, sr, false, bufChorusAfter);
+
+        juce::AudioBuffer<float> bufDualBefore;
+        juce::AudioBuffer<float> bufDualAfter;
+        renderChorusAb (3, sr, true, bufDualBefore);
+        renderChorusAb (3, sr, false, bufDualAfter);
+
+        constexpr double sr48 = 48000.0;
+        juce::AudioBuffer<float> buf48Before;
+        juce::AudioBuffer<float> buf48After;
+        renderChorusAb (2, sr48, true, buf48Before);
+        renderChorusAb (2, sr48, false, buf48After);
+
+        constexpr double sr96 = 96000.0;
+        juce::AudioBuffer<float> buf96Before;
+        juce::AudioBuffer<float> buf96After;
+        renderChorusAb (2, sr96, true, buf96Before);
+        renderChorusAb (2, sr96, false, buf96After);
 
         auto stereoWidthDb = [&] (const juce::AudioBuffer<float>& buf) -> float
         {
@@ -998,37 +1020,60 @@ int main (int argc, char** argv)
             return 20.0f * std::log10 (static_cast<float> (std::sqrt (sideE) / (std::sqrt (midE) + 1.0e-9)) + 1.0e-12f);
         };
 
-        const float modLoBefore = bandEnergyVsFund (bufChorusBefore, 5500.0f, 10000.0f);
-        const float modLoAfter = bandEnergyVsFund (bufChorusAfter, 5500.0f, 10000.0f);
-        const float modHiBefore = bandEnergyVsFund (bufChorusBefore, 10000.0f, 16000.0f);
-        const float modHiAfter = bandEnergyVsFund (bufChorusAfter, 10000.0f, 16000.0f);
-        const float widthBefore = stereoWidthDb (bufChorusBefore);
-        const float widthAfter = stereoWidthDb (bufChorusAfter);
+        const float modIiLoBefore = bandEnergyVsFund (bufChorusBefore, sr, chorusNote, 5500.0f, 10000.0f);
+        const float modIiLoAfter = bandEnergyVsFund (bufChorusAfter, sr, chorusNote, 5500.0f, 10000.0f);
+        const float modDualLoBefore = bandEnergyVsFund (bufDualBefore, sr, chorusNote, 5500.0f, 10000.0f);
+        const float modDualLoAfter = bandEnergyVsFund (bufDualAfter, sr, chorusNote, 5500.0f, 10000.0f);
+        const float mod48Before = bandEnergyVsFund (buf48Before, sr48, chorusNote, 5500.0f, 10000.0f);
+        const float mod48After = bandEnergyVsFund (buf48After, sr48, chorusNote, 5500.0f, 10000.0f);
+        const float mod96Before = bandEnergyVsFund (buf96Before, sr96, chorusNote, 5500.0f, 12000.0f);
+        const float mod96After = bandEnergyVsFund (buf96After, sr96, chorusNote, 5500.0f, 12000.0f);
+        const float widthBefore = stereoWidthDb (bufDualBefore);
+        const float widthAfter = stereoWidthDb (bufDualAfter);
 
         normalizePeakCeiling (bufChorusBefore);
         normalizePeakCeiling (bufChorusAfter);
+        normalizePeakCeiling (bufDualBefore);
+        normalizePeakCeiling (bufDualAfter);
+        normalizePeakCeiling (buf48Before);
+        normalizePeakCeiling (buf48After);
+        normalizePeakCeiling (buf96Before);
+        normalizePeakCeiling (buf96After);
         writeWav (outDir.getChildFile ("chorus-ii-before.wav"), bufChorusBefore, sr);
         writeWav (outDir.getChildFile ("chorus-ii-after.wav"), bufChorusAfter, sr);
+        writeWav (outDir.getChildFile ("chorus-i-ii-before.wav"), bufDualBefore, sr);
+        writeWav (outDir.getChildFile ("chorus-i-ii-after.wav"), bufDualAfter, sr);
+        writeWav (outDir.getChildFile ("chorus-ii-48k-before.wav"), buf48Before, sr48);
+        writeWav (outDir.getChildFile ("chorus-ii-48k-after.wav"), buf48After, sr48);
+        writeWav (outDir.getChildFile ("chorus-ii-96k-before.wav"), buf96Before, sr96);
+        writeWav (outDir.getChildFile ("chorus-ii-96k-after.wav"), buf96After, sr96);
 
         std::ofstream chorusBench (outDir.getChildFile ("chorus-mod-metrics.txt").getFullPathName().toStdString());
-        chorusBench << "fixture=ab03-chorus-ii\n";
+        chorusBench << "baseline=pr218_measurementLegacyChorus\n";
+        chorusBench << "baseline_detail=Hermite, wet_lpf=0.14, clock_lpf=0.06, shared_dual_tap\n";
         chorusBench << "midi_note=" << chorusNote << "\n";
-        chorusBench << "mod_sideband_5_5_10k_db_before=" << modLoBefore << "\n";
-        chorusBench << "mod_sideband_5_5_10k_db_after=" << modLoAfter << "\n";
-        chorusBench << "mod_sideband_improvement_5_5_10k_db=" << (modLoBefore - modLoAfter) << "\n";
-        chorusBench << "mod_sideband_10_16k_db_before=" << modHiBefore << "\n";
-        chorusBench << "mod_sideband_10_16k_db_after=" << modHiAfter << "\n";
+        chorusBench << "chorus_ii_44k1_5_5_10k_db_before=" << modIiLoBefore << "\n";
+        chorusBench << "chorus_ii_44k1_5_5_10k_db_after=" << modIiLoAfter << "\n";
+        chorusBench << "chorus_i_ii_44k1_5_5_10k_db_before=" << modDualLoBefore << "\n";
+        chorusBench << "chorus_i_ii_44k1_5_5_10k_db_after=" << modDualLoAfter << "\n";
+        chorusBench << "chorus_i_ii_improvement_5_5_10k_db=" << (modDualLoBefore - modDualLoAfter) << "\n";
+        chorusBench << "chorus_ii_48k_5_5_10k_db_before=" << mod48Before << "\n";
+        chorusBench << "chorus_ii_48k_5_5_10k_db_after=" << mod48After << "\n";
+        chorusBench << "chorus_ii_48k_improvement_db=" << (mod48Before - mod48After) << "\n";
+        chorusBench << "chorus_ii_96k_5_5_12k_db_before=" << mod96Before << "\n";
+        chorusBench << "chorus_ii_96k_5_5_12k_db_after=" << mod96After << "\n";
+        chorusBench << "chorus_ii_96k_improvement_db=" << (mod96Before - mod96After) << "\n";
         chorusBench << "stereo_width_db_before=" << widthBefore << "\n";
         chorusBench << "stereo_width_db_after=" << widthAfter << "\n";
         chorusBench << "peak_ceiling_dbfs=-0.5\n";
-        std::cout << "chorus_ii_sideband_5_10k_before_db=" << modLoBefore << " after_db=" << modLoAfter
-                  << " improvement_db=" << (modLoBefore - modLoAfter)
-                  << " width_before_db=" << widthBefore << " width_after_db=" << widthAfter << "\n";
+        std::cout << "chorus_i_ii_5_10k_before_db=" << modDualLoBefore << " after_db=" << modDualLoAfter
+                  << " improvement_db=" << (modDualLoBefore - modDualLoAfter)
+                  << " chorus_ii_96k_improvement_db=" << (mod96Before - mod96After) << "\n";
 
         auto benchChorusCpu = [&] (bool legacy) -> double
         {
             engine.prepare (sr, 512);
-            junovax::dsp::RuntimeParams cp = chorusShip;
+            junovax::dsp::RuntimeParams cp = chorusFixture;
             cp.chorusMode = 3;
             cp.measurementLegacyChorus = legacy;
             engine.setParams (cp);

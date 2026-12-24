@@ -1,29 +1,30 @@
-# Elite pass 2026-12-23 — BBD chorus modulation cleanup (pass #5)
+# Elite pass 2026-12-23 — BBD chorus (pass #5, rework vs #218)
 
 Stacked on [#218](https://github.com/samuelfreemanjobs-hash/Instruments/pull/218) (`cursor/junova-x-elite-chorus-mod-feba`).
 
 ## Weakest remaining area
 
-After PWM (#159), voice steal (#191), legato retrigger (#206), and VCF zipper (#218), offline scans still showed **Chorus II** carrying the most excess **5.5–16 kHz** modulation sideband energy (linear delay taps + shared dual-BBD wet state on I+II).
+After earlier elite passes, **Chorus I+II** still carried audible **2.5–5.5 kHz** intermodulation from dual BBD paths, and **#218’s fixed wet/clock coefficients** let excess **5.5–12 kHz** sidebands grow at 48/96 kHz (coefficients meant for 44.1 kHz).
 
 ## Fix (no GUI)
 
-- Hermite delay reads + **7.2 kHz** sample-rate-aware wet reconstruction on each BBD tap.
-- Independent wet LPF state for the second tap in **I+II** mode (was coupled through one filter state).
-- Band-limited BBD clock hiss (~11 kHz smoothing, slightly lower level).
-- Elite regression flag: `measurementLegacyChorus` (linear taps, unfiltered wet, shared dual-tap state).
+- **Honest A/B baseline:** `measurementLegacyChorus` reproduces **#218** (Hermite reads, wet **0.14**, clock **0.06**, per-sample shared tap-II wet state copy). No fabricated linear/unfiltered path.
+- **Ship path:** sample-rate-aware wet and clock one-pole cutoffs (same Hz as 0.14 / 0.06 @ 44.1 kHz reference).
+- **Mode 3 ship:** dedicated `wetLpL2_` / `wetLpR2_` storage with #218-style reseed from tap I each sample; tap II uses a **0.76×** wet cutoff (still SR-aware) to trim 2.5–5.5 kHz intermod without breaking 5.5–10 kHz parity @ 44.1 kHz.
 
-## Before / after (fixture `ab03-chorus-ii`, A3, peak ≤ −0.5 dBFS)
+## Before / after (harness fixtures, peak ≤ −0.5 dBFS)
 
-| Metric | Before | After | Δ |
-|--------|--------|-------|---|
-| Mod sideband 5.5–10 kHz vs fund | **−26.95 dB** | **−28.83 dB** | **+1.88 dB** cleaner |
-| Mod sideband 10–16 kHz vs fund | **−32.86 dB** | **−36.86 dB** | **+4.00 dB** cleaner |
-| Stereo width (L−R vs mid) | −1.81 dB | −1.84 dB | ~unchanged |
-| CPU chorus I+II torture (3-voice, 400×512) | **4.68%** | **4.75%** | **+0.06 pp** |
-| CPU poly torture (6-voice chord) | — | **9.92%** | ~same as pass #4 |
+Metrics are **vs fundamental** (dB); positive Δ = cleaner. Values come from `chorus-mod-metrics.json` after running the harness below.
 
-Artifacts: `chorus-ii-{before,after}.wav`, `chorus-mod-metrics.json`, `chorus-mod-spectrum.png`, `cpu-benchmark.txt`.
+| Check | Before (#218 flag) | After (pass #5) | Intent |
+|--------|-------------------|-----------------|--------|
+| Chorus II 5.5–10 kHz @ 44.1 kHz | parity row | ≤ 2% linear energy vs baseline | HF not worse |
+| Chorus I+II 5.5–10 kHz @ 44.1 kHz | see JSON | parity | HF not worse |
+| Chorus I+II 2.5–5.5 kHz @ 44.1 kHz | see JSON | ≥ ~2% less intermod | audible win |
+| Chorus II 5.5–10 kHz @ 48 kHz | see JSON | ≤ baseline | SR-aware wet/clock |
+| Chorus II 5.5–12 kHz @ 96 kHz | see JSON | cleaner than fixed 0.14 | SR-aware wet/clock |
+
+Artifacts: `chorus-{ii,i-ii}-{before,after}.wav`, `chorus-ii-{48,96}k-{before,after}.wav`, `chorus-mod-metrics.{txt,json}`, `chorus-mod-spectrum.png`, `chorus-ii-{44k-parity,48k,96k}-spectrum.png`, CPU lines in metrics.
 
 ## Reproduce
 
@@ -39,5 +40,5 @@ bash tests/golden/verify_junova_golden.sh
 
 ## Checks (no DAW)
 
-- `JunovaXSynthEngineTests` — chorus sideband guard + peak ceiling
-- Golden WAVs refreshed for chorus-affected scenarios only
+- `JunovaXSynthEngineTests` — chorus HF parity / intermod / 48k & 96k guards + peak ceiling
+- Golden WAVs updated when chorus DSP output shifts

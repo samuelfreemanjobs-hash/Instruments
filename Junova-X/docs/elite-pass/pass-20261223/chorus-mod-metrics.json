@@ -1,19 +1,47 @@
 {
-  "fixture": "ab03-chorus-ii",
+  "baseline": "pr218_measurementLegacyChorus",
+  "baseline_detail": "Hermite, wet_lpf=0.14, clock_lpf=0.06, shared_dual_tap",
   "midi_note": 57,
-  "sr": 44100,
-  "mod_sideband_5_5_10k_db": {
-    "before": -26.950705209407317,
-    "after": -28.829056176394474,
-    "improvement": 1.8783509669871563
+  "chorus_ii_44k1_hz": 44100,
+  "chorus_i_ii_44k1": {
+    "mod_sideband_5_5_10k_db": {
+      "before": -31.339905347290788,
+      "after": -31.81412819981557,
+      "improvement": 0.47422285252478247
+    },
+    "mod_sideband_10_16k_db": {
+      "before": -39.90251822196018,
+      "after": -40.41519580214533
+    },
+    "stereo_width_db": {
+      "before": -3.1791631583146067,
+      "after": -3.1770026008642556
+    }
   },
-  "mod_sideband_10_16k_db": {
-    "before": -32.85894412150181,
-    "after": -36.856268311486836
+  "chorus_ii_44k1_parity": {
+    "mod_sideband_5_5_10k_db": {
+      "before": -35.607566578264446,
+      "after": -35.60791871127051
+    }
   },
-  "stereo_width_db": {
-    "before": -1.8135782537086529,
-    "after": -1.838833034205543
+  "peak_ceiling_dbfs": -0.5,
+  "chorus_ii_48k_hz": 48000,
+  "chorus_ii_48k": {
+    "mod_sideband_5_5_10k_db": {
+      "before": -33.02467407330667,
+      "after": -33.3212380641845,
+      "improvement": 0.2965639908778286
+    }
   },
-  "peak_ceiling_dbfs": -0.5
+  "chorus_ii_96k_hz": 96000,
+  "chorus_ii_96k": {
+    "mod_sideband_5_5_12k_db": {
+      "before": -27.102394343427143,
+      "after": -28.314063994697452,
+      "improvement": 1.2116696512703093
+    }
+  },
+  "cpu_percent_chorus_iii_legacy": 4.70742,
+  "cpu_percent_chorus_iii_ship": 4.70756,
+  "cpu_delta_pp": 0.000138329
 }
