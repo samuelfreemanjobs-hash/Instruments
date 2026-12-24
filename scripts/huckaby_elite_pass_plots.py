@@ -35,6 +35,20 @@ def spectrogram_db(data: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray, n
     return freqs, times, db
 
 
+def waveform_png(wav_path: Path, out_path: Path, title: str) -> None:
+    sr, data = load_mono_normalized(wav_path)
+    t = np.arange(data.shape[0]) / sr
+    fig, ax = plt.subplots(figsize=(8, 3), dpi=120)
+    ax.plot(t, data, linewidth=0.6, color="#3d9be9")
+    ax.set_xlim(0, t[-1])
+    ax.set_title(title)
+    ax.set_xlabel("s")
+    ax.set_ylabel("norm amp")
+    fig.tight_layout()
+    fig.savefig(out_path)
+    plt.close(fig)
+
+
 def spectrum_png(
     wav_path: Path,
     out_path: Path,
@@ -61,15 +75,22 @@ def spectrum_png(
     plt.close(fig)
 
 
-def spectrum_pair_png(before_wav: Path, after_wav: Path, out_before: Path, out_after: Path) -> None:
+def spectrum_pair_png(
+    before_wav: Path,
+    after_wav: Path,
+    out_before: Path,
+    out_after: Path,
+    before_title: str = "Trap hat roll (before, PR #181 voice)",
+    after_title: str = "Trap hat roll (after, FIR repitch)",
+) -> None:
     sr_b, data_b = load_mono_normalized(before_wav)
     sr_a, data_a = load_mono_normalized(after_wav)
     _, _, db_b = spectrogram_db(data_b, sr_b)
     _, _, db_a = spectrogram_db(data_a, sr_a)
     vmax = float(max(np.percentile(db_b, 99.5), np.percentile(db_a, 99.5)))
     vmin = vmax - 55.0
-    spectrum_png(before_wav, out_before, "Trap hat roll (before, PR #181 voice)", vmin=vmin, vmax=vmax)
-    spectrum_png(after_wav, out_after, "Trap hat roll (after, FIR repitch)", vmin=vmin, vmax=vmax)
+    spectrum_png(before_wav, out_before, before_title, vmin=vmin, vmax=vmax)
+    spectrum_png(after_wav, out_after, after_title, vmin=vmin, vmax=vmax)
 
 
 def metrics_bar(before: dict, after: dict, out_path: Path) -> None:
@@ -79,6 +100,7 @@ def metrics_bar(before: dict, after: dict, out_path: Path) -> None:
         "trigger click (dBFS)",
         "alias (rel dBFS)",
         "zipper HF (dBFS)",
+        "voice steal (dBFS)",
     ]
     b = [
         before["timing"]["host_phase_error_ms_max"],
@@ -86,6 +108,7 @@ def metrics_bar(before: dict, after: dict, out_path: Path) -> None:
         before["audio"]["trigger_click_peak_dbfs"],
         before["audio"]["alias_peak_dbfs_relative"],
         before["audio"]["gain_zipper_hf_peak_dbfs"],
+        before["audio"].get("voice_steal_click_peak_dbfs", -120.0),
     ]
     a = [
         after["timing"]["host_phase_error_ms_max"],
@@ -93,6 +116,7 @@ def metrics_bar(before: dict, after: dict, out_path: Path) -> None:
         after["audio"]["trigger_click_peak_dbfs"],
         after["audio"]["alias_peak_dbfs_relative"],
         after["audio"]["gain_zipper_hf_peak_dbfs"],
+        after["audio"].get("voice_steal_click_peak_dbfs", -120.0),
     ]
 
     x = np.arange(len(labels))
@@ -162,8 +186,12 @@ def main() -> int:
     out_dir = repo / "docs" / "elite-pass" / "Huckaby"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    before_path = out_dir / "metrics_before-pass2.json"
-    after_path = out_dir / "metrics_post-pass2.json"
+    before_path = out_dir / "metrics_before-pass3.json"
+    after_path = out_dir / "metrics_post-pass3.json"
+    if not before_path.exists():
+        before_path = out_dir / "metrics_before-pass2.json"
+    if not after_path.exists():
+        after_path = out_dir / "metrics_post-pass2.json"
     if not before_path.exists():
         before_path = out_dir / "metrics_before.json"
     if not after_path.exists():
@@ -198,7 +226,28 @@ def main() -> int:
         fh.write("\n")
     metrics_bar(before, after, out_dir / "metrics_compare.png")
 
-    if demo_hat.exists() and demo_before.exists():
+    demo_steal_after = out_dir / "demo_voice_steal_after.wav"
+    demo_steal_before = out_dir / "demo_voice_steal_before.wav"
+    if demo_steal_after.exists() and demo_steal_before.exists():
+        spectrum_pair_png(
+            demo_steal_before,
+            demo_steal_after,
+            out_dir / "spectrum_before_voice_steal.png",
+            out_dir / "spectrum_after_voice_steal.png",
+            before_title="Voice steal (before, PR #217 hard retrigger)",
+            after_title="Voice steal (after, oldest voice + fade tail)",
+        )
+        waveform_png(
+            demo_steal_before,
+            out_dir / "waveform_before_voice_steal.png",
+            "Voice steal overload (before, PR #217)",
+        )
+        waveform_png(
+            demo_steal_after,
+            out_dir / "waveform_after_voice_steal.png",
+            "Voice steal overload (after, micro-fade tail)",
+        )
+    elif demo_hat.exists() and demo_before.exists():
         spectrum_pair_png(
             demo_before,
             demo_hat,

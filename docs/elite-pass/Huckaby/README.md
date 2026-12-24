@@ -41,9 +41,26 @@ python3 scripts/huckaby_elite_pass_plots.py
 
 Artifacts: `metrics.json`, `metrics_compare.png`, spectrum PNGs, `demo_trap_hat_roll_{before,after}.wav` (≤10 s, peak ≤ −0.5 dBFS).
 
+## Pass #3 (stacked on Pass #2 / PR #217)
+
+| Metric | Before (PR #217 hard steal) | After (fade-out + oldest voice) |
+|--------|-----------------------------|----------------------------------|
+| Voice steal level step (DC retrigger, dBFS) | **−4.4** | **−37.1** (~**33 dB** smoother) |
+| Repitch alias (rel dBFS) | −20.1 | −20.1 (unchanged) |
+| CPU median µs/block @ 48 kHz | 3 | 2 |
+
+**Weakest area fixed:** polyphony voice steal discontinuity (always stealing slot 0 with hard retrigger).
+
+**Fix:** defer retrigger until a ~3 ms sinusoidal fade-out completes on the stolen voice; when the pool is full, steal the **oldest** voice by generation counter (not fixed index 0).
+
+`before-pass3` metrics come from **`cursor/huckaby-elite-pass-2-sound-86aa` (PR #217)** via:
+
+`bash scripts/huckaby_elite_pass_capture_pass2_before.sh docs/elite-pass/Huckaby`
+
 ## Claims
 
 - Timing (pass #1): **measured**.
 - Sound / repitch (pass #2): **measured** (see `metrics.json` merged by plots script).
+- Voice steal (pass #3): **measured** (continuous DC steal harness; not DAW poly stress).
 - Musicality of factory MIDI banks: **inferred** from pattern rules in `MidiPatternLibrary.cpp`; not human A/B judged.
 - DAW manual testing: **not performed** (offline harness only).

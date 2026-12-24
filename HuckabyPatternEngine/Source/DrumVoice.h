@@ -21,10 +21,134 @@ public:
             hostSampleRate = sampleRate;
             attackSampleCount = juce::jlimit(8, 256, static_cast<int>(sampleRate * 0.002));
             releaseSampleCount = juce::jlimit(4, 128, static_cast<int>(sampleRate * 0.00075));
+            stealFadeSampleCount = juce::jlimit(32, 192, static_cast<int>(sampleRate * 0.003));
         }
     }
 
     void trigger(std::shared_ptr<SampleData> sampleToPlay, float gain) noexcept
+    {
+        if (sampleToPlay == nullptr || sampleToPlay->lengthInSamples < 2)
+        {
+            isPlaying = false;
+            activeSample.reset();
+            pendingSample.reset();
+            stealOutFadeSamplesRemaining = 0;
+            return;
+        }
+
+        if (isPlaying && activeSample != nullptr)
+        {
+            pendingSample = std::move(sampleToPlay);
+            pendingGain = gain;
+            stealOutFadeSamplesRemaining = stealFadeSampleCount;
+            return;
+        }
+
+        startVoicePlayback(std::move(sampleToPlay), gain);
+    }
+
+    void renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
+                         int startSample,
+                         int numSamples,
+                         double blockHostSampleRate) noexcept
+    {
+        if ((!isPlaying || activeSample == nullptr) && stealOutFadeSamplesRemaining <= 0
+            && pendingSample == nullptr)
+            return;
+
+        if (blockHostSampleRate > 0.0 && std::abs(blockHostSampleRate - hostSampleRate) > 1.0e-6)
+            setHostSampleRate(blockHostSampleRate);
+
+        int bufferLength = activeSample != nullptr ? activeSample->lengthInSamples : 0;
+        const juce::AudioBuffer<float>* mainBuffer = activeSample != nullptr ? &activeSample->buffer : nullptr;
+        const int numChannels = juce::jmin(
+            outputBuffer.getNumChannels(),
+            activeSample != nullptr ? activeSample->buffer.getNumChannels() : 1);
+        const double phaseIncrement = repitchFactor;
+
+        for (int i = 0; i < numSamples; ++i)
+        {
+            bool mainAlive = isPlaying && activeSample != nullptr;
+            mainBuffer = activeSample != nullptr ? &activeSample->buffer : nullptr;
+            bufferLength = activeSample != nullptr ? activeSample->lengthInSamples : 0;
+
+            int currentIntPos = 0;
+            double alpha = 0.0;
+            if (mainAlive)
+            {
+                currentIntPos = static_cast<int>(playbackPosition);
+                if (currentIntPos >= bufferLength - 1)
+                {
+                    isPlaying = false;
+                    activeSample.reset();
+                    mainAlive = false;
+                }
+                else
+                {
+                    alpha = playbackPosition - static_cast<double>(currentIntPos);
+                    if (usePreAntiAlias && mainBuffer != nullptr)
+                        ensureFilteredThroughAllChannels(*mainBuffer, numChannels, bufferLength, currentIntPos + 2);
+                }
+            }
+
+            float stealEnv = 1.0f;
+            if (stealOutFadeSamplesRemaining > 0)
+            {
+                const float fadeT = static_cast<float>(stealOutFadeSamplesRemaining)
+                                    / static_cast<float>(juce::jmax(1, stealFadeSampleCount));
+                stealEnv = std::sin(juce::MathConstants<float>::halfPi * juce::jlimit(0.0f, 1.0f, fadeT));
+                --stealOutFadeSamplesRemaining;
+                if (stealOutFadeSamplesRemaining <= 0 && pendingSample != nullptr)
+                {
+                    auto next = std::move(pendingSample);
+                    const float nextGain = pendingGain;
+                    pendingSample.reset();
+                    startVoicePlayback(std::move(next), nextGain);
+                    mainAlive = isPlaying && activeSample != nullptr;
+                    mainBuffer = activeSample != nullptr ? &activeSample->buffer : nullptr;
+                    bufferLength = activeSample != nullptr ? activeSample->lengthInSamples : 0;
+                    if (mainAlive)
+                    {
+                        currentIntPos = 0;
+                        alpha = 0.0;
+                    }
+                }
+            }
+
+            for (int ch = 0; ch < numChannels; ++ch)
+            {
+                float out = 0.0f;
+                if (mainAlive && mainBuffer != nullptr && currentIntPos < bufferLength - 1)
+                {
+                    const float* channelData = mainBuffer->getReadPointer(ch);
+                    const float interpolated = usePreAntiAlias
+                                                   ? catmullRomFilteredAt(ch, currentIntPos, alpha)
+                                                   : catmullRomAt(channelData, bufferLength, currentIntPos, alpha);
+                    const float env = attackGainForSample() * releaseGainForPosition(currentIntPos, bufferLength);
+                    out = interpolated * velocityGain * env * stealEnv;
+                }
+
+                outputBuffer.addSample(ch, startSample + i, out);
+            }
+
+            if (attackSamplesRemaining > 0)
+                --attackSamplesRemaining;
+
+            if (mainAlive && currentIntPos < bufferLength - 1)
+                playbackPosition += phaseIncrement;
+        }
+    }
+
+    bool isActive() const noexcept
+    {
+        return isPlaying || stealOutFadeSamplesRemaining > 0 || pendingSample != nullptr;
+    }
+
+private:
+    static constexpr int kFirLen = 191;
+    static constexpr int kFilterRingSize = 64;
+
+    void startVoicePlayback(std::shared_ptr<SampleData> sampleToPlay, float gain) noexcept
     {
         activeSample = std::move(sampleToPlay);
         playbackPosition = 0.0;
@@ -50,62 +174,6 @@ public:
             }
         }
     }
-
-    void renderNextBlock(juce::AudioBuffer<float>& outputBuffer,
-                         int startSample,
-                         int numSamples,
-                         double blockHostSampleRate) noexcept
-    {
-        if (!isPlaying || activeSample == nullptr)
-            return;
-
-        if (blockHostSampleRate > 0.0 && std::abs(blockHostSampleRate - hostSampleRate) > 1.0e-6)
-            setHostSampleRate(blockHostSampleRate);
-
-        const int bufferLength = activeSample->lengthInSamples;
-        const auto& srcBuffer = activeSample->buffer;
-        const int numChannels = juce::jmin(outputBuffer.getNumChannels(), srcBuffer.getNumChannels());
-
-        const double phaseIncrement = repitchFactor;
-
-        for (int i = 0; i < numSamples; ++i)
-        {
-            const int currentIntPos = static_cast<int>(playbackPosition);
-            if (currentIntPos >= bufferLength - 1)
-            {
-                isPlaying = false;
-                activeSample.reset();
-                break;
-            }
-
-            const double alpha = playbackPosition - static_cast<double>(currentIntPos);
-
-            if (usePreAntiAlias)
-                ensureFilteredThroughAllChannels(srcBuffer, numChannels, bufferLength, currentIntPos + 2);
-
-            for (int ch = 0; ch < numChannels; ++ch)
-            {
-                const float* channelData = srcBuffer.getReadPointer(ch);
-                const float interpolated = usePreAntiAlias
-                                               ? catmullRomFilteredAt(ch, currentIntPos, alpha)
-                                               : catmullRomAt(channelData, bufferLength, currentIntPos, alpha);
-
-                const float env = attackGainForSample() * releaseGainForPosition(currentIntPos, bufferLength);
-                outputBuffer.addSample(ch, startSample + i, interpolated * velocityGain * env);
-            }
-
-            if (attackSamplesRemaining > 0)
-                --attackSamplesRemaining;
-
-            playbackPosition += phaseIncrement;
-        }
-    }
-
-    bool isActive() const noexcept { return isPlaying; }
-
-private:
-    static constexpr int kFirLen = 191;
-    static constexpr int kFilterRingSize = 64;
 
     static double besselI0(double x) noexcept
     {
@@ -259,6 +327,10 @@ private:
     int attackSampleCount { 96 };
     int attackSamplesRemaining { 0 };
     int releaseSampleCount { 36 };
+    int stealFadeSampleCount { 72 };
+    int stealOutFadeSamplesRemaining { 0 };
+    float pendingGain { 1.0f };
+    std::shared_ptr<SampleData> pendingSample;
     int lastFilteredSourceIndex { -1 };
     std::array<float, kFirLen> firTaps {};
     std::array<std::array<float, kFirLen>, 2> firDelay {};
