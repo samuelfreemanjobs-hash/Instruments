@@ -170,6 +170,7 @@ void SynthEngine::setParams (const RuntimeParams& p) noexcept
     smNoise_.setTargetValue (p.dcoNoise);
     smVcfDrive_.setTargetValue (p.vcfDrive);
     hpfMixTarget_ = params_.hpfMode > 0 ? 1.0f : 0.0f;
+    chorus_.setMeasurementLegacy (params_.measurementLegacyChorus);
     if (params_.hpfMode > 0)
         hpfActiveMode_ = params_.hpfMode;
     if (params_.measurementLegacyHpfCoeffSnap)

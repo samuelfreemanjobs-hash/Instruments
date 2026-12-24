@@ -101,6 +101,8 @@ struct RuntimeParams
     bool measurementLegacySlowVcfSmooth = false;
     /** @deprecated Alias for measurementLegacyVcfCoeffSnap in elite harness only. */
     bool measurementLegacyFastVcfSmooth = false;
+    /** Elite A/B: #218 BBD chorus (fixed 0.14/0.06 coeffs, shared dual-tap wet state). */
+    bool measurementLegacyChorus = false;
 };
 
 class SynthEngine
