@@ -28,31 +28,113 @@ public:
         phaseInc_ = hz / static_cast<float> (sampleRate_);
     }
 
-    void setAntialias2x (bool enabled) noexcept
+    /** Soft boost toward 2× polyBLEP when stacking detuned unison voices (0–0.55). */
+    void setUnisonOversampleBias (float bias) noexcept
     {
-        antialias2x_ = enabled;
+        unisonOversampleBias_ = std::clamp (bias, 0.0f, 0.55f);
     }
 
-    /** Pass #4 / PR #224 oscillator rate (single-step polyBLEP only). */
+    /** PR #224 / pass #4 baseline: single-rate polyBLEP only. */
     float pass4Process (Waveform wave, float pulseWidth) noexcept
     {
         return processSingleStep (wave, pulseWidth);
     }
 
+    /** Production: pitch-aware band-limiting (Fourier saw / 2× polyBLEP for other shapes). */
     float process (Waveform wave, float pulseWidth) noexcept
     {
-        if (! antialias2x_)
+        const float blend = oversampleBlendAmount (wave);
+        if (blend <= 1.0e-5f)
             return processSingleStep (wave, pulseWidth);
 
-        const float savedInc = phaseInc_;
-        phaseInc_ = savedInc * 0.5f;
-        float acc = processSingleStep (wave, pulseWidth);
-        acc += processSingleStep (wave, pulseWidth);
-        phaseInc_ = savedInc;
-        return acc * 0.5f;
+        const auto bandlimitedStep = [&]() -> float
+        {
+            if (wave == Waveform::saw)
+                return processBandlimitedSaw();
+            return processOversampledN (wave, pulseWidth, 2);
+        };
+
+        if (blend >= 1.0f - 1.0e-5f)
+            return bandlimitedStep();
+
+        const double savedPhase = phase_;
+        const float savedIntegrator = integrator_;
+        const float single = processSingleStep (wave, pulseWidth);
+        phase_ = savedPhase;
+        integrator_ = savedIntegrator;
+        const float limited = bandlimitedStep();
+        return single * (1.0f - blend) + limited * blend;
     }
 
 private:
+    static bool isDiscontinuous (Waveform wave) noexcept
+    {
+        return wave == Waveform::saw || wave == Waveform::square || wave == Waveform::pulse;
+    }
+
+    float oversampleBlendAmount (Waveform wave) const noexcept
+    {
+        if (! isDiscontinuous (wave))
+        {
+            const float pitchInc = phaseInc_;
+            constexpr float kLoTri = 0.018f;
+            constexpr float kHiTri = 0.055f;
+            if (pitchInc <= kLoTri)
+                return 0.0f;
+            if (pitchInc >= kHiTri)
+                return 1.0f;
+            const float t = (pitchInc - kLoTri) / (kHiTri - kLoTri);
+            return t * t * (3.0f - 2.0f * t);
+        }
+
+        const float pitchInc = phaseInc_ + unisonOversampleBias_ * 0.0045f;
+        constexpr float kLo = 0.0018f;
+        constexpr float kHi = 0.0115f;
+        if (pitchInc <= kLo)
+            return 0.0f;
+        if (pitchInc >= kHi)
+            return 1.0f;
+        const float t = (pitchInc - kLo) / (kHi - kLo);
+        return t * t * (3.0f - 2.0f * t);
+    }
+
+    float processBandlimitedSaw() noexcept
+    {
+        const double f0 = std::max (1.0, phaseInc_ * sampleRate_);
+        const int hMax = std::clamp (static_cast<int> (0.46 * sampleRate_ / f0), 1, 28);
+        const double angle = phase_ * 6.283185307179586;
+        const double sa = std::sin (angle);
+        const double ca = std::cos (angle);
+        double sum = sa;
+        double sh = sa;
+        double ch = ca;
+        for (int h = 2; h <= hMax; ++h)
+        {
+            const double nsh = sh * ca + ch * sa;
+            const double nch = ch * ca - sh * sa;
+            sh = nsh;
+            ch = nch;
+            sum += sh / static_cast<double> (h);
+        }
+
+        phase_ += phaseInc_;
+        if (phase_ >= 1.0)
+            phase_ -= 1.0;
+
+        return static_cast<float> (sum * (2.0 / 3.141592653589793));
+    }
+
+    float processOversampledN (Waveform wave, float pulseWidth, int factor) noexcept
+    {
+        const float savedInc = phaseInc_;
+        phaseInc_ = savedInc / static_cast<float> (factor);
+        float acc = 0.0f;
+        for (int k = 0; k < factor; ++k)
+            acc += processSingleStep (wave, pulseWidth);
+        phaseInc_ = savedInc;
+        return acc / static_cast<float> (factor);
+    }
+
     float processSingleStep (Waveform wave, float pulseWidth) noexcept
     {
         pulseWidth = std::clamp (pulseWidth, 0.05f, 0.95f);
@@ -122,7 +204,7 @@ private:
     double phase_ = 0.0;
     float phaseInc_ = 0.0f;
     float integrator_ = 0.0f;
-    bool antialias2x_ = false;
+    float unisonOversampleBias_ = 0.0f;
 };
 
 } // namespace pluggva::dsp

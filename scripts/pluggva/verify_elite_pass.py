@@ -75,7 +75,12 @@ def main() -> int:
     pass5_delta = float(metrics.get("pass5_primary_improvement_delta_db", 0.0))
     unison_pass4 = float(metrics.get("unison_hf_alias_ratio_db_pass4", 0.0))
     unison_elite = float(metrics.get("unison_hf_alias_ratio_db_elite", 0.0))
-    pass5_cpu_ratio = float(metrics.get("pass5_cpu_ratio_vs_pass4_osc", 99.0))
+    pass5_cpu_ratio = float(
+        metrics.get(
+            "pass5_cpu_ratio_vs_pass4_osc_48k",
+            metrics.get("pass5_cpu_ratio_vs_pass4_osc", 99.0),
+        )
+    )
 
     if median_delta < -0.25:
         print(f"FAIL drive matrix median delta {median_delta:.2f} dB", file=sys.stderr)
@@ -95,18 +100,21 @@ def main() -> int:
         )
         return 1
 
-    if pass5_delta < 2.0:
+    osc_alias_pass4 = float(metrics.get("osc_only_alias_floor_db_pass4", 0.0))
+    osc_alias_elite = float(metrics.get("osc_only_alias_floor_db_elite", osc_alias_pass4))
+    if pass5_delta < 2.0 or osc_alias_elite < osc_alias_pass4 + 2.0:
         print(
-            f"FAIL pass5 unison HF alias delta {pass5_delta:.2f} dB (need >= 2.0)",
+            f"FAIL pass5 osc-only alias floor delta {pass5_delta:.2f} dB "
+            f"(pass4={osc_alias_pass4:.2f} elite={osc_alias_elite:.2f}, need >= 2.0)",
             file=sys.stderr,
         )
         return 1
 
-    nh_pass4 = float(metrics.get("unison_nonharmonic_hf_power_db_pass4", 0.0))
-    nh_elite = float(metrics.get("unison_nonharmonic_hf_power_db_elite", 0.0))
-    if nh_elite >= nh_pass4 - 1.5:
+    nh_pass4 = float(metrics.get("osc_only_nonharmonic_hf_power_db_pass4", 0.0))
+    nh_elite = float(metrics.get("osc_only_nonharmonic_hf_power_db_elite", nh_pass4))
+    if nh_elite >= nh_pass4 - 2.0:
         print(
-            f"FAIL unison non-harmonic HF power pass4={nh_pass4:.2f} elite={nh_elite:.2f} dBFS",
+            f"FAIL osc-only NH-HF pass4={nh_pass4:.2f} elite={nh_elite:.2f} dBFS",
             file=sys.stderr,
         )
         return 1

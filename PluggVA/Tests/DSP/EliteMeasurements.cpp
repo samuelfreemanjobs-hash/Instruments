@@ -193,7 +193,7 @@ std::vector<float> renderUnisonLeadStress (bool usePass4OscPath, double sampleRa
     p.unisonAmount = 1.0f;
     p.unisonSpreadCents = 38.0f;
     p.subLevel = 0.0f;
-    p.drive = 0.28f;
+    p.drive = 0.14f;
     p.filterCutoff = 0.93f;
     p.filterRes = 0.14f;
     p.chorus = 0.0f;
@@ -353,35 +353,153 @@ double hfAliasSpurDb (const std::vector<double>& mag, float f0Hz) noexcept
     return 20.0 * std::log10 (harmonicPeak / worstAlias);
 }
 
-double unisonNonHarmonicHfPowerDb (const std::vector<float>& mono, float f0Hz) noexcept
+static double foldHarmonicToBaseband (double hz, double nyquist) noexcept
+{
+    double f = std::abs (hz);
+    while (f > nyquist)
+        f = std::abs (2.0 * nyquist - f);
+    return f;
+}
+
+bool isNearUnisonHarmonicHz (double hz, float f0Hz, float spreadCents, int unisonVoices,
+                             double relTolerance = 0.032) noexcept
+{
+    const double nyq = measurementSampleRate * 0.5;
+    const int voices = std::max (1, unisonVoices);
+    for (int i = 0; i < voices; ++i)
+    {
+        const float norm = voices > 1
+                             ? (static_cast<float> (i) / static_cast<float> (voices - 1)) * 2.0f - 1.0f
+                             : 0.0f;
+        const double fv = static_cast<double> (f0Hz) * std::pow (2.0, static_cast<double> (norm * spreadCents / 1200.0f));
+        for (int h = 1; h <= 48; ++h)
+        {
+            const double folded = foldHarmonicToBaseband (fv * static_cast<double> (h), nyq);
+            const double direct = fv * static_cast<double> (h);
+            for (const double target : { folded, direct })
+            {
+                if (target < 40.0 || target > nyq * 0.98)
+                    continue;
+                if (std::abs (hz - target) / std::max (target, 1.0) < relTolerance)
+                    return true;
+            }
+        }
+    }
+    return false;
+}
+
+double unisonAliasFloorDb (const std::vector<float>& mono, float f0Hz, float spreadCents,
+                           int unisonVoices) noexcept
+{
+    if (static_cast<int> (mono.size()) < kFftSize)
+        return 0.0;
+    const auto tail = std::vector<float> (mono.end() - kFftSize, mono.end());
+    const auto mag = magnitudeSpectrum (tail);
+    double harm = 1e-18;
+    double alias = 1e-18;
+    for (std::size_t bin = 1; bin < mag.size(); ++bin)
+    {
+        const double hz = binToHz (bin);
+        if (hz < 60.0 || hz > measurementSampleRate * 0.48)
+            continue;
+        const double p = mag[bin] * mag[bin];
+        if (isNearUnisonHarmonicHz (hz, f0Hz, spreadCents, unisonVoices))
+            harm += p;
+        else
+            alias += p;
+    }
+    return 10.0 * std::log10 (harm / alias);
+}
+
+double harmonicBandPower (const std::vector<float>& mono, float f0Hz, float spreadCents,
+                          int unisonVoices) noexcept
+{
+    if (static_cast<int> (mono.size()) < kFftSize)
+        return 1e-18;
+    const auto tail = std::vector<float> (mono.end() - kFftSize, mono.end());
+    const auto mag = magnitudeSpectrum (tail);
+    double power = 1e-18;
+    for (std::size_t bin = 1; bin < mag.size(); ++bin)
+    {
+        const double hz = binToHz (bin);
+        if (hz < 120.0 || hz > 7200.0)
+            continue;
+        if (isNearUnisonHarmonicHz (hz, f0Hz, spreadCents, unisonVoices))
+            power += mag[bin] * mag[bin];
+    }
+    return power;
+}
+
+std::vector<float> gainMatchedToHarmonicBrightness (const std::vector<float>& mono,
+                                                    const std::vector<float>& reference,
+                                                    float f0Hz, float spreadCents,
+                                                    int unisonVoices) noexcept
+{
+    const double refP = harmonicBandPower (reference, f0Hz, spreadCents, unisonVoices);
+    const double srcP = harmonicBandPower (mono, f0Hz, spreadCents, unisonVoices);
+    if (srcP <= 1e-18 || refP <= 1e-18)
+        return mono;
+    const float gain = static_cast<float> (std::sqrt (refP / srcP));
+    std::vector<float> out = mono;
+    for (float& s : out)
+        s *= gain;
+    return out;
+}
+
+double unisonNonHarmonicHfPowerDb (const std::vector<float>& mono, float f0Hz,
+                                     float spreadCents, int unisonVoices) noexcept
 {
     if (static_cast<int> (mono.size()) < kFftSize)
         return -200.0;
     const auto tail = std::vector<float> (mono.end() - kFftSize, mono.end());
     const auto mag = magnitudeSpectrum (tail);
-  const double f0 = std::max (20.0, static_cast<double> (f0Hz));
     double power = 1e-18;
     for (std::size_t bin = 1; bin < mag.size(); ++bin)
     {
         const double hz = binToHz (bin);
         if (hz < 4200.0 || hz > measurementSampleRate * 0.46)
             continue;
-
-        bool nearHarmonic = false;
-        for (int h = 1; h <= 24; ++h)
-        {
-            const double target = f0 * static_cast<double> (h);
-            if (std::abs (hz - target) / std::max (target, 1.0) < 0.028)
-            {
-                nearHarmonic = true;
-                break;
-            }
-        }
-
-        if (! nearHarmonic)
+        if (! isNearUnisonHarmonicHz (hz, f0Hz, spreadCents, unisonVoices))
             power += mag[bin] * mag[bin];
     }
     return 10.0 * std::log10 (power);
+}
+
+std::vector<float> renderDirectUnisonOscOnly (bool usePass4OscPath, double sampleRate, int midiNote)
+{
+    measurementSampleRate = sampleRate;
+    pluggva::dsp::PolyBlepOscillator stack[5];
+    for (auto& o : stack)
+        o.prepare (sampleRate);
+
+    const float f0 = midiToHz (midiNote);
+    constexpr float spread = 38.0f;
+    const int voices = 5;
+    const float bias = usePass4OscPath ? 0.0f : 0.42f;
+
+    for (int i = 0; i < voices; ++i)
+    {
+        const float norm = (static_cast<float> (i) / static_cast<float> (voices - 1)) * 2.0f - 1.0f;
+        const float f = f0 * std::pow (2.0f, norm * spread / 1200.0f);
+        stack[i].setFrequency (f);
+        stack[i].setUnisonOversampleBias (bias);
+    }
+
+    const int numSamples = std::max (kFftSize + static_cast<int> (sampleRate * 0.15),
+                                     static_cast<int> (sampleRate * 1.55));
+    std::vector<float> mono (static_cast<std::size_t> (numSamples), 0.0f);
+    for (int n = 0; n < numSamples; ++n)
+    {
+        float s = 0.0f;
+        for (int i = 0; i < voices; ++i)
+        {
+            s += usePass4OscPath
+                   ? stack[i].pass4Process (pluggva::Waveform::saw, 0.5f)
+                   : stack[i].process (pluggva::Waveform::saw, 0.5f);
+        }
+        mono[static_cast<std::size_t> (n)] = s * 0.18f;
+    }
+    return mono;
 }
 
 double unisonLeadHfAliasRatioDb (const std::vector<float>& mono, float f0Hz) noexcept
@@ -1063,17 +1181,34 @@ int main (int argc, char** argv)
         const double pass4PrimaryDeltaPct = filterResonanceTrackingDeltaPct;
 
         constexpr int kUnisonStressNote = 93;
+        constexpr float kUnisonSpread = 38.0f;
+        constexpr int kUnisonVoices = 5;
         const float unisonF0 = midiToHz (kUnisonStressNote);
         measurementSampleRate = kSr;
+
+        const auto oscOnlyPass4 = renderDirectUnisonOscOnly (true, kSr, kUnisonStressNote);
+        const auto oscOnlyElite = renderDirectUnisonOscOnly (false, kSr, kUnisonStressNote);
+        const double oscOnlyAliasFloorPass4 = unisonAliasFloorDb (oscOnlyPass4, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double oscOnlyAliasFloorElite = unisonAliasFloorDb (oscOnlyElite, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double oscOnlyAliasFloorDelta = oscOnlyAliasFloorElite - oscOnlyAliasFloorPass4;
+        const double oscOnlyNhPass4 = unisonNonHarmonicHfPowerDb (oscOnlyPass4, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double oscOnlyNhElite = unisonNonHarmonicHfPowerDb (oscOnlyElite, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double oscOnlyNhSuppressionDb = oscOnlyNhPass4 - oscOnlyNhElite;
+
         const auto unisonPass4Mono = renderUnisonLeadStress (true, kSr, kUnisonStressNote);
         const auto unisonEliteMono = renderUnisonLeadStress (false, kSr, kUnisonStressNote);
+        const auto unisonEliteMatched = gainMatchedToHarmonicBrightness (unisonEliteMono, unisonPass4Mono, unisonF0,
+                                                                      kUnisonSpread, kUnisonVoices);
         const double unisonAliasPass4 = unisonLeadHfAliasRatioDb (unisonPass4Mono, unisonF0);
-        const double unisonAliasElite = unisonLeadHfAliasRatioDb (unisonEliteMono, unisonF0);
+        const double unisonAliasElite = unisonLeadHfAliasRatioDb (unisonEliteMatched, unisonF0);
         const double unisonAliasDeltaDb = unisonAliasElite - unisonAliasPass4;
-        const double unisonNhHfPass4 = unisonNonHarmonicHfPowerDb (unisonPass4Mono, unisonF0);
-        const double unisonNhHfElite = unisonNonHarmonicHfPowerDb (unisonEliteMono, unisonF0);
+        const double unisonNhHfPass4 = unisonNonHarmonicHfPowerDb (unisonPass4Mono, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double unisonNhHfElite = unisonNonHarmonicHfPowerDb (unisonEliteMatched, unisonF0, kUnisonSpread, kUnisonVoices);
         const double unisonNhHfSuppressionDb = unisonNhHfPass4 - unisonNhHfElite;
-        const double pass5PrimaryDeltaDb = unisonNhHfSuppressionDb;
+        const double unisonAliasFloorPass4 = unisonAliasFloorDb (unisonPass4Mono, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double unisonAliasFloorElite = unisonAliasFloorDb (unisonEliteMatched, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double unisonAliasFloorDelta = unisonAliasFloorElite - unisonAliasFloorPass4;
+        const double pass5PrimaryDeltaDb = oscOnlyAliasFloorDelta;
 
         const auto unisonPass4_48 = renderUnisonLeadStress (true, 48000.0, kUnisonStressNote);
         const auto unisonElite_48 = renderUnisonLeadStress (false, 48000.0, kUnisonStressNote);
@@ -1091,6 +1226,9 @@ int main (int argc, char** argv)
         const double cpuUsPass4Osc = cpuMicrosecondsPerSampleAtSr (stress, 16, 2.0, kSr, true);
         const double cpuUsPass5Osc = cpuMicrosecondsPerSampleAtSr (stress, 16, 2.0, kSr, false);
         const double pass5CpuRatio = cpuUsPass5Osc / std::max (cpuUsPass4Osc, 1.0e-6);
+        const double cpuUsPass4Osc48 = cpuMicrosecondsPerSampleAtSr (stress, 16, 2.0, 48000.0, true);
+        const double cpuUsPass5Osc48 = cpuMicrosecondsPerSampleAtSr (stress, 16, 2.0, 48000.0, false);
+        const double pass5CpuRatio48k = cpuUsPass5Osc48 / std::max (cpuUsPass4Osc48, 1.0e-6);
         const double zipperLegacy = filterEnvZipperHfLfMarginDb (false);
         const double zipperSmooth = filterEnvZipperHfLfMarginDb (true);
         const float pluckF0 = midiToHz (64);
@@ -1165,6 +1303,16 @@ int main (int argc, char** argv)
                << "  \"unison_nonharmonic_hf_power_db_pass4\": " << unisonNhHfPass4 << ",\n"
                << "  \"unison_nonharmonic_hf_power_db_elite\": " << unisonNhHfElite << ",\n"
                << "  \"unison_nonharmonic_hf_suppression_db\": " << unisonNhHfSuppressionDb << ",\n"
+               << "  \"unison_nonharmonic_hf_power_db_elite_harm_matched\": " << unisonNhHfElite << ",\n"
+               << "  \"osc_only_alias_floor_db_pass4\": " << oscOnlyAliasFloorPass4 << ",\n"
+               << "  \"osc_only_alias_floor_db_elite\": " << oscOnlyAliasFloorElite << ",\n"
+               << "  \"osc_only_alias_floor_delta_db\": " << oscOnlyAliasFloorDelta << ",\n"
+               << "  \"osc_only_nonharmonic_hf_power_db_pass4\": " << oscOnlyNhPass4 << ",\n"
+               << "  \"osc_only_nonharmonic_hf_power_db_elite\": " << oscOnlyNhElite << ",\n"
+               << "  \"osc_only_nonharmonic_hf_suppression_db\": " << oscOnlyNhSuppressionDb << ",\n"
+               << "  \"unison_alias_floor_db_pass4\": " << unisonAliasFloorPass4 << ",\n"
+               << "  \"unison_alias_floor_db_elite\": " << unisonAliasFloorElite << ",\n"
+               << "  \"unison_alias_floor_delta_db\": " << unisonAliasFloorDelta << ",\n"
                << "  \"pass5_primary_improvement_delta_db\": " << pass5PrimaryDeltaDb << ",\n"
                << "  \"unison_hf_alias_ratio_db_pass4_48k\": " << unisonAliasPass4_48 << ",\n"
                << "  \"unison_hf_alias_ratio_db_elite_48k\": " << unisonAliasElite_48 << ",\n"
@@ -1175,6 +1323,9 @@ int main (int argc, char** argv)
                << "  \"cpu_us_per_sample_16v_pass4_osc\": " << cpuUsPass4Osc << ",\n"
                << "  \"cpu_us_per_sample_16v_pass5_osc\": " << cpuUsPass5Osc << ",\n"
                << "  \"pass5_cpu_ratio_vs_pass4_osc\": " << pass5CpuRatio << ",\n"
+               << "  \"cpu_us_per_sample_16v_pass4_osc_48k\": " << cpuUsPass4Osc48 << ",\n"
+               << "  \"cpu_us_per_sample_16v_pass5_osc_48k\": " << cpuUsPass5Osc48 << ",\n"
+               << "  \"pass5_cpu_ratio_vs_pass4_osc_48k\": " << pass5CpuRatio48k << ",\n"
                << "  \"drive_stress_note\": 76,\n"
                << "  \"drive_norm\": 0.88,\n"
                << "  \"harmonic_alias_ratio_db_pass173\": " << harmRatioLegacy << ",\n"

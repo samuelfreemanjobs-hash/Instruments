@@ -140,12 +140,12 @@ def main() -> None:
             "spectrum_unison_lead_before_after.png",
             ELITE_DIR / "demo_before_unison_lead_pass4_mono.wav",
             ELITE_DIR / "demo_after_unison_lead_pass5_os_mono.wav",
-            "Before (pass #4 / PR #224, no unison HF guard)",
-            "After (pass #5 pitch-aware unison HF guard)",
-            "Plugg VA — G6 supersaw lead (5-voice, spread 38¢)",
-            "unison_nonharmonic_hf_power_db_pass4",
-            "unison_nonharmonic_hf_power_db_elite",
-            "NH HF band power (lower elite better)",
+            "Before (pass #4 / PR #224 single-rate polyBLEP)",
+            "After (pass #5 band-limited saw + unison bias)",
+            "Plugg VA — D#6 supersaw lead (5-voice, spread 38¢)",
+            "unison_hf_alias_ratio_db_pass4",
+            "unison_hf_alias_ratio_db_elite",
+            "HF alias ratio (higher elite better)",
             (400, 20000),
         ),
         (
@@ -257,8 +257,8 @@ def main() -> None:
                 txt = f"{metric_label}: delta {metrics['filter_env_zipper_hf_band_delta_db']:.1f} dB HF (smoothed lower)"
             elif "unison_lead" in fname and "pass5_primary_improvement_delta_db" in metrics:
                 txt = (
-                    f"{metric_label}: {metrics[key_b]:.1f} -> {metrics[key_a]:.1f} dBFS; "
-                    f"pass5 NH-HF suppression {metrics['pass5_primary_improvement_delta_db']:.1f} dB"
+                    f"{metric_label}: {metrics[key_b]:.1f} -> {metrics[key_a]:.1f} dB; "
+                    f"osc-only alias floor +{metrics['pass5_primary_improvement_delta_db']:.1f} dB"
                 )
             else:
                 txt = f"{metric_label}: {metrics[key_b]:.1f} -> {metrics[key_a]:.1f}"
