@@ -16,4 +16,7 @@ std::vector<float> renderSnareLegacyFlatNoise (const TrapForgePreset& preset, do
 /** Pre–pass-3 kick (naive oscillators + legacy tanh OS) for elite before/after measurement. */
 std::vector<float> renderLayeredKickLegacy (const TrapForgePreset& preset, double sampleRate, float velocity = 1.0f);
 
+/** Pre–pass-4 808 (base-rate glide osc + legacy tanh OS) for elite before/after measurement. */
+std::vector<float> render808Legacy (const TrapForgePreset& preset, double sampleRate, float velocity = 1.0f);
+
 } // namespace trapforge
