@@ -8,6 +8,24 @@ namespace
 constexpr int kNumVoices = 1;
 constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
 
+/** Odd-harmonic triangle (Fourier) — alias-free when harmonic count respects Nyquist. */
+float bandLimitedTriangle(float phase01, float fundamentalHz, float sampleRate) noexcept
+{
+    const float f0 = juce::jmax(16.0f, fundamentalHz);
+    const int maxHarmonic =
+        juce::jmax(1, juce::jmin(63, static_cast<int>(0.41f * sampleRate / f0)));
+    const float x = phase01 * kTwoPi;
+    float sum = 0.0f;
+    for (int k = 1; k <= maxHarmonic; k += 2)
+    {
+        const float sign = ((k - 1) / 2) % 2 == 0 ? 1.0f : -1.0f;
+        const float kf = static_cast<float>(k);
+        sum += sign * std::sin(kf * x) / (kf * kf);
+    }
+    constexpr float kNorm = 8.0f / (juce::MathConstants<float>::pi * juce::MathConstants<float>::pi);
+    return juce::jlimit(-1.05f, 1.05f, sum * kNorm);
+}
+
 /** Odd-harmonic square (Gibbs rolloff) — alias-free for bass fundamentals at 48 kHz. */
 float bandLimitedOddSquare(float phase01, float fundamentalHz, float sampleRate) noexcept
 {
@@ -108,9 +126,11 @@ float MoogVoyagerAudioProcessor::SynthVoice::computeCutoffHz(const VoiceParams& 
     return juce::jlimit(20.0f, 20000.0f, params.filterCutoffHz * std::pow(2.0f, semis / 12.0f));
 }
 
-float MoogVoyagerAudioProcessor::SynthVoice::waveFromPhase(float phase01, float phaseIncrement,
-                                                           int waveIndex) noexcept
+float MoogVoyagerAudioProcessor::SynthVoice::waveFromPhaseOsc(int oscIndex, float phase01,
+                                                             float phaseIncrement, int waveIndex,
+                                                             float fundamentalHz) noexcept
 {
+    juce::ignoreUnused(oscIndex);
     const float dt = juce::jlimit(0.0f, 0.5f, phaseIncrement);
     switch (waveIndex)
     {
@@ -120,7 +140,7 @@ float MoogVoyagerAudioProcessor::SynthVoice::waveFromPhase(float phase01, float 
             return sq + polyBlep(phase01, dt) - polyBlep(std::fmod(phase01 + 0.5f, 1.0f), dt);
         }
         case 2:
-            return 1.0f - 4.0f * std::abs(phase01 - 0.5f);
+            return bandLimitedTriangle(phase01, fundamentalHz, static_cast<float>(getSampleRate()));
         case 3:
         {
             constexpr float kPulseWidth = 0.25f;
@@ -236,12 +256,17 @@ void MoogVoyagerAudioProcessor::SynthVoice::renderNextBlock(juce::AudioBuffer<fl
             oscInc[o] = hz / sr;
         }
 
+        float oscHz[3] {};
+        for (int o = 0; o < 3; ++o)
+            oscHz[o] = oscInc[o] * sr;
+
         const float phase0Before = phase[0];
         phase[0] += oscInc[0];
         if (phase[0] >= 1.0f)
             phase[0] -= 1.0f;
         const bool osc1Wrapped = phase[0] < phase0Before;
-        mixed += waveFromPhase(phase[0], oscInc[0], params.oscWave[0]) * params.oscLevel[0];
+        mixed += waveFromPhaseOsc(0, phase[0], oscInc[0], params.oscWave[0], oscHz[0])
+                 * params.oscLevel[0];
 
         for (int o = 1; o < 3; ++o)
         {
@@ -250,7 +275,8 @@ void MoogVoyagerAudioProcessor::SynthVoice::renderNextBlock(juce::AudioBuffer<fl
             phase[o] += oscInc[o];
             if (phase[o] >= 1.0f)
                 phase[o] -= 1.0f;
-            mixed += waveFromPhase(phase[o], oscInc[o], params.oscWave[o]) * params.oscLevel[o];
+            mixed += waveFromPhaseOsc(o, phase[o], oscInc[o], params.oscWave[o], oscHz[o])
+                     * params.oscLevel[o];
         }
         mixed += nextNoiseSample(params.noisePink) * params.noiseLevel;
 
@@ -277,7 +303,8 @@ void MoogVoyagerAudioProcessor::SynthVoice::renderNextBlock(juce::AudioBuffer<fl
         }
 
         const float mixerDrive = params.mixerDrive * params.stackMixerScale * (params.mixerOd ? 1.55f : 1.0f);
-        mixed = mixerSaturate(mixed, mixerDrive);
+        if (mixerDrive > 1.02f)
+            mixed = mixerSaturate(mixed, mixerDrive);
 
         const float filterEnv = filterAdsr.getNextSample();
         const float ampEnv = ampAdsr.getNextSample();

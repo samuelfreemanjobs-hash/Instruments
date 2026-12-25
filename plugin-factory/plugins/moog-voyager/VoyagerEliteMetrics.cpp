@@ -77,6 +77,12 @@ void initPulseOnly(MoogVoyagerAudioProcessor& proc)
     setChoiceIndex(proc.getApvts(), SynthParamIDs::osc1Wave, 3); // pulse
 }
 
+void initTriangleOnly(MoogVoyagerAudioProcessor& proc)
+{
+    initDrySaw(proc);
+    setChoiceIndex(proc.getApvts(), SynthParamIDs::osc1Wave, 2); // triangle
+}
+
 juce::AudioBuffer<float> renderHoldNote(MoogVoyagerAudioProcessor& proc, int midiNote, double durationSec,
                                         int noteOnOffsetSamples = 0)
 {
@@ -507,6 +513,11 @@ int main(int argc, char** argv)
     auto pulseBuf = renderHoldNote(proc, 76, 1.0);
     const float pulseAlias = aliasPeakDbfs(pulseBuf, fundamentalHzFromMidi(76));
 
+    initTriangleOnly(proc);
+    constexpr int kTriNote = 85;
+    auto triBuf = renderHoldNote(proc, kTriNote, 1.0);
+    const float triAlias = aliasPeakDbfs(triBuf, fundamentalHzFromMidi(kTriNote));
+
     const float clickDb = measureClickPeakDb(proc);
     const float filterPeak = measureFilterRunawayDb(proc);
     const float zipperDb = measureZipperDb(proc);
@@ -517,6 +528,7 @@ int main(int argc, char** argv)
     writeWav(outRoot.getChildFile("demo_saw.wav"), sawBuf);
     writeWav(outRoot.getChildFile("demo_sub.wav"), subBuf);
     writeWav(outRoot.getChildFile("demo_pulse.wav"), pulseBuf);
+    writeWav(outRoot.getChildFile("demo_triangle.wav"), triBuf);
     auto zipperBuf = renderCutoffZipperStress(proc);
     writeWav(outRoot.getChildFile("demo_zipper.wav"), zipperBuf);
     auto resZipperBuf = renderResonanceZipperStress(proc);
@@ -533,6 +545,7 @@ int main(int argc, char** argv)
     std::cout << "  \"sawAliasPeakDbfs\": " << sawAlias << ",\n";
     std::cout << "  \"subOscAliasPeakDbfs\": " << subAlias << ",\n";
     std::cout << "  \"pulseAliasPeakDbfs\": " << pulseAlias << ",\n";
+    std::cout << "  \"triangleAliasPeakDbfs\": " << triAlias << ",\n";
     std::cout << "  \"retriggerClickPeakDbfs\": " << clickDb << ",\n";
     std::cout << "  \"filterHighResPeakDbfs\": " << filterPeak << ",\n";
     std::cout << "  \"cutoffZipperDeltaDbfs\": " << zipperDb << ",\n";

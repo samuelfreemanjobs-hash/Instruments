@@ -2,6 +2,18 @@
 
 Commercial trap/phonk/drill focus: measurable DSP quality, not GUI.
 
+## Pass #4 (triangle OSC + unity mixer path)
+
+**OSC3 triangle alias + unity-drive mixer IM.** After pass #3, wide-open FFT on **triangle** (factory OSC3 default, MIDI 85) showed the loudest remaining oscillator spur (`triangleAliasPeakDbfs` **28.78 dBFS**) versus pulse (**18.36**) and saw (**6.56**). Root cause: **mixer tanh at nominal drive (1.0)** folding intermods on harmonic-rich waves, plus a naive triangle with no band-limiting under drive. **Linear mix when effective drive ≤ 1.02** and **Fourier band-limited triangle** cut the triangle spur by **~20.4 dB** (**28.78 → 8.37 dBFS**). Prior pass metrics unchanged within harness drift; CPU **0.82% → 0.94%** one-voice @ 48 kHz.
+
+Plots: `triangle_alias_compare.png` from `demo_triangle_before.wav` / `demo_triangle.wav`.
+
+```bash
+python3 docs/elite-pass/VVoyager/scripts/plot_triangle.py
+```
+
+Snapshots: [`metrics_pass4_before.json`](metrics_pass4_before.json) / [`metrics_pass4_after.json`](metrics_pass4_after.json).
+
 ## Pass #3 (filter scrape / resonance tracking)
 
 **Smoothed resonance + cutoff-aware Q.** High-Q filter scrapes (resonance parked high while cutoff steps per buffer) were the next measurable smoothness defect after cutoff zipper fix. ~18 ms resonance smoothing plus mild Q taper as cutoff approaches Nyquist reduced peak consecutive-sample Δ on the scrape stress by **~0.29 dBFS** (`filterScrapeZipperDeltaDbfs` −22.94 → −23.22). Band-limited sub (odd harmonics) for fundamentals below 360 Hz and legato filter-envelope continuity improve bass/phonk retriggers without raising high-res peak levels.
