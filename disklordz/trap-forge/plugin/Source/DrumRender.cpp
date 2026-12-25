@@ -226,7 +226,7 @@ std::vector<float> renderLayeredKick (const TrapForgePreset& p, double sr, float
     return mono;
 }
 
-std::vector<float> render808 (const TrapForgePreset& p, double sr, float velocity)
+std::vector<float> legacyRender808 (const TrapForgePreset& p, double sr, float velocity)
 {
     const float dur = 1.8f;
     const int n = static_cast<int> (std::ceil (dur * sr));
@@ -236,9 +236,11 @@ std::vector<float> render808 (const TrapForgePreset& p, double sr, float velocit
     const float target = f0 * std::pow (2.0f, p.glideSemi / 12.0f);
     float phase = 0.0f;
     float prevFreq = f0;
+    const float invSr = 1.0f / static_cast<float> (sr);
+    const float twoPiOverSr = (2.0f * juce::MathConstants<float>::pi) * invSr;
     for (int i = 0; i < n; ++i)
     {
-        const float t = static_cast<float> (i / sr);
+        const float t = static_cast<float> (i) * invSr;
         const float ae = adsr (t, p.ampAttack, p.ampDecay, p.ampSustain, p.ampRelease, dur * 0.95f);
         float freq = f0;
         if (glideT > 0.0f && std::abs (target - f0) > 0.01f)
@@ -247,11 +249,56 @@ std::vector<float> render808 (const TrapForgePreset& p, double sr, float velocit
             freq = f0 + (target - f0) * shaped;
         }
         const float instFreq = 0.5f * (freq + prevFreq);
-        phase += (2.0f * juce::MathConstants<float>::pi * instFreq) / static_cast<float> (sr);
+        phase += twoPiOverSr * instFreq;
         prevFreq = freq;
         mono[static_cast<std::size_t> (i)] = std::sin (phase) * ae * velocity;
     }
     applyTxAndNormalizePeak (mono, p);
+    return mono;
+}
+
+std::vector<float> render808 (const TrapForgePreset& p, double sr, float velocity)
+{
+    constexpr int kOs = 4;
+    const double srOs = sr * static_cast<double> (kOs);
+    const float dur = 1.8f;
+    const int n = static_cast<int> (std::ceil (dur * sr));
+    const int nOs = n * kOs;
+    std::vector<float> osMono (static_cast<std::size_t> (nOs), 0.0f);
+
+    const float f0 = p.rootHz;
+    const float glideT = p.glideMs / 1000.0f;
+    const float target = f0 * std::exp2 (p.glideSemi / 12.0f);
+    float phase = 0.0f;
+    float prevFreq = f0;
+    const float invSrOs = 1.0f / static_cast<float> (srOs);
+    const float twoPiOverSrOs = (2.0f * juce::MathConstants<float>::pi) * invSrOs;
+
+    for (int i = 0; i < nOs; ++i)
+    {
+        const float t = static_cast<float> (i) * invSrOs;
+        const float ae = adsr (t, p.ampAttack, p.ampDecay, p.ampSustain, p.ampRelease, dur * 0.95f);
+        float freq = f0;
+        if (glideT > 0.0f && std::abs (target - f0) > 0.01f)
+        {
+            const float shaped = glideShape (t, glideT, p.glideExponent);
+            freq = f0 + (target - f0) * shaped;
+        }
+        const float instFreq = 0.5f * (freq + prevFreq);
+        phase += twoPiOverSrOs * instFreq;
+        prevFreq = freq;
+        osMono[static_cast<std::size_t> (i)] = std::sin (phase) * ae * velocity;
+    }
+
+    std::vector<float> mono (static_cast<std::size_t> (n), 0.0f);
+    for (int i = 0; i < n; ++i)
+    {
+        const std::size_t b = static_cast<std::size_t> (i * kOs);
+        mono[static_cast<std::size_t> (i)] =
+            0.25f * (osMono[b] + osMono[b + 1] + osMono[b + 2] + osMono[b + 3]);
+    }
+
+    applyTxAndNormalizePeakInterpolatedOs (mono, p, 4);
     return mono;
 }
 
@@ -371,6 +418,11 @@ std::vector<float> renderSnare (const TrapForgePreset& p, double sr, float veloc
 std::vector<float> renderLayeredKickLegacy (const TrapForgePreset& p, double sr, float velocity)
 {
     return legacyLayeredKick (p, sr, velocity);
+}
+
+std::vector<float> render808Legacy (const TrapForgePreset& p, double sr, float velocity)
+{
+    return legacyRender808 (p, sr, velocity);
 }
 
 std::vector<float> renderSnareLegacyFlatNoise (const TrapForgePreset& p, double sr, float velocity)
