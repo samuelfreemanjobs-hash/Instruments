@@ -52,10 +52,10 @@ int main() {
   EXPECT(!closedHat.empty(), "closed hat should have samples");
   EXPECT(peak(closedHat) <= kCeilingLin + 1.0e-4f, "closed hat peak <= -0.5 dBFS export ceiling");
   const float hatStep = VoiceSpectralChecks::maxSampleStepFirst(closedHat);
-  EXPECT(hatStep < 0.66f, "closed hat transient max step (first 256) below 0.66");
+  EXPECT(hatStep < 0.58f, "closed hat transient max step (first 256) below 0.58 (pass #5 gate)");
   EXPECT(VoiceSpectralChecks::bandEnergyRelDb(closedHat, engine.getSampleRate(), 15000.0f,
-                                               22000.0f) < -32.0f,
-         "closed hat 15-22 kHz alias band below -32 dB rel (Occult Tape export)");
+                                               22000.0f) < -52.0f,
+         "closed hat 15-22 kHz alias band below -52 dB rel (pass #5 gate)");
 
   const auto snare = engine.generateSnare();
   EXPECT(!snare.empty(), "snare should have samples");
