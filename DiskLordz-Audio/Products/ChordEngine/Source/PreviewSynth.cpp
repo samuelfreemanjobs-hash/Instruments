@@ -81,8 +81,27 @@ void PreviewSynth::reset()
         v = {};
 }
 
-void PreviewSynth::noteOn(int midiNote, float velocity)
+void PreviewSynth::noteOn(int midiNote, float velocity, bool allowLegatoReuse)
 {
+    const float vel = juce::jlimit(0.0f, 1.0f, velocity);
+
+    if (allowLegatoReuse)
+    {
+        for (auto& existing : voices_)
+        {
+            if (!existing.active || existing.note != midiNote)
+                continue;
+
+            existing.targetAmp = vel;
+            if (existing.releasing)
+            {
+                existing.releasing = false;
+                existing.releaseRamp = 0.0f;
+            }
+            return;
+        }
+    }
+
     const int idx = allocateVoice(midiNote);
     auto& v = voices_[static_cast<size_t>(idx)];
     v.active = true;
@@ -90,12 +109,44 @@ void PreviewSynth::noteOn(int midiNote, float velocity)
     v.note = midiNote;
     const double hz = juce::MidiMessage::getMidiNoteInHertz(midiNote);
     v.phaseInc = static_cast<float>(hz / sampleRate_);
-    v.targetAmp = juce::jlimit(0.0f, 1.0f, velocity);
+    v.targetAmp = vel;
     v.amp = 0.0f;
     v.phase = 0.0f;
     v.subPhase = 0.0f;
     v.releaseRamp = 0.0f;
     v.attackProgress = 0.0f;
+}
+
+void PreviewSynth::retargetNotes(const int* midiNotes, int count, float velocity)
+{
+    const float vel = juce::jlimit(0.0f, 1.0f, velocity);
+
+    bool want[128] = {};
+    if (midiNotes != nullptr && count > 0)
+    {
+        for (int i = 0; i < count; ++i)
+        {
+            const int n = midiNotes[i];
+            if (n >= 0 && n < 128)
+                want[n] = true;
+        }
+    }
+
+    for (auto& v : voices_)
+    {
+        if (!v.active)
+            continue;
+        if (v.note >= 0 && v.note < 128 && want[v.note])
+            continue;
+        v.releasing = true;
+        v.releaseRamp = 0.0f;
+    }
+
+    if (midiNotes == nullptr || count <= 0)
+        return;
+
+    for (int i = 0; i < count; ++i)
+        noteOn(midiNotes[i], vel);
 }
 
 void PreviewSynth::noteOff(int midiNote)
