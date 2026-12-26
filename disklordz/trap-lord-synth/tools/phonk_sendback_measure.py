@@ -122,6 +122,7 @@ def render_preset(out: Path, index: int, midi: int = 40, hold: float = 2.0) -> N
 
 
 def analyze(path: Path) -> dict:
+    path = path.resolve()
     x, sr = read_mono_wav(path)
     assert sr == SR
     seg = sustain_segment(x)
