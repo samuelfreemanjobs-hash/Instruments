@@ -61,6 +61,7 @@ void initDrySaw(MoogVoyagerAudioProcessor& proc)
     setChoiceIndex(apvts, SynthParamIDs::oversample, 0);
     setParamReal(apvts, SynthParamIDs::outputGainDb, -1.0f);
     setChoiceIndex(apvts, SynthParamIDs::moogStack, 0);
+    setParamReal(apvts, SynthParamIDs::glideTime, 0.0f);
 }
 
 void initSubOnly(MoogVoyagerAudioProcessor& proc)
@@ -77,9 +78,95 @@ void initPulseOnly(MoogVoyagerAudioProcessor& proc)
     setChoiceIndex(proc.getApvts(), SynthParamIDs::osc1Wave, 3); // pulse
 }
 
+void initTriangleOnly(MoogVoyagerAudioProcessor& proc)
+{
+    initDrySaw(proc);
+    setChoiceIndex(proc.getApvts(), SynthParamIDs::osc1Wave, 2); // triangle
+}
+
+void resetVoiceState(MoogVoyagerAudioProcessor& proc)
+{
+    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
+    proc.prepareToPlay(kSampleRate, kBlockSize);
+    proc.hardResetVoicesForOfflineHarness();
+    juce::AudioBuffer<float> block(2, kBlockSize);
+    juce::MidiBuffer allOff;
+    allOff.addEvent(juce::MidiMessage::allNotesOff(1), 0);
+    allOff.addEvent(juce::MidiMessage::allSoundOff(1), 0);
+    for (int rep = 0; rep < 56; ++rep)
+    {
+        block.clear();
+        juce::MidiBuffer midi;
+        if (rep == 0)
+            midi = allOff;
+        proc.processBlock(block, midi);
+    }
+    proc.hardResetVoicesForOfflineHarness();
+    proc.releaseResources();
+}
+
+double detectDominantFundamentalHz(const juce::AudioBuffer<float>& buf, int fftOrder = 14)
+{
+    const int fftSize = 1 << fftOrder;
+    juce::dsp::FFT fft(fftOrder);
+    std::vector<float> window(static_cast<size_t>(fftSize * 2), 0.0f);
+    const int start = buf.getNumSamples() / 4;
+    const int end = juce::jmin(start + fftSize, buf.getNumSamples());
+    const int copyN = end - start;
+    for (int i = 0; i < copyN; ++i)
+    {
+        const float w = 0.5f * (1.0f - std::cos(juce::MathConstants<float>::twoPi * static_cast<float>(i)
+                                                  / static_cast<float>(juce::jmax(1, copyN - 1))));
+        window[static_cast<size_t>(i)] = buf.getSample(0, start + i) * w;
+    }
+    fft.performFrequencyOnlyForwardTransform(window.data());
+    const double binHz = kSampleRate / static_cast<double>(fftSize);
+    const int nyquistBin = fftSize / 2;
+    int peakBin = 1;
+    float peakMag = 0.0f;
+    for (int bin = 1; bin < nyquistBin; ++bin)
+    {
+        const float mag = window[static_cast<size_t>(bin)];
+        if (mag > peakMag)
+        {
+            peakMag = mag;
+            peakBin = bin;
+        }
+    }
+    return static_cast<double>(peakBin) * binHz;
+}
+
+void assertDominantMidiMatches(int expectedMidi, const juce::AudioBuffer<float>& buf, const char* label)
+{
+    const double hz = detectDominantFundamentalHz(buf);
+    const float detectedMidi =
+        69.0f + 12.0f * static_cast<float>(std::log2(juce::jmax(1.0, hz) / 440.0));
+    const float errSemis = std::abs(detectedMidi - static_cast<float>(expectedMidi));
+    if (errSemis > 0.55f)
+    {
+        std::cerr << "VoyagerEliteMetrics: fundamental mismatch on " << label
+                  << " expected MIDI " << expectedMidi << " detected " << detectedMidi
+                  << " (" << hz << " Hz)\n";
+        std::exit(2);
+    }
+}
+
+void assertDominantHzNear(double expectedHz, const juce::AudioBuffer<float>& buf, const char* label)
+{
+    const double hz = detectDominantFundamentalHz(buf);
+    const double tolHz = juce::jmax(55.0, expectedHz * 0.09);
+    if (std::abs(hz - expectedHz) > tolHz)
+    {
+        std::cerr << "VoyagerEliteMetrics: fundamental Hz mismatch on " << label << " expected "
+                  << expectedHz << " detected " << hz << " Hz\n";
+        std::exit(2);
+    }
+}
+
 juce::AudioBuffer<float> renderHoldNote(MoogVoyagerAudioProcessor& proc, int midiNote, double durationSec,
                                         int noteOnOffsetSamples = 0)
 {
+    resetVoiceState(proc);
     proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
     proc.prepareToPlay(kSampleRate, kBlockSize);
     const int totalSamples = static_cast<int>(durationSec * kSampleRate);
@@ -106,6 +193,21 @@ juce::AudioBuffer<float> renderHoldNote(MoogVoyagerAudioProcessor& proc, int mid
             acc.setSample(0, pos + i, (block.getSample(0, i) + block.getSample(1, i)) * 0.5f);
         pos += n;
     }
+
+    {
+        block.clear();
+        juce::MidiBuffer off;
+        off.addEvent(juce::MidiMessage::noteOff(1, midiNote), 0);
+        proc.processBlock(block, off);
+    }
+    proc.hardResetVoicesForOfflineHarness();
+    for (int tail = 0; tail < 8; ++tail)
+    {
+        block.clear();
+        juce::MidiBuffer empty;
+        proc.processBlock(block, empty);
+    }
+    resetVoiceState(proc);
     return acc;
 }
 
@@ -493,20 +595,35 @@ int main(int argc, char** argv)
     MoogVoyagerAudioProcessor proc;
 
     const int sawNote = 88; // ~ E5, harsh alias visibility
+    resetVoiceState(proc);
     initDrySaw(proc);
     auto sawBuf = renderHoldNote(proc, sawNote, 1.0);
+    assertDominantMidiMatches(sawNote, sawBuf, "saw");
     const float sawAlias = aliasPeakDbfs(sawBuf, fundamentalHzFromMidi(sawNote));
 
+    resetVoiceState(proc);
     initSubOnly(proc);
     const int subNote = 40;
     auto subBuf = renderHoldNote(proc, subNote, 1.0);
+    assertDominantHzNear(static_cast<double>(fundamentalHzFromMidi(subNote)) * 0.5, subBuf, "sub osc");
     const float subAlias =
         aliasPeakDbfs(subBuf, fundamentalHzFromMidi(subNote) * 0.5f);
 
+    resetVoiceState(proc);
     initPulseOnly(proc);
-    auto pulseBuf = renderHoldNote(proc, 76, 1.0);
-    const float pulseAlias = aliasPeakDbfs(pulseBuf, fundamentalHzFromMidi(76));
+    constexpr int kPulseNote = 76;
+    auto pulseBuf = renderHoldNote(proc, kPulseNote, 1.0);
+    assertDominantMidiMatches(kPulseNote, pulseBuf, "pulse");
+    const float pulseAlias = aliasPeakDbfs(pulseBuf, fundamentalHzFromMidi(kPulseNote));
 
+    resetVoiceState(proc);
+    initTriangleOnly(proc);
+    constexpr int kTriNote = 85;
+    auto triBuf = renderHoldNote(proc, kTriNote, 1.0);
+    assertDominantMidiMatches(kTriNote, triBuf, "triangle");
+    const float triAlias = aliasPeakDbfs(triBuf, fundamentalHzFromMidi(kTriNote));
+
+    resetVoiceState(proc);
     const float clickDb = measureClickPeakDb(proc);
     const float filterPeak = measureFilterRunawayDb(proc);
     const float zipperDb = measureZipperDb(proc);
@@ -517,6 +634,7 @@ int main(int argc, char** argv)
     writeWav(outRoot.getChildFile("demo_saw.wav"), sawBuf);
     writeWav(outRoot.getChildFile("demo_sub.wav"), subBuf);
     writeWav(outRoot.getChildFile("demo_pulse.wav"), pulseBuf);
+    writeWav(outRoot.getChildFile("demo_triangle.wav"), triBuf);
     auto zipperBuf = renderCutoffZipperStress(proc);
     writeWav(outRoot.getChildFile("demo_zipper.wav"), zipperBuf);
     auto resZipperBuf = renderResonanceZipperStress(proc);
@@ -533,6 +651,7 @@ int main(int argc, char** argv)
     std::cout << "  \"sawAliasPeakDbfs\": " << sawAlias << ",\n";
     std::cout << "  \"subOscAliasPeakDbfs\": " << subAlias << ",\n";
     std::cout << "  \"pulseAliasPeakDbfs\": " << pulseAlias << ",\n";
+    std::cout << "  \"triangleAliasPeakDbfs\": " << triAlias << ",\n";
     std::cout << "  \"retriggerClickPeakDbfs\": " << clickDb << ",\n";
     std::cout << "  \"filterHighResPeakDbfs\": " << filterPeak << ",\n";
     std::cout << "  \"cutoffZipperDeltaDbfs\": " << zipperDb << ",\n";
