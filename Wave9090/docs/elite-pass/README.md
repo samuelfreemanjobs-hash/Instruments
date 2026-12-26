@@ -1,6 +1,6 @@
 # WAVE-9090 elite sound pass evidence
 
-Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening. Pass 3 (stacked PR): **filter-envelope zipper** — stereo ZDF, coefficient slew, resonance smoothing. Pass 4 (stacked on #202): **destructive circuit anti-aliasing** — hold dezipper (mute-safe), improved 2× OS decimation, tiered destructive OS; phonk metrics gate **2.5–16 kHz** and **6–18 kHz** non-harmonic peaks vs fundamental. Pass 5 (stacked on pass 4): **analog tape drift** — pink wander, capstan rate modulation, per-voice LFO seeding, macro slew, filter-cutoff breathe; gates pitch peak-to-peak + std vs legacy macro at 0.75.
+Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening. Pass 3 (stacked PR): **filter-envelope zipper** — stereo ZDF, coefficient slew, resonance smoothing. Pass 4 (stacked on #202): **destructive circuit anti-aliasing** — hold dezipper (mute-safe), improved 2× OS decimation, tiered destructive OS; phonk metrics gate **2.5–16 kHz** and **6–18 kHz** non-harmonic peaks vs fundamental. Pass 5 (stacked on pass 4): **analog tape drift** — pink wander, capstan rate modulation, per-voice LFO seeding, macro slew, filter-cutoff breathe; gates pitch peak-to-peak + std vs legacy macro at 0.75. Pass 6 (stacked on pass 5): **filter resonance soft limiting** — SR-scaled SVF integrator `tanh` feedback (stage 1 only), tames high-Q peak spread and trap squelch HF hash; gates 44.1/48/96 kHz peak metrics, paired BenchVoice CPU, and 8–18 kHz residual.
 
 Spectrum PNG plots the same harmonic-masked alias residual (not raw FFT).
 
@@ -16,6 +16,8 @@ python3 Wave9090/Tests/plot_elite_measurements.py
 python3 Wave9090/Tests/plot_filter_zipper.py
 python3 Wave9090/Tests/plot_destruct_aliasing.py
 python3 Wave9090/Tests/plot_tape_drift.py
+python3 Wave9090/Tests/plot_filter_resonance.py
+ctest --test-dir build -R Wave9090FilterResonance
 ```
 
 ## Artifacts in this folder
@@ -41,6 +43,12 @@ python3 Wave9090/Tests/plot_tape_drift.py
 | `wave9090-tape-drift-pitch-waveform.png` | Pitch cents trace + lo-fi spectrum |
 | `audio/tape-drift-lofi-before.wav` | Lo-fi trap layer (legacy tape), peak −0.5 dBFS |
 | `audio/tape-drift-lofi-after.wav` | Lo-fi trap layer (pass 5 tape), peak −0.5 dBFS |
+| `wave9090-pass6-audit.txt` | Pass 6 weakest-area audit (resonance / self-osc) |
+| `wave9090-filter-resonance-report.txt` | Pass 6 peak-gain SR spread + trap HF metrics |
+| `wave9090-pass6-metrics.json` | Pass 6 before/after JSON (peak spread, HF, paired CPU) |
+| `wave9090-filter-resonance-spectrum.png` | Trap squelch HF residual (non-harmonic vs fund) |
+| `audio/trap-res-squelch-before.wav` | High-Q trap pluck (pass 5 linear SVF), peak −0.5 dBFS |
+| `audio/trap-res-squelch-after.wav` | High-Q trap pluck (pass 6 soft-limited SVF), peak −0.5 dBFS |
 
 ## Ported from stale PR #157 (not merged)
 

@@ -1,14 +1,14 @@
 # WAVE-9090 filter-envelope pluck (PR #192 baseline vs current VoiceManager)
 # Opening metrics use identical 0-30 ms window and sustain RMS reference (200 ms+)
 pr192_onset_ms=3.242630
-after_onset_ms=3.151927
-onset_delta_ms=-0.090703
+after_onset_ms=3.197279
+onset_delta_ms=-0.045351
 pr192_max_jump_vs_sustain_rms_dB_0_30ms=-3.222995
-after_max_jump_vs_sustain_rms_dB_0_30ms=-4.537634
+after_max_jump_vs_sustain_rms_dB_0_30ms=-4.779735
 pr192_diff_rms_vs_signal_rms_dB_0_30ms=-22.172708
-after_diff_rms_vs_signal_rms_dB_0_30ms=-20.474348
+after_diff_rms_vs_signal_rms_dB_0_30ms=-20.709973
 retrigger_during_release_attack_jump_dB=-11.247713
 resonance_peak_gain_dB_pr192_filter=12.971310
-resonance_peak_gain_dB_current_filter=13.712664
+resonance_peak_gain_dB_current_filter=12.602554
 demo_wav_before=audio/filt-env-pluck-before.wav
 demo_wav_after=audio/filt-env-pluck-after.wav

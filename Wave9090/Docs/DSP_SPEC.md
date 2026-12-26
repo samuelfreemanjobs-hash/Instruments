@@ -34,7 +34,9 @@ Output gain + soft limiter
 
 ## Filter
 
-**Decision:** Trapezoidal ZDF two-pole lowpass with tanh-limited resonance (JD Upgraded TVF pattern, clean-room reimplementation).
+**Decision:** Trapezoidal ZDF multimode SVF with integrator feedback soft-limited via resonance-scaled `tanh` (JD Upgraded TVF pattern, clean-room reimplementation). Bounds high-Q peak gain across 44.1/48/96 kHz and tames trap squelch HF hash without hiding drive behind a static gain cliff.
+
+**Why (elite pass 6):** Offline bench showed linear feedback let resonance peak gain vary by sample rate; soft limiting matches the documented analog voicing.
 
 **Destructive mode:** Same filter with higher drive into decimator (sample-hold + bit depth reduction).
 
