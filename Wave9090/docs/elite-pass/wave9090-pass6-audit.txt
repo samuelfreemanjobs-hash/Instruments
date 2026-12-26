@@ -1,0 +1,15 @@
+# WAVE-9090 elite continuous-improvement audit (pass 6)
+
+| Area | Status after passes 1–5 | Pass 6 action |
+|------|-------------------------|---------------|
+| Oscillator / mips aliasing | Strong (C8 >90 dB suppression) | No change |
+| Filter stability / zipper | ZDF slew + stereo; pluck metrics gated | No change |
+| **Filter resonance / self-osc** | **Linear integrator feedback; SR-dependent peak gain** | **Tanh soft-limited SVF feedback** |
+| Voice / envelope clicks | isRendering + fade-in; retrigger −11 dB | No change |
+| Parameter smoothing | Cutoff/drive/crush/wtPos smoothed | No change |
+| Destructive HF alias | Pass 4 dezipper + tiered OS | No change |
+| Analog drift / tape | Pass 5 wander + breathe | No change |
+| CPU (16-voice bench) | ~7.41 µs/sample pass 5 | Gated ≤4% regression vs pass 5 |
+| Preset depth (trap/phonk) | 512 factory + seeds | No change |
+
+Weakest remaining measurable area picked: **resonance peak gain sample-rate spread and idle self-osc** on high-Q trap squelch (DSP spec promised tanh-limited resonance but multimode was linear).

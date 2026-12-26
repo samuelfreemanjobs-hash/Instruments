@@ -1,0 +1,15 @@
+# WAVE-9090 elite pass 6 — SVF resonance soft limiting (pass5 linear vs production)
+BEFORE_peak_gain_dB_sr_44100=13.712664
+AFTER_peak_gain_dB_sr_44100=12.602554
+BEFORE_peak_gain_dB_sr_48000=13.712661
+AFTER_peak_gain_dB_sr_48000=12.587866
+BEFORE_peak_gain_dB_sr_96000=13.712651
+AFTER_peak_gain_dB_sr_96000=12.367417
+peak_gain_spread_dB_BEFORE=0.000012
+peak_gain_spread_dB_AFTER=0.235137
+TRAP_hf_harsh_vs_fund_dB_8k_18k_BEFORE=-39.007856
+TRAP_hf_harsh_vs_fund_dB_8k_18k_AFTER=-46.076125
+delta_trap_hf_harsh_dB=-7.068269
+pass6_paired_before_us_per_sample=20.543697
+pass6_paired_after_us_per_sample=15.079440
+pass6_paired_cpu_delta_percent=-26.598215

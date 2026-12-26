@@ -7,6 +7,6 @@
   "pitch_std_cents_before": 11.505,
   "pitch_std_cents_after": 12.7914,
   "cpu_us_per_sample_before_pass4": 6.96308,
-  "cpu_us_per_sample_after_pass5": 7.40824,
-  "cpu_delta_percent": 6.39317
+  "cpu_us_per_sample_after_pass5": 14.8346,
+  "cpu_delta_percent": 113.046
 }

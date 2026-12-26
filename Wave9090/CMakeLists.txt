@@ -67,6 +67,14 @@ target_include_directories (Wave9090TapeDriftTests PRIVATE Source ${CMAKE_CURREN
 target_compile_features (Wave9090TapeDriftTests PRIVATE cxx_std_20)
 add_test (NAME Wave9090TapeDrift COMMAND Wave9090TapeDriftTests)
 
+add_executable (Wave9090FilterResonanceTests
+    Tests/DSP/FilterResonanceTests.cpp
+    Source/DSP/WavetableBank.cpp
+)
+target_include_directories (Wave9090FilterResonanceTests PRIVATE Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
+target_compile_features (Wave9090FilterResonanceTests PRIVATE cxx_std_20)
+add_test (NAME Wave9090FilterResonance COMMAND Wave9090FilterResonanceTests)
+
 target_include_directories (Wave9090Tests PRIVATE Source)
 target_compile_features (Wave9090Tests PRIVATE cxx_std_20)
 

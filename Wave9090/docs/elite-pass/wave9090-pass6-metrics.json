@@ -1,0 +1,11 @@
+{
+  "pass": 6,
+  "focus": "filter_resonance_soft_limit",
+  "peak_gain_spread_dB_before": 1.23978e-05,
+  "peak_gain_spread_dB_after": 0.235137,
+  "trap_hf_harsh_dB_before": -39.0079,
+  "trap_hf_harsh_dB_after": -46.0761,
+  "cpu_paired_before_us": 20.5437,
+  "cpu_paired_after_us": 15.0794,
+  "cpu_paired_delta_percent": -26.5982
+}

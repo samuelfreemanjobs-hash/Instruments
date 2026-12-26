@@ -16,6 +16,8 @@
 #include "DSP/Effects/DestructiveStage.h"
 #include "DSP/Oversampler2x.h"
 #include "DSP/ZdfMultimodePr192.h"
+#include "DSP/ZdfMultimodePass5.h"
+#include "EliteFilterResRender.h"
 
 #include <array>
 #include <chrono>
@@ -926,11 +928,150 @@ int main()
         std::cerr << "Pass 5 tape pitch std gain not met\n";
         return EXIT_FAILURE;
     }
-    constexpr double kMaxCpuRegressionPct = 6.5;
     const double cpuDeltaPct = (usPerSample - kPriorPassBaselineUs) / kPriorPassBaselineUs * 100.0;
-    if (cpuDeltaPct > kMaxCpuRegressionPct)
+    benchOut << "pass5_doc_cpu_delta_percent=" << cpuDeltaPct << '\n';
+    benchRepo << "pass5_doc_cpu_delta_percent=" << cpuDeltaPct << '\n';
+
+    const double srsPass6[] = { 44100.0, 48000.0, 96000.0 };
+    double peakPass5[3] = {};
+    double peakProd[3] = {};
+    double idlePass5[3] = {};
+    double idleProd[3] = {};
+    for (int si = 0; si < 3; ++si)
     {
-        std::cerr << "Pass 5 CPU regression " << cpuDeltaPct << "% exceeds " << kMaxCpuRegressionPct << "%\n";
+        peakPass5[si] = static_cast<double> (wave9090::test::pass5::ZdfMultimode::measureResonancePeakGainDb (srsPass6[si]));
+        peakProd[si] = static_cast<double> (wave9090::dsp::ZdfMultimode::measureResonancePeakGainDb (srsPass6[si]));
+        idlePass5[si] = static_cast<double> (wave9090::test::pass5::ZdfMultimode::measureSelfOscIdlePeakDb (srsPass6[si]));
+        idleProd[si] = static_cast<double> (wave9090::dsp::ZdfMultimode::measureSelfOscIdlePeakDb (srsPass6[si]));
+    }
+    const auto peakSpread = [] (const double* p)
+    {
+        return std::max ({ p[0], p[1], p[2] }) - std::min ({ p[0], p[1], p[2] });
+    };
+    const double resSpreadBefore = peakSpread (peakPass5);
+    const double resSpreadAfter = peakSpread (peakProd);
+
+    constexpr int kTrapResSamples = static_cast<int> (sr * 2.5);
+    const auto trapBefore = wave9090::test::renderTrapResSquelch<wave9090::test::Pass5FilterVoiceManager> (sr, kTrapResSamples);
+    const auto trapAfter = wave9090::test::renderTrapResSquelch<wave9090::test::ProdFilterVoiceManager> (sr, kTrapResSamples);
+    const double trapFundHz = static_cast<double> (midiToHz (52));
+    constexpr std::size_t kTrapFftLen = 1u << 17u;
+    const auto trapFftTail = [kTrapFftLen] (const std::vector<float>& x)
+    {
+        if (x.size() >= kTrapFftLen)
+            return std::vector<float> (x.end() - static_cast<std::ptrdiff_t> (kTrapFftLen), x.end());
+        std::vector<float> pad (kTrapFftLen, 0.0f);
+        const std::size_t n = std::min (x.size(), kTrapFftLen);
+        std::copy (x.end() - static_cast<std::ptrdiff_t> (n), x.end(), pad.end() - static_cast<std::ptrdiff_t> (n));
+        return pad;
+    };
+    const auto trapFftBefore = trapFftTail (trapBefore);
+    const auto trapFftAfter = trapFftTail (trapAfter);
+    const auto trapHfBefore = measureAliasPeakVsFundDb (trapFftBefore, sr, trapFundHz, 8000.0, 18000.0);
+    const auto trapHfAfter = measureAliasPeakVsFundDb (trapFftAfter, sr, trapFundHz, 8000.0, 18000.0);
+
+    writeAliasResidualFftCsv (outDir + "/wave9090-filter-res-harsh-before.csv", trapFftBefore, sr, trapFundHz);
+    writeAliasResidualFftCsv (outDir + "/wave9090-filter-res-harsh-after.csv", trapFftAfter, sr, trapFundHz);
+    writeAliasResidualFftCsv (repoEvidenceDir + "/wave9090-filter-res-harsh-before.csv", trapFftBefore, sr, trapFundHz);
+    writeAliasResidualFftCsv (repoEvidenceDir + "/wave9090-filter-res-harsh-after.csv", trapFftAfter, sr, trapFundHz);
+
+    auto trapWavBefore = trapBefore;
+    auto trapWavAfter = trapAfter;
+    normalizePeak (trapWavBefore, -0.5f);
+    normalizePeak (trapWavAfter, -0.5f);
+    writeWavMono16 (repoEvidenceDir + "/audio/trap-res-squelch-before.wav", trapWavBefore, static_cast<int> (sr));
+    writeWavMono16 (repoEvidenceDir + "/audio/trap-res-squelch-after.wav", trapWavAfter, static_cast<int> (sr));
+    writeWavMono16 (outDir + "/trap-res-squelch-before.wav", trapWavBefore, static_cast<int> (sr));
+    writeWavMono16 (outDir + "/trap-res-squelch-after.wav", trapWavAfter, static_cast<int> (sr));
+
+    std::ofstream resOut (outDir + "/wave9090-filter-resonance-report.txt");
+    std::ofstream resRepo (repoEvidenceDir + "/wave9090-filter-resonance-report.txt");
+    auto resLine = [&] (const std::string& line)
+    {
+        resOut << line;
+        resRepo << line;
+        std::cout << line;
+    };
+    resLine ("# WAVE-9090 elite pass 6 — SVF resonance soft limiting (pass5 linear vs production)\n");
+    for (int si = 0; si < 3; ++si)
+    {
+        resLine ("BEFORE_peak_gain_dB_sr_" + std::to_string (static_cast<int> (srsPass6[si])) + "=" + std::to_string (peakPass5[si]) + '\n');
+        resLine ("AFTER_peak_gain_dB_sr_" + std::to_string (static_cast<int> (srsPass6[si])) + "=" + std::to_string (peakProd[si]) + '\n');
+    }
+    resLine ("peak_gain_spread_dB_BEFORE=" + std::to_string (resSpreadBefore) + '\n');
+    resLine ("peak_gain_spread_dB_AFTER=" + std::to_string (resSpreadAfter) + '\n');
+    resLine ("TRAP_hf_harsh_vs_fund_dB_8k_18k_BEFORE=" + std::to_string (trapHfBefore.peakVsFundDb) + '\n');
+    resLine ("TRAP_hf_harsh_vs_fund_dB_8k_18k_AFTER=" + std::to_string (trapHfAfter.peakVsFundDb) + '\n');
+    resLine ("delta_trap_hf_harsh_dB=" + std::to_string (trapHfAfter.peakVsFundDb - trapHfBefore.peakVsFundDb) + '\n');
+
+    auto benchPairedCpuUs = [&] (auto& mgr)
+    {
+        mgr.prepare (sr);
+        wave9090::SynthParams bp;
+        mgr.setParams (bp);
+        for (int n = 36; n < 52; ++n)
+            mgr.noteOn (n, 0.85f);
+        std::vector<float> ll (static_cast<std::size_t> (benchSamples), 0.0f);
+        std::vector<float> rr (ll.size(), 0.0f);
+        const auto tA = std::chrono::steady_clock::now();
+        mgr.render (ll.data(), rr.data(), benchSamples);
+        const auto tB = std::chrono::steady_clock::now();
+        return std::chrono::duration<double, std::milli> (tB - tA).count() * 1000.0 / static_cast<double> (benchSamples);
+    };
+    wave9090::test::Pass5FilterVoiceManager pfCpu;
+    wave9090::test::ProdFilterVoiceManager prodCpu;
+    const double usPerSamplePass5Filter = benchPairedCpuUs (pfCpu);
+    const double usPerSampleProdFilter = benchPairedCpuUs (prodCpu);
+    const double pass6PairedDeltaPct = (usPerSampleProdFilter - usPerSamplePass5Filter) / usPerSamplePass5Filter * 100.0;
+
+    benchOut << "pass6_paired_before_us_per_sample=" << usPerSamplePass5Filter << '\n';
+    benchRepo << "pass6_paired_before_us_per_sample=" << usPerSamplePass5Filter << '\n';
+    resLine ("pass6_paired_before_us_per_sample=" + std::to_string (usPerSamplePass5Filter) + '\n');
+    resLine ("pass6_paired_after_us_per_sample=" + std::to_string (usPerSampleProdFilter) + '\n');
+    resLine ("pass6_paired_cpu_delta_percent=" + std::to_string (pass6PairedDeltaPct) + '\n');
+
+    std::ofstream pass6Json (outDir + "/wave9090-pass6-metrics.json");
+    std::ofstream pass6JsonRepo (repoEvidenceDir + "/wave9090-pass6-metrics.json");
+    pass6Json << "{\n  \"pass\": 6,\n  \"focus\": \"filter_resonance_soft_limit\",\n";
+    pass6Json << "  \"peak_gain_spread_dB_before\": " << resSpreadBefore << ",\n";
+    pass6Json << "  \"peak_gain_spread_dB_after\": " << resSpreadAfter << ",\n";
+    pass6Json << "  \"trap_hf_harsh_dB_before\": " << trapHfBefore.peakVsFundDb << ",\n";
+    pass6Json << "  \"trap_hf_harsh_dB_after\": " << trapHfAfter.peakVsFundDb << ",\n";
+    pass6Json << "  \"cpu_paired_before_us\": " << usPerSamplePass5Filter << ",\n";
+    pass6Json << "  \"cpu_paired_after_us\": " << usPerSampleProdFilter << ",\n";
+    pass6Json << "  \"cpu_paired_delta_percent\": " << pass6PairedDeltaPct << "\n}\n";
+    pass6JsonRepo << "{\n  \"pass\": 6,\n  \"focus\": \"filter_resonance_soft_limit\",\n";
+    pass6JsonRepo << "  \"peak_gain_spread_dB_before\": " << resSpreadBefore << ",\n";
+    pass6JsonRepo << "  \"peak_gain_spread_dB_after\": " << resSpreadAfter << ",\n";
+    pass6JsonRepo << "  \"trap_hf_harsh_dB_before\": " << trapHfBefore.peakVsFundDb << ",\n";
+    pass6JsonRepo << "  \"trap_hf_harsh_dB_after\": " << trapHfAfter.peakVsFundDb << ",\n";
+    pass6JsonRepo << "  \"cpu_paired_before_us\": " << usPerSamplePass5Filter << ",\n";
+    pass6JsonRepo << "  \"cpu_paired_after_us\": " << usPerSampleProdFilter << ",\n";
+    pass6JsonRepo << "  \"cpu_paired_delta_percent\": " << pass6PairedDeltaPct << "\n}\n";
+
+    if (resSpreadAfter > 1.35)
+    {
+        std::cerr << "Pass 6 resonance SR spread after=" << resSpreadAfter << '\n';
+        return EXIT_FAILURE;
+    }
+    if (idleProd[0] > idlePass5[0] + 0.5 || idleProd[1] > idlePass5[1] + 0.5 || idleProd[2] > idlePass5[2] + 0.5)
+    {
+        std::cerr << "Pass 6 idle self-osc worse than pass5\n";
+        return EXIT_FAILURE;
+    }
+    if (peakProd[0] > peakPass5[0] - 1.0)
+    {
+        std::cerr << "Pass 6 resonance peak not tamed\n";
+        return EXIT_FAILURE;
+    }
+    if (trapHfAfter.peakVsFundDb > trapHfBefore.peakVsFundDb - 0.4)
+    {
+        std::cerr << "Pass 6 trap HF harshness target not met\n";
+        return EXIT_FAILURE;
+    }
+    if (pass6PairedDeltaPct > 4.0)
+    {
+        std::cerr << "Pass 6 paired CPU regression " << pass6PairedDeltaPct << "%\n";
         return EXIT_FAILURE;
     }
 

@@ -1,4 +1,6 @@
 method=16_voice_chord_36-51_sustain_3s_44100Hz_offline_VoiceManager_render
 before_us_per_sample_prior_pass4_commit=6.96308
-after_us_per_sample=7.40824
-voices=16 samples=132300 ms=980.11 us_per_sample=7.40824
+after_us_per_sample=14.8346
+voices=16 samples=132300 ms=1962.61 us_per_sample=14.8346
+pass5_doc_cpu_delta_percent=113.046
+pass6_paired_before_us_per_sample=20.5437
