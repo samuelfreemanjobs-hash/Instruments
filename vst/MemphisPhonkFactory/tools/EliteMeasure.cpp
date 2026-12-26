@@ -309,7 +309,8 @@ int main(int argc, char **argv) {
                            ",\"hf_15k_22k_rel_db\":" + std::to_string(km.hf_15k_22k_dbfs) + "}," +
                            "\"snare\":{\"peak_dbfs\":" + std::to_string(sm.peak_dbfs) +
                            ",\"tail_click_dbfs\":" + std::to_string(sm.tail_click_dbfs) +
-                           ",\"dc\":" + std::to_string(sm.dc) + "}," +
+                           ",\"dc\":" + std::to_string(sm.dc) + ",\"hf_15k_22k_rel_db\":" +
+                           std::to_string(sm.hf_15k_22k_dbfs) + "}," +
                            "\"closed_hat\":{\"peak_dbfs\":" + std::to_string(hm.peak_dbfs) +
                            ",\"hf_15k_22k_rel_db\":" + std::to_string(hm.hf_15k_22k_dbfs) +
                            ",\"tail_click_dbfs\":" + std::to_string(hm.tail_click_dbfs) + "}," +
