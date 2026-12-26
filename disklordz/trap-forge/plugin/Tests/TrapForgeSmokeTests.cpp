@@ -38,9 +38,17 @@ int main()
         }
 
         const float peak = peakOf (mono);
-        if (peak < 0.02f || peak > 1.5f)
+        if (peak < 0.02f || peak > 1.0f)
         {
             std::cerr << "peak out of range for " << preset.name << ": " << peak << '\n';
+            return EXIT_FAILURE;
+        }
+
+        const float ceilLin = std::pow (10.0f, preset.outputCeilingDb / 20.0f);
+        if (peak > ceilLin * 1.02f)
+        {
+            std::cerr << "peak exceeds tx ceiling for " << preset.name << ": peak=" << peak
+                      << " ceilingLin=" << ceilLin << '\n';
             return EXIT_FAILURE;
         }
     }

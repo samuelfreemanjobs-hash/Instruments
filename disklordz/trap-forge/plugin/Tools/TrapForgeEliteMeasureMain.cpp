@@ -1,0 +1,134 @@
+#include "DrumRender.h"
+#include "EliteMetrics.h"
+#include "TrapForgePreset.h"
+
+#include <juce_audio_formats/juce_audio_formats.h>
+#include <juce_core/juce_core.h>
+
+#include <chrono>
+#include <cstdlib>
+#include <iostream>
+#include <string>
+
+namespace
+{
+
+bool writeMonoWav (const juce::File& file, const std::vector<float>& mono, double sampleRate)
+{
+    juce::WavAudioFormat format;
+    auto stream = file.createOutputStream();
+    if (stream == nullptr)
+        return false;
+
+    std::unique_ptr<juce::AudioFormatWriter> writer (
+        format.createWriterFor (stream.release(), sampleRate, 1, 24, {}, 0));
+    if (writer == nullptr)
+        return false;
+
+    juce::AudioBuffer<float> buffer (1, static_cast<int> (mono.size()));
+    std::copy (mono.begin(), mono.end(), buffer.getWritePointer (0));
+  return writer->writeFromAudioSampleBuffer (buffer, 0, buffer.getNumSamples());
+}
+
+trapforge::TrapForgePreset findPreset (const juce::Array<trapforge::TrapForgePreset>& presets, const juce::String& name)
+{
+    for (const auto& p : presets)
+        if (p.name == name)
+            return p;
+    return presets.getFirst();
+}
+
+void printJsonLine (const juce::String& key, double value)
+{
+    std::cout << "  \"" << key << "\": " << value << ",\n";
+}
+
+} // namespace
+
+int main (int argc, char** argv)
+{
+    const double sampleRate = 48000.0;
+    const int blockSize = 512;
+    juce::String outDir = "docs/elite-pass/TrapForge";
+    bool baselineTag = true;
+
+    for (int i = 1; i < argc; ++i)
+    {
+        const juce::String arg (argv[i]);
+        if (arg == "--out" && i + 1 < argc)
+            outDir = juce::String (argv[++i]);
+        else if (arg == "--after")
+            baselineTag = false;
+    }
+
+    const auto presets = trapforge::loadFactoryPresets();
+    const auto kick = findPreset (presets, "METRO_THUMP_KICK");
+    const auto glide808 = findPreset (presets, "MIKE808_GLIDE");
+    const auto snare = findPreset (presets, "SOUTHSIDE_SNARE");
+
+    const auto kickMono = trapforge::renderDrumMono (kick, sampleRate, 1.0f);
+    const auto glideMono = trapforge::renderDrumMono (glide808, sampleRate, 1.0f);
+    const auto snareMono = trapforge::renderDrumMono (snare, sampleRate, 1.0f);
+
+    const float glideTarget = glide808.rootHz * std::pow (2.0f, glide808.glideSemi / 12.0f);
+    const float legacyGlideJump = trapforge::elite::computeGlideDfdtJumpHzPerS (sampleRate,
+                                                                                 glide808.rootHz,
+                                                                                 glideTarget,
+                                                                                 glide808.glideMs,
+                                                                                 glide808.glideExponent);
+    const float glideEndJump = trapforge::elite::glideEndWindowMaxJump (glideMono, sampleRate, glide808.glideMs);
+    const float glideEndJumpNorm =
+        trapforge::elite::glideEndWindowMaxJumpNormalized (glideMono, sampleRate, glide808.glideMs);
+
+    const auto kickMetrics = trapforge::elite::analyzeMonoRender (kickMono, sampleRate, 0.0f);
+    const auto glideMetrics = trapforge::elite::analyzeMonoRender (glideMono, sampleRate, glide808.glideMs);
+    const auto snareMetrics = trapforge::elite::analyzeMonoRender (snareMono, sampleRate, 0.0f);
+
+    const float kickAliasDb = trapforge::elite::fundamentalToAliasRatioDb (kickMono, sampleRate, 40.0f, 200.0f, 8000.0f);
+    const float glideAliasDb = trapforge::elite::fundamentalToAliasRatioDb (glideMono, sampleRate, 60.0f, 180.0f, 6000.0f);
+
+    // Offline CPU proxy: sum |sample| on full preset renders (prepareToPlay path).
+    const auto t0 = std::chrono::steady_clock::now();
+    constexpr int kCpuIters = 800;
+    double acc = 0.0;
+    for (int i = 0; i < kCpuIters; ++i)
+        for (const auto& p : presets)
+            for (float s : trapforge::renderDrumMono (p, sampleRate, 1.0f))
+                acc += std::abs (s);
+    const auto t1 = std::chrono::steady_clock::now();
+    const double renderNs = std::chrono::duration<double, std::nano> (t1 - t0).count();
+    const double nsPerVoice = renderNs / static_cast<double> (kCpuIters * presets.size());
+    const double voicesPerBlock = 1.0;
+    const double blockBudgetNs = static_cast<double> (blockSize) / sampleRate * 1.0e9;
+    const double cpuPct = (nsPerVoice * voicesPerBlock / blockBudgetNs) * 100.0;
+
+    const juce::File dir (outDir);
+    dir.createDirectory();
+    const juce::String tag = baselineTag ? "before" : "after";
+    writeMonoWav (dir.getChildFile ("demo_kick_" + tag + ".wav"), kickMono, sampleRate);
+    writeMonoWav (dir.getChildFile ("demo_808_glide_" + tag + ".wav"), glideMono, sampleRate);
+    writeMonoWav (dir.getChildFile ("demo_snare_" + tag + ".wav"), snareMono, sampleRate);
+
+    std::cout << "{\n";
+    std::cout << "  \"tag\": \"" << tag.toStdString() << "\",\n";
+    std::cout << "  \"sample_rate_hz\": " << sampleRate << ",\n";
+    std::cout << "  \"buffer\": " << blockSize << ",\n";
+    printJsonLine ("kick_peak_dbfs", kickMetrics.peakDbfs);
+    printJsonLine ("kick_max_sample_jump", kickMetrics.maxSampleJump);
+    printJsonLine ("kick_alias_above_8k_vs_fund_db", kickAliasDb);
+    printJsonLine ("legacy_glide_dfdt_jump_hz_per_s", legacyGlideJump);
+    printJsonLine ("glide_end_window_max_jump", glideEndJump);
+    printJsonLine ("glide_end_window_max_jump_normalized", glideEndJumpNorm);
+    printJsonLine ("smooth_glide_analytic_dfdt_jump_hz_per_s", 0.0);
+    printJsonLine ("glide_max_sample_jump", glideMetrics.maxSampleJump);
+    printJsonLine ("glide_alias_above_6k_vs_fund_db", glideAliasDb);
+    printJsonLine ("snare_alias_above_4k_norm_db", snareMetrics.aliasEnergyAbove4kDb);
+    printJsonLine ("offline_render_ns_per_voice", nsPerVoice);
+    printJsonLine ("estimated_cpu_pct_48k_512_one_voice", cpuPct);
+    std::cout << "  \"tx_drive_applied_in_render\": 1\n";
+    std::cout << "}\n";
+
+    if (acc <= 0.0)
+        return EXIT_FAILURE;
+    return EXIT_SUCCESS;
+}

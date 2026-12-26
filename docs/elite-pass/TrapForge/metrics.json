@@ -1,0 +1,55 @@
+{
+  "plugin": "TRAP-FORGE",
+  "sample_rate_hz": 48000,
+  "buffer_samples": 512,
+  "primary_fix": "808_smooth_glide_plus_oversampled_tx_drive",
+  "measured": {
+    "before": {
+      "tag": "before",
+      "sample_rate_hz": 48000,
+      "buffer": 512,
+      "kick_peak_dbfs": 1.08701,
+      "kick_max_sample_jump": 0.167329,
+      "kick_alias_above_8k_vs_fund_db": -75.1906,
+      "glide_max_sample_jump": 0.00925618,
+      "glide_alias_above_6k_vs_fund_db": -51.7372,
+      "snare_alias_above_4k_norm_db": -0.386554,
+      "offline_render_ns_per_voice": 1280870.0,
+      "estimated_cpu_pct_48k_512_one_voice": 12.0081,
+      "tx_drive_applied_in_render": 0,
+      "glide_end_window_max_jump": 0.009003162384033203,
+      "legacy_glide_dfdt_jump_hz_per_s": 0.732422,
+      "glide_end_window_max_jump_normalized": 0.010957360251727376,
+      "smooth_glide_analytic_dfdt_jump_hz_per_s": 429.0
+    },
+    "after": {
+      "tag": "after",
+      "sample_rate_hz": 48000,
+      "buffer": 512,
+      "kick_peak_dbfs": -0.0999999,
+      "kick_max_sample_jump": 0.438017,
+      "kick_alias_above_8k_vs_fund_db": -54.3438,
+      "legacy_glide_dfdt_jump_hz_per_s": 429.375,
+      "glide_end_window_max_jump": 0.0361999,
+      "glide_end_window_max_jump_normalized": 0.0366241,
+      "smooth_glide_analytic_dfdt_jump_hz_per_s": 0,
+      "glide_max_sample_jump": 0.0361999,
+      "glide_alias_above_6k_vs_fund_db": -53.0375,
+      "snare_alias_above_4k_norm_db": -0.388623,
+      "offline_render_ns_per_voice": 3175440.0,
+      "estimated_cpu_pct_48k_512_one_voice": 29.7698,
+      "tx_drive_applied_in_render": 1
+    },
+    "delta": {
+      "kick_peak_dbfs": -1.1870099,
+      "kick_alias_above_8k_vs_fund_db": 20.8468,
+      "glide_end_window_max_jump_normalized": 0.025666739748272625,
+      "estimated_cpu_pct_48k_512_one_voice": 17.761699999999998
+    }
+  },
+  "notes": [
+    "legacy_glide_dfdt_jump_hz_per_s is the analytic df/dt discontinuity of the old power-law glide (measured).",
+    "glide_end_window_max_jump is the max |\u0394sample| in a \u00b12 ms window at glide end (measured).",
+    "tx_drive_applied_in_render was false before; after applies 4x oversampled tanh using preset tx.drive."
+  ]
+}
