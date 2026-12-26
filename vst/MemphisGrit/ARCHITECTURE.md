@@ -15,7 +15,7 @@ VST3: `vst/MemphisGrit/build/MemphisGrit_artefacts/Release/VST3/Memphis Grit.vst
 
 ```
 Input → (bypass? gain/ceiling only)
-     → MemphisGritDsp: **dry copy delay-matched to wet OS latency** → **per-sample** mid emphasis → **4× polyphase IIR oversampled** tanh drive (per-sample drive) → quantize → **lo-fi LP** → hold-decimate (**4-sample hold crossfade**, per-sample lo-fi) → **per-sample** mix/gain → output trim
+     → MemphisGritDsp: **dry copy delay-matched to wet OS latency** → **SR-stable** mid HP → **4× polyphase IIR oversampled** tanh drive (per-sample drive) → **biquad LP + 2× TPDF bit crush** → hold-decimate (**4-sample hold crossfade**, per-sample lo-fi) → **per-sample** mix/gain → output trim
 ```
 
 ## Realtime / latency

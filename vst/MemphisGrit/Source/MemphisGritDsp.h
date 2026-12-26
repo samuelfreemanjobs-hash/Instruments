@@ -5,15 +5,17 @@
  *
  *   DRY ── latency-matched delay (= OS group delay) ─┐
  *                                                    ├── MIX → OUTPUT trim → ceiling
- *   WET  → mid emphasis → 4× OS tanh drive → bit crush → lo-fi LP → sample-hold decimation
+ *   WET  → SR-stable mid HP → 4× OS tanh drive → biquad lo-fi LP → TPDF bit crush → sample-hold
  *        (4-sample hold crossfade; drive / lo-fi / mid applied per host sample on wet path)
  */
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
 
+#include <cstdint>
 #include <memory>
 #include <vector>
 
+#include "biquad.h"
 #include "parameter_smoothing.h"
 
 class MemphisGritDsp {
@@ -33,10 +35,15 @@ public:
 
   void process(juce::AudioBuffer<float>& buffer);
 
+  /** Contract surface for headless tests (not realtime UI). */
+  float midHpAlpha() const noexcept { return hpSmoothAlpha_; }
+  int holdIntervalSamples(float lofiNorm) const noexcept { return holdInterval(lofiNorm); }
+
 private:
   static float softClip(float x, float drive) noexcept;
-  static float quantizeBits(float x, float lofiNorm) noexcept;
-  static int holdInterval(float lofiNorm) noexcept;
+  float quantizeBits(float x, float lofiNorm, int channel) noexcept;
+  static float decimLpHz(float lofiNorm) noexcept;
+  int holdInterval(float lofiNorm) const noexcept;
   static float applyMidGrit(float x, float midNorm) noexcept;
 
   void runPostDecimationSample(float& sample, float lofi, int channel) noexcept;
@@ -69,7 +76,10 @@ private:
   std::vector<int> holdIntervals_;
   std::vector<float> holdValues_;
   std::vector<float> hpState_;
-  std::vector<float> decimLpState_;
+  std::vector<DspBiquad> decimBiquad_;
+  std::vector<uint32_t> ditherState_;
+  float hpSmoothAlpha_ = 0.985f;
+  static constexpr float kMidHpHz = 95.0f;
   std::vector<int> holdXfadeLeft_;
   std::vector<float> holdXfadeFrom_;
   static constexpr int kHoldCrossfadeSamples = 4;

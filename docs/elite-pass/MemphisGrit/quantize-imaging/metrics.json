@@ -1,0 +1,10 @@
+{
+  "before_sample_rate_hz": 48000,
+  "before_lofi_alias_8_16k_dbfs": -77.85411188248791,
+  "before_hf_10_22_dbfs": -79.69521028790166,
+  "after_sample_rate_hz": 48000,
+  "after_lofi_alias_8_16k_dbfs": -77.73194973194629,
+  "after_hf_10_22_dbfs": -79.7068485245847,
+  "lofi_alias_8_16k_delta_db": 0.1221621505416266,
+  "hf_10_22_delta_db": -0.011638236683040759
+}

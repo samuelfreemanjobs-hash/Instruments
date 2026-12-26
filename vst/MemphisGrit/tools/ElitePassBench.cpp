@@ -11,9 +11,10 @@
 
 namespace {
 
-constexpr double kSampleRate = 48000.0;
 constexpr int kBlock = 512;
 constexpr int kRenderSeconds = 4;
+
+double gSampleRate = 48000.0;
 
 void setParam(MemphisGritAudioProcessor& p, const char* id, float value) {
   if (auto* param = p.getAPVTS().getParameter(id)) {
@@ -45,6 +46,9 @@ void writeWav(const char* path, const std::vector<float>& mono) {
 
   juce::File outFile(path);
   outFile.getParentDirectory().createDirectory();
+  if (outFile.existsAsFile()) {
+    outFile.deleteFile();
+  }
   std::unique_ptr<juce::FileOutputStream> stream(outFile.createOutputStream());
   if (!stream) {
     std::fprintf(stderr, "Failed to open %s\n", path);
@@ -53,7 +57,7 @@ void writeWav(const char* path, const std::vector<float>& mono) {
 
   juce::WavAudioFormat format;
   std::unique_ptr<juce::AudioFormatWriter> writer(
-      format.createWriterFor(stream.release(), kSampleRate, 1, 16, {}, 0));
+      format.createWriterFor(stream.release(), gSampleRate, 1, 16, {}, 0));
   if (!writer) {
     std::fprintf(stderr, "Failed to create WAV writer for %s\n", path);
     return;
@@ -83,7 +87,7 @@ std::vector<float> renderLofiTone(MemphisGritAudioProcessor& proc, int totalSamp
   while (written < totalSamples) {
     const int n = juce::jmin(kBlock, totalSamples - written);
     for (int i = 0; i < n; ++i) {
-      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(kSampleRate);
+      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(gSampleRate);
       const float x = 0.58f * std::sin(juce::MathConstants<float>::twoPi * kHz * t);
       block.setSample(0, i, x);
       block.setSample(1, i, x);
@@ -123,7 +127,7 @@ std::vector<float> render1kDrive(MemphisGritAudioProcessor& proc, int totalSampl
   while (written < totalSamples) {
     const int n = juce::jmin(kBlock, totalSamples - written);
     for (int i = 0; i < n; ++i) {
-      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(kSampleRate);
+      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(gSampleRate);
       const float x = 0.55f * std::sin(juce::MathConstants<float>::twoPi * kHz * t);
       block.setSample(0, i, x);
       block.setSample(1, i, x);
@@ -152,7 +156,7 @@ std::vector<float> renderPhonkStress(MemphisGritAudioProcessor& proc, int totalS
   while (written < totalSamples) {
     const int n = juce::jmin(kBlock, totalSamples - written);
     for (int i = 0; i < n; ++i) {
-      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(kSampleRate);
+      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(gSampleRate);
       // Memphis/phonk stress: detuned cowbell-ish partials + 808-ish sine.
       const float x = 0.42f * std::sin(juce::MathConstants<float>::twoPi * 540.0f * t) +
                       0.28f * std::sin(juce::MathConstants<float>::twoPi * 800.0f * t) +
@@ -192,13 +196,13 @@ std::vector<float> renderLofiSweep(MemphisGritAudioProcessor& proc, int totalSam
   int sampleIndex = 0;
   while (written < totalSamples) {
     const int n = juce::jmin(kSweepBlock, totalSamples - written);
-    const float t0 = static_cast<float>(sampleIndex) / static_cast<float>(kSampleRate);
+    const float t0 = static_cast<float>(sampleIndex) / static_cast<float>(gSampleRate);
     const float lofi =
         juce::jlimit(0.0f, 1.0f, juce::jmap(t0, 0.25f, 1.75f, 0.05f, 0.95f));
     setParam(proc, MemphisGritAudioProcessor::kParamLofi, lofi);
 
     for (int i = 0; i < n; ++i) {
-      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(kSampleRate);
+      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(gSampleRate);
       const float x = 0.62f * std::sin(juce::MathConstants<float>::twoPi * 220.0f * t);
       block.setSample(0, i, x);
       block.setSample(1, i, x);
@@ -235,13 +239,13 @@ std::vector<float> renderDriveSweep(MemphisGritAudioProcessor& proc, int totalSa
   int sampleIndex = 0;
   while (written < totalSamples) {
     const int n = juce::jmin(kSweepBlock, totalSamples - written);
-    const float t0 = static_cast<float>(sampleIndex) / static_cast<float>(kSampleRate);
+    const float t0 = static_cast<float>(sampleIndex) / static_cast<float>(gSampleRate);
     const float drive =
         juce::jlimit(0.0f, 1.0f, juce::jmap(t0, 0.25f, 1.75f, 0.12f, 0.98f));
     setParam(proc, MemphisGritAudioProcessor::kParamDrive, drive);
 
     for (int i = 0; i < n; ++i) {
-      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(kSampleRate);
+      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(gSampleRate);
       const float x = 0.62f * std::sin(juce::MathConstants<float>::twoPi * 220.0f * t);
       block.setSample(0, i, x);
       block.setSample(1, i, x);
@@ -268,7 +272,7 @@ std::vector<float> renderMixHalfCoherence(MemphisGritAudioProcessor& proc, int t
   juce::MidiBuffer midi;
   juce::AudioBuffer<float> block(2, kBlock);
 
-  proc.prepareToPlay(kSampleRate, kBlock);
+  proc.prepareToPlay(gSampleRate, kBlock);
   setBool(proc, MemphisGritAudioProcessor::kParamBypass, false);
   setParam(proc, MemphisGritAudioProcessor::kParamMix, 0.5f);
   setParam(proc, MemphisGritAudioProcessor::kParamDrive, 0.08f);
@@ -281,7 +285,7 @@ std::vector<float> renderMixHalfCoherence(MemphisGritAudioProcessor& proc, int t
   while (written < totalSamples) {
     const int n = juce::jmin(kBlock, totalSamples - written);
     for (int i = 0; i < n; ++i) {
-      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(kSampleRate);
+      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(gSampleRate);
       const float x = 0.55f * std::sin(juce::MathConstants<float>::twoPi * kHz * t);
       block.setSample(0, i, x);
       block.setSample(1, i, x);
@@ -307,7 +311,7 @@ std::vector<float> renderParamSweep(MemphisGritAudioProcessor& proc, int totalSa
   constexpr int kSweepBlock = 64;
   juce::AudioBuffer<float> block(2, kSweepBlock);
 
-  proc.prepareToPlay(kSampleRate, kSweepBlock);
+  proc.prepareToPlay(gSampleRate, kSweepBlock);
   setBool(proc, MemphisGritAudioProcessor::kParamBypass, false);
   setParam(proc, MemphisGritAudioProcessor::kParamDrive, 0.72f);
   setParam(proc, MemphisGritAudioProcessor::kParamLofi, 0.62f);
@@ -318,13 +322,13 @@ std::vector<float> renderParamSweep(MemphisGritAudioProcessor& proc, int totalSa
   int sampleIndex = 0;
   while (written < totalSamples) {
     const int n = juce::jmin(kSweepBlock, totalSamples - written);
-    const float t0 = static_cast<float>(sampleIndex) / static_cast<float>(kSampleRate);
+    const float t0 = static_cast<float>(sampleIndex) / static_cast<float>(gSampleRate);
     const float mix =
         juce::jlimit(0.0f, 1.0f, juce::jmap(t0, 0.25f, 1.75f, 0.0f, 1.0f));
     setParam(proc, MemphisGritAudioProcessor::kParamMix, mix);
 
     for (int i = 0; i < n; ++i) {
-      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(kSampleRate);
+      const float t = static_cast<float>(sampleIndex + i) / static_cast<float>(gSampleRate);
       const float x = 0.62f * std::sin(juce::MathConstants<float>::twoPi * 220.0f * t);
       block.setSample(0, i, x);
       block.setSample(1, i, x);
@@ -364,10 +368,10 @@ double benchmarkCpu(MemphisGritAudioProcessor& proc, int iterations) {
   const auto t1 = std::chrono::steady_clock::now();
   const double us =
       std::chrono::duration<double, std::micro>(t1 - t0).count() / static_cast<double>(iterations);
-  const double blockUs = 1.0e6 * static_cast<double>(kBlock) / kSampleRate;
+  const double blockUs = 1.0e6 * static_cast<double>(kBlock) / gSampleRate;
   const double realtimePct = (us / blockUs) * 100.0;
   std::printf("CPU: %.2f us/block (%d samples @ %.0f Hz) = %.3f%% realtime\n", us, kBlock,
-              kSampleRate, realtimePct);
+              gSampleRate, realtimePct);
   return us;
 }
 
@@ -377,7 +381,7 @@ int main(int argc, char** argv) {
   if (argc < 2) {
     std::fprintf(
         stderr,
-        "Usage: %s <out> [--cpu-only|--tone-1k <p>|--param-sweep <p>|--mix-half <p>|--drive-sweep <p>|--lofi-sweep <p>|--lofi-tone <p>]\n",
+        "Usage: %s <out> [--sample-rate <Hz>] [--cpu-only|--tone-1k <p>|...]\n",
         argv[0]);
     return 2;
   }
@@ -390,7 +394,9 @@ int main(int argc, char** argv) {
   const char* lofiSweepPath = nullptr;
   const char* lofiTonePath = nullptr;
   for (int i = 2; i < argc; ++i) {
-    if (std::strcmp(argv[i], "--cpu-only") == 0) {
+    if (std::strcmp(argv[i], "--sample-rate") == 0 && i + 1 < argc) {
+      gSampleRate = std::atof(argv[++i]);
+    } else if (std::strcmp(argv[i], "--cpu-only") == 0) {
       cpuOnly = true;
     } else if (std::strcmp(argv[i], "--tone-1k") == 0 && i + 1 < argc) {
       tone1kPath = argv[++i];
@@ -408,7 +414,7 @@ int main(int argc, char** argv) {
   }
 
   MemphisGritAudioProcessor proc;
-  proc.prepareToPlay(kSampleRate, kBlock);
+  proc.prepareToPlay(gSampleRate, kBlock);
   setBool(proc, MemphisGritAudioProcessor::kParamBypass, false);
   setParam(proc, MemphisGritAudioProcessor::kParamMix, 1.0f);
   setParam(proc, MemphisGritAudioProcessor::kParamDrive, 0.92f);
@@ -421,7 +427,7 @@ int main(int argc, char** argv) {
   benchmarkCpu(proc, 8000);
 
   if (!cpuOnly) {
-    const int total = static_cast<int>(kSampleRate * kRenderSeconds);
+    const int total = static_cast<int>(gSampleRate * kRenderSeconds);
   const auto mono = renderPhonkStress(proc, total);
     writeWav(wavPath, mono);
     if (tone1kPath != nullptr) {
