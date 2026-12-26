@@ -25,7 +25,7 @@ juce_add_plugin(MemphisPhonkFactory
     NEEDS_MIDI_OUTPUT FALSE
     IS_MIDI_EFFECT FALSE
     EDITOR_WANTS_KEYBOARD_FOCUS FALSE
-    COPY_PLUGIN_AFTER_BUILD TRUE)
+    COPY_PLUGIN_AFTER_BUILD FALSE)
 
 target_sources(MemphisPhonkFactory
     PRIVATE
