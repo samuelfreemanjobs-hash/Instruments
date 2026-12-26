@@ -11,7 +11,7 @@ ctest --test-dir build -R PluggVAElitePassVerify --output-on-failure
 
 ## Focus (latest: continuous improvement pass #5)
 
-**High-note unison / supersaw aliasing** — passes #1–#4 hardened drive OS, filter tracking, and macro hygiene; the remaining gap on PR #224 was **detuned five-voice saw stacks** folding non-harmonic energy. Pass #5 keeps PR #224 behavior via `PolyBlepOscillator::pass4Process` / `setPass4UnisonOscForMeasurement`. Production uses **pitch-aware band-limited saw** (rising-saw polarity matched to polyBLEP; Fourier partials up to `floor(0.45·sr/f₀)` via harmonic recurrence) blended in via smoothstep on phase increment plus unison bias. **Square, pulse, and triangle** still use **2× boxcar-averaged polyBLEP** when the blend is active (not additive band-limiting). No output lowpass and no Hz hard gate.
+**High-note unison / supersaw aliasing** — passes #1–#4 hardened drive OS, filter tracking, and macro hygiene; the remaining gap on PR #224 was **detuned five-voice saw stacks** folding non-harmonic energy. Pass #5 keeps PR #224 behavior via `PolyBlepOscillator::pass4Process` / `setPass4UnisonOscForMeasurement`. Production uses **pitch-aware band-limited saw** (rising-saw polarity matched to polyBLEP; Fourier partials up to `min(floor(0.45·sr/f₀), 96)` via harmonic recurrence) blended in via smoothstep on phase increment plus unison bias. **Square, pulse, and triangle** still use **2× boxcar-averaged polyBLEP** when the blend is active (not additive band-limiting). No output lowpass and no Hz hard gate.
 
 Automated gate: `PluggVATests` sweeps MIDI 24–96 for RMS flatness (E4 / crossfade band vs pass #4) and low-unison brightness vs pass #4.
 

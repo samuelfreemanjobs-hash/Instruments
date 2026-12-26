@@ -101,7 +101,8 @@ private:
     float processBandlimitedSaw() noexcept
     {
         const double f0 = std::max (1.0, phaseInc_ * sampleRate_);
-        const int hMax = std::clamp (static_cast<int> (std::floor (0.45 * sampleRate_ / f0)), 1, 512);
+        const int hNyquist = static_cast<int> (std::floor (0.45 * sampleRate_ / f0));
+        const int hMax = std::clamp (hNyquist, 1, 96);
         const double angle = phase_ * 6.283185307179586;
         const double sa = std::sin (angle);
         const double ca = std::cos (angle);
