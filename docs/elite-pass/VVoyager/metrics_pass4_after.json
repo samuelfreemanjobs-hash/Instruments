@@ -1,15 +1,15 @@
 {
   "sampleRateHz": 48000,
   "blockSize": 512,
-  "sawOutputPeakDbfs": -15.8035,
-  "sawAliasPeakDbfs": 2.16874,
-  "subOscAliasPeakDbfs": 34.645,
-  "pulseAliasPeakDbfs": 14.1369,
-  "triangleAliasPeakDbfs": 8.37212,
-  "retriggerClickPeakDbfs": -15.8339,
-  "filterHighResPeakDbfs": -13.3418,
-  "cutoffZipperDeltaDbfs": -21.69,
-  "resonanceZipperDeltaDbfs": -25.6071,
-  "filterScrapeZipperDeltaDbfs": -23.6755,
-  "cpuPercentOneVoice": 0.94093
+  "sawOutputPeakDbfs": -15.3673,
+  "sawAliasPeakDbfs": 11.5157,
+  "subOscAliasPeakDbfs": -19.0872,
+  "pulseAliasPeakDbfs": 12.359,
+  "triangleAliasPeakDbfs": -37.0983,
+  "retriggerClickPeakDbfs": -14.7467,
+  "filterHighResPeakDbfs": -12.7786,
+  "cutoffZipperDeltaDbfs": -26.3698,
+  "resonanceZipperDeltaDbfs": -34.4983,
+  "filterScrapeZipperDeltaDbfs": -39.1501,
+  "cpuPercentOneVoice": 1.9162
 }

@@ -5,7 +5,7 @@
   "conditions": {
     "sampleRateHz": 48000,
     "blockSize": 512,
-    "note": "Pass #1: PolyBLEP pulse. Pass #2: smoothed filter base cutoff. Pass #3: smoothed resonance + cutoff-aware Q. Pass #4: band-limited triangle + linear unity mixer. Sub alias metric uses f_sub = f_midi/2."
+    "note": "Pass #1: PolyBLEP pulse. Pass #2: smoothed filter base cutoff. Pass #3: smoothed resonance + cutoff-aware Q. Pass #4: band-limited triangle + continuous mixer saturation (audit). Harness: noteOff/hard voice reset + fundamental assert per test note."
   },
   "pass1": {
     "weakestArea": "pulseOscAlias",
@@ -70,28 +70,28 @@
   "pass4": {
     "weakestArea": {
       "id": "triangleOscAlias",
-      "diagnosis": "After pass #3, filter scrapes improved; wide-open FFT on triangle (OSC3 default, MIDI 85) showed the worst oscillator spur at 28.78 dBFS. Unity nominal mixer drive still ran tanh, folding intermods on harmonic-rich waves.",
-      "fix": "Fourier band-limited triangle per osc; linear mix when effective mixer drive ≤ 1.02; VoyagerEliteMetrics triangle stress + demo WAVs."
+      "diagnosis": "Naive triangle + harmonic folding at the mixer. Early pass #4 harness left MIDI 85 stuck on prior note (88), inflating triangleAliasPeakDbfs; audit remeasured with noteOff/hard reset and fundamental checks.",
+      "fix": "Fourier band-limited triangle; always apply tanh(x·d)/tanh(d) mixer saturation (no drive≤1.02 bypass); VoyagerMixerDriveContinuity ctest; harness voice flush + dominant-fundamental asserts."
     },
     "before": {
-      "triangleAliasPeakDbfs": 28.7803,
-      "pulseAliasPeakDbfs": 18.3553,
-      "sawAliasPeakDbfs": 6.55611,
-      "filterScrapeZipperDeltaDbfs": -23.2239,
-      "cpuPercentOneVoice": 0.824778
+      "triangleAliasPeakDbfs": -25.58,
+      "pulseAliasPeakDbfs": 12.359,
+      "sawAliasPeakDbfs": 11.5157,
+      "subOscAliasPeakDbfs": -19.0872,
+      "filterScrapeZipperDeltaDbfs": -39.1501,
+      "cpuPercentOneVoice": 0.750185
     },
     "after": {
-      "triangleAliasPeakDbfs": 8.37212,
-      "pulseAliasPeakDbfs": 14.1369,
-      "sawAliasPeakDbfs": 2.16874,
-      "filterScrapeZipperDeltaDbfs": -23.6755,
-      "cpuPercentOneVoice": 0.94093
+      "triangleAliasPeakDbfs": -37.0983,
+      "pulseAliasPeakDbfs": 12.359,
+      "sawAliasPeakDbfs": 11.5157,
+      "subOscAliasPeakDbfs": -19.0872,
+      "filterScrapeZipperDeltaDbfs": -39.1501,
+      "cpuPercentOneVoice": 1.9162
     },
     "deltaDb": {
-      "triangleAliasPeakDbfs": -20.4082,
-      "pulseAliasPeakDbfs": -4.2184,
-      "sawAliasPeakDbfs": -4.3874,
-      "cpuPercentOneVoice": 0.1162
+      "triangleAliasPeakDbfs": -11.5183,
+      "cpuPercentOneVoice": 1.166
     }
   }
 }

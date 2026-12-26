@@ -2,6 +2,7 @@
 #include "SynthEditor.h"
 #include "MoogStackLineage.h"
 #include "VoyagerPresetBank.h"
+#include "MoogVoyagerMixerSaturation.h"
 
 namespace
 {
@@ -112,8 +113,7 @@ float MoogVoyagerAudioProcessor::SynthVoice::noteToHz(int midiNote, float octave
 
 float MoogVoyagerAudioProcessor::SynthVoice::mixerSaturate(float sample, float drive) noexcept
 {
-    const float d = juce::jmax(1.0f, drive);
-    return std::tanh(sample * d) / std::tanh(d);
+    return moogvoyager::applyMixerSaturation(sample, drive);
 }
 
 float MoogVoyagerAudioProcessor::SynthVoice::computeCutoffHz(const VoiceParams& params, float filterEnv,
@@ -303,8 +303,7 @@ void MoogVoyagerAudioProcessor::SynthVoice::renderNextBlock(juce::AudioBuffer<fl
         }
 
         const float mixerDrive = params.mixerDrive * params.stackMixerScale * (params.mixerOd ? 1.55f : 1.0f);
-        if (mixerDrive > 1.02f)
-            mixed = mixerSaturate(mixed, mixerDrive);
+        mixed = mixerSaturate(mixed, mixerDrive);
 
         const float filterEnv = filterAdsr.getNextSample();
         const float ampEnv = ampAdsr.getNextSample();
@@ -568,6 +567,12 @@ void MoogVoyagerAudioProcessor::prepareToPlay(double sampleRate, int samplesPerB
 }
 
 void MoogVoyagerAudioProcessor::releaseResources() {}
+
+void MoogVoyagerAudioProcessor::hardResetVoicesForOfflineHarness() noexcept
+{
+    keyboardState.reset();
+    synthesiser.allNotesOff(0, false);
+}
 
 bool MoogVoyagerAudioProcessor::isBusesLayoutSupported(const BusesLayout& layouts) const
 {

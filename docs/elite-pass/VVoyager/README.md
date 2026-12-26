@@ -2,9 +2,9 @@
 
 Commercial trap/phonk/drill focus: measurable DSP quality, not GUI.
 
-## Pass #4 (triangle OSC + unity mixer path)
+## Pass #4 (triangle OSC + continuous mixer saturation)
 
-**OSC3 triangle alias + unity-drive mixer IM.** After pass #3, wide-open FFT on **triangle** (factory OSC3 default, MIDI 85) showed the loudest remaining oscillator spur (`triangleAliasPeakDbfs` **28.78 dBFS**) versus pulse (**18.36**) and saw (**6.56**). Root cause: **mixer tanh at nominal drive (1.0)** folding intermods on harmonic-rich waves, plus a naive triangle with no band-limiting under drive. **Linear mix when effective drive ≤ 1.02** and **Fourier band-limited triangle** cut the triangle spur by **~20.4 dB** (**28.78 → 8.37 dBFS**). Prior pass metrics unchanged within harness drift; CPU **0.82% → 0.94%** one-voice @ 48 kHz.
+**Band-limited triangle + click-free mixer drive.** After pass #3, the loudest remaining wide-open oscillator spur on **triangle** (OSC1 triangle, MIDI 85) was a naive ramp (`triangleAliasPeakDbfs` **−25.58 dBFS** with a corrected harness). **Fourier band-limited triangle** pulls that spur to **−37.10 dBFS** (**~11.5 dB** quieter alias energy). Mixer drive now **always** uses `tanh(x·d)/tanh(d)` (audit removed a **drive ≤ 1.02** bypass that caused a **~+2.4 dB** level step); `VoyagerMixerDriveContinuity` sweeps **0.99–1.05**. The metrics harness sends **noteOff**, **hard-resets** the mono voice, and **asserts** the measured fundamental matches each test MIDI note. CPU **0.75% → 1.92%** one-voice @ 48 kHz / 512.
 
 Plots: `triangle_alias_compare.png` from `demo_triangle_before.wav` / `demo_triangle.wav`.
 

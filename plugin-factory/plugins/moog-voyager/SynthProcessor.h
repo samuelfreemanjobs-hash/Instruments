@@ -82,6 +82,9 @@ public:
 
     juce::MidiKeyboardState& getKeyboardState() noexcept { return keyboardState; }
 
+    /** Immediate all-voice silence for offline metrics (no release tail). */
+    void hardResetVoicesForOfflineHarness() noexcept;
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
