@@ -177,6 +177,7 @@ void TrapLordSynthAudioProcessor::prepareToPlay (double sr, int block)
     chorus.setFeedback (0.08f);
 
     hpStateL = hpStateR = hpPrevInL = hpPrevInR = 0.f;
+    dirtCrushMix = 0.f;
 
     arpPhase = 0.;
     rotaryPhase = 0.;
@@ -298,7 +299,7 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
         for (const auto meta : midi)
         {
             if (meta.getMessage().isNoteOn())
-                dirtCrushFadeSamples = juce::jmax (dirtCrushFadeSamples, int (std::round (0.005 * currentRate)));
+                dirtCrushFadeSamples = juce::jmax (dirtCrushFadeSamples, int (std::round (0.008 * currentRate)));
         }
     }
 
@@ -348,16 +349,28 @@ void TrapLordSynthAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer
     {
         const int bits = juce::jmax (6, 14 - int (dirt * 10.f));
         const float crush = std::pow (2.f, float (bits));
-        const int fadeLen = juce::jmax (1, int (std::round (0.005 * currentRate)));
+        const int fadeLen = juce::jmax (1, int (std::round (0.008 * currentRate)));
         const bool crushFadeIn = phonk808Bus;
+        const float mixSmoothCoef = currentRate > 0.
+                                      ? 1.f - std::exp (-1.f / float (0.0025 * currentRate))
+                                      : 1.f;
         for (int i = 0; i < buffer.getNumSamples(); ++i)
         {
-            float mix = 1.f;
+            float targetMix = 1.f;
             if (crushFadeIn && dirtCrushFadeSamples > 0)
             {
-                mix = 1.f - float (dirtCrushFadeSamples) / float (fadeLen);
+                const float t = 1.f - float (dirtCrushFadeSamples) / float (fadeLen);
+                targetMix = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * juce::jlimit (0.f, 1.f, t));
                 --dirtCrushFadeSamples;
             }
+            float mix = targetMix;
+            if (crushFadeIn)
+            {
+                dirtCrushMix += mixSmoothCoef * (targetMix - dirtCrushMix);
+                mix = dirtCrushMix;
+            }
+            else
+                dirtCrushMix = 1.f;
             for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
             {
                 auto* d = buffer.getWritePointer (ch);
