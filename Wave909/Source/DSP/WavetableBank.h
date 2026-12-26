@@ -10,6 +10,7 @@ namespace wave909::dsp
 
 constexpr std::size_t kWavetableCount = 64;
 constexpr std::size_t kWavetableSize = 2048;
+constexpr std::size_t kWavetableMipLevels = 5;
 
 /** Procedural 64-wave bank for trap/phonk morphs (sampleless). */
 class WavetableBank
@@ -17,14 +18,16 @@ class WavetableBank
 public:
     void rebuild() noexcept
     {
-        for (std::size_t w = 0; w < kWavetableCount; ++w)
-            buildWave (w, tables_[w]);
+        for (std::size_t mip = 0; mip < kWavetableMipLevels; ++mip)
+            for (std::size_t w = 0; w < kWavetableCount; ++w)
+                buildWave (w, tables_[mip][w], static_cast<int> (mip));
     }
 
-    const std::array<float, kWavetableSize>& getTable (std::size_t index) const noexcept
+    const std::array<float, kWavetableSize>& getTable (std::size_t index, std::size_t mip = 0) const noexcept
     {
         const auto idx = std::min (index, kWavetableCount - 1);
-        return tables_[idx];
+        const auto mipIdx = std::min (mip, kWavetableMipLevels - 1);
+        return tables_[mipIdx][idx];
     }
 
     static float sampleAt (const std::array<float, kWavetableSize>& table, double phase01) noexcept
@@ -47,25 +50,40 @@ public:
         return ((c3 * frac + c2) * frac + c1) * frac + c0;
     }
 
-    float sampleMorph (double phase01, float positionNorm) const noexcept
+    float sampleMorph (double phase01, float positionNorm, double phaseIncCycles) const noexcept
     {
         positionNorm = std::clamp (positionNorm, 0.0f, 1.0f);
+        phaseIncCycles = std::max (phaseIncCycles, 1.0e-12);
+
+        const double mipFloat = std::log2 (phaseIncCycles * static_cast<double> (kWavetableSize));
+        const float mipClamped = static_cast<float> (std::clamp (mipFloat, 0.0, static_cast<double> (kWavetableMipLevels - 1)));
+        const auto mip0 = static_cast<std::size_t> (mipClamped);
+        const auto mip1 = std::min (mip0 + 1, kWavetableMipLevels - 1);
+        const float mipFrac = mipClamped - static_cast<float> (mip0);
+
+        const float a = sampleMorphAtMip (phase01, positionNorm, mip0);
+        const float b = sampleMorphAtMip (phase01, positionNorm, mip1);
+        return a + (b - a) * mipFrac;
+    }
+
+private:
+    float sampleMorphAtMip (double phase01, float positionNorm, std::size_t mip) const noexcept
+    {
         const float scaled = positionNorm * static_cast<float> (kWavetableCount - 1);
         const auto i0 = static_cast<std::size_t> (scaled);
         const auto i1 = std::min (i0 + 1, kWavetableCount - 1);
         const float frac = scaled - static_cast<float> (i0);
 
-        const float a = sampleAt (tables_[i0], phase01);
-        const float b = sampleAt (tables_[i1], phase01);
+        const float a = sampleAt (tables_[mip][i0], phase01);
+        const float b = sampleAt (tables_[mip][i1], phase01);
         return a + (b - a) * frac;
     }
 
-private:
-    static void buildWave (std::size_t waveIndex, std::array<float, kWavetableSize>& out) noexcept
+    static void buildWave (std::size_t waveIndex, std::array<float, kWavetableSize>& out, int mipLevel) noexcept
     {
         const float t = static_cast<float> (waveIndex) / static_cast<float> (kWavetableCount - 1);
-        const int maxHarm = static_cast<int> (2.0f + t * 46.0f);
-
+        int maxHarm = static_cast<int> (2.0f + t * 46.0f);
+        maxHarm = std::max (1, maxHarm >> mipLevel);
         for (std::size_t i = 0; i < kWavetableSize; ++i)
         {
             const double phase = static_cast<double> (i) / static_cast<double> (kWavetableSize);
@@ -101,7 +119,7 @@ private:
 
     static constexpr double juceTwoPi = 6.283185307179586;
 
-    std::array<std::array<float, kWavetableSize>, kWavetableCount> tables_{};
+    std::array<std::array<std::array<float, kWavetableSize>, kWavetableCount>, kWavetableMipLevels> tables_{};
 };
 
 } // namespace wave909::dsp

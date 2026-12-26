@@ -69,6 +69,24 @@ target_compile_definitions (Wave909OfflineRender
 )
 add_dependencies (Wave909OfflineRender Wave909)
 
+add_executable (Wave909CpuBench tools/CpuBench.cpp)
+target_link_libraries (Wave909CpuBench
+    PRIVATE
+        Wave909
+        juce::juce_audio_processors
+        juce::juce_audio_utils
+)
+target_include_directories (Wave909CpuBench PRIVATE
+    Source
+    "${CMAKE_BINARY_DIR}/Wave909/Wave909_artefacts/JuceLibraryCode"
+)
+target_compile_definitions (Wave909CpuBench
+    PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+)
+add_dependencies (Wave909CpuBench Wave909)
+
 add_executable (Wave909Tests Tests/DSP/WavetableBankTests.cpp)
 target_include_directories (Wave909Tests PRIVATE Source)
 target_compile_features (Wave909Tests PRIVATE cxx_std_20)
