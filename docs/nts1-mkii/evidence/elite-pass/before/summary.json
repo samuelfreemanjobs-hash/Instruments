@@ -1,0 +1,786 @@
+[
+  {
+    "slug": "tr808_kick_phonk",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      38,
+      28,
+      1,
+      78,
+      62,
+      48
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": -0.000153623114,
+        "alias_inharmonic_db": 71.02880056241739,
+        "cpu_ns_per_sample": 30.55
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 3.57927347e-05,
+        "alias_inharmonic_db": 89.98385077118421,
+        "cpu_ns_per_sample": 30.04
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": -3.57589443e-06,
+        "alias_inharmonic_db": 101.69824704639646,
+        "cpu_ns_per_sample": 50.77
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": -3.77332725e-07,
+        "alias_inharmonic_db": 120.1548763149751,
+        "cpu_ns_per_sample": 31.08
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 8.92748062e-08,
+        "alias_inharmonic_db": 129.06726796633563,
+        "cpu_ns_per_sample": 46.39
+      }
+    ],
+    "worst_alias_db": 129.06726796633563,
+    "worst_note": 84,
+    "cpu_ns_per_sample_max": 50.77,
+    "cpu_ns_per_sample_mean": 37.766000000000005
+  },
+  {
+    "slug": "cardo_got_wings_gfunk",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      62,
+      42,
+      32,
+      22,
+      48,
+      52
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": 0.0659236833,
+        "alias_inharmonic_db": 16.829268883704795,
+        "cpu_ns_per_sample": 86.07
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 0.0777659416,
+        "alias_inharmonic_db": 13.780174910636605,
+        "cpu_ns_per_sample": 85.89
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": 0.082876876,
+        "alias_inharmonic_db": 13.140588371077836,
+        "cpu_ns_per_sample": 84.65
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 0.0872081593,
+        "alias_inharmonic_db": 12.390241226392611,
+        "cpu_ns_per_sample": 81.94
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 0.0893922597,
+        "alias_inharmonic_db": 15.231136324470377,
+        "cpu_ns_per_sample": 82.19
+      }
+    ],
+    "worst_alias_db": 16.829268883704795,
+    "worst_note": 36,
+    "cpu_ns_per_sample_max": 86.07,
+    "cpu_ns_per_sample_mean": 84.148
+  },
+  {
+    "slug": "ensoniq_eps1_memphis_bass",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      68,
+      45,
+      42,
+      25,
+      8,
+      55
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": -0.148283392,
+        "alias_inharmonic_db": -26.10127194292221,
+        "cpu_ns_per_sample": 20.14
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": -0.0516493432,
+        "alias_inharmonic_db": 16.366001403183926,
+        "cpu_ns_per_sample": 20.28
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": -0.0873747021,
+        "alias_inharmonic_db": 8.137871230495794,
+        "cpu_ns_per_sample": 20.09
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 0.0,
+        "alias_inharmonic_db": 0.0,
+        "cpu_ns_per_sample": 19.99
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 0.0,
+        "alias_inharmonic_db": 0.0,
+        "cpu_ns_per_sample": 20.31
+      }
+    ],
+    "worst_alias_db": 16.366001403183926,
+    "worst_note": 48,
+    "cpu_ns_per_sample_max": 20.31,
+    "cpu_ns_per_sample_mean": 20.162
+  },
+  {
+    "slug": "khalifa_haze_stoner_bass",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      58,
+      48,
+      55,
+      32,
+      52,
+      62
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": -0.00015708305,
+        "alias_inharmonic_db": -9.698650479192555,
+        "cpu_ns_per_sample": 62.8
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": -0.000137421215,
+        "alias_inharmonic_db": -3.8719182724164725,
+        "cpu_ns_per_sample": 64.18
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": -1.64976736e-05,
+        "alias_inharmonic_db": -2.7160479549243655,
+        "cpu_ns_per_sample": 65.26
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 4.00610988e-05,
+        "alias_inharmonic_db": 4.97691985296481,
+        "cpu_ns_per_sample": 66.22
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 1.81349174e-06,
+        "alias_inharmonic_db": 6.595850420723379,
+        "cpu_ns_per_sample": 69.18
+      }
+    ],
+    "worst_alias_db": 6.595850420723379,
+    "worst_note": 84,
+    "cpu_ns_per_sample_max": 69.18,
+    "cpu_ns_per_sample_mean": 65.52799999999999
+  },
+  {
+    "slug": "juicy_j_three6_memphis_bass",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      52,
+      32,
+      20,
+      6,
+      50,
+      48
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": -0.000563467387,
+        "alias_inharmonic_db": 1.3666617421957172,
+        "cpu_ns_per_sample": 76.72
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 2.74500925e-11,
+        "alias_inharmonic_db": 0.0,
+        "cpu_ns_per_sample": 74.32
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": -0.000110836867,
+        "alias_inharmonic_db": 3.7676539635601825,
+        "cpu_ns_per_sample": 72.08
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 1.23133613e-13,
+        "alias_inharmonic_db": 0.0,
+        "cpu_ns_per_sample": 71.12
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 2.74500925e-11,
+        "alias_inharmonic_db": 0.0,
+        "cpu_ns_per_sample": 68.7
+      }
+    ],
+    "worst_alias_db": 3.7676539635601825,
+    "worst_note": 60,
+    "cpu_ns_per_sample_max": 76.72,
+    "cpu_ns_per_sample_mean": 72.588
+  },
+  {
+    "slug": "sh101_babyface_bass",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      18,
+      12,
+      22,
+      10,
+      40,
+      36
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": -0.0498396046,
+        "alias_inharmonic_db": -0.5949862035887566,
+        "cpu_ns_per_sample": 41.71
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": -0.04594234,
+        "alias_inharmonic_db": -0.5738027212426238,
+        "cpu_ns_per_sample": 40.02
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": -0.0484569296,
+        "alias_inharmonic_db": -0.4412616947650338,
+        "cpu_ns_per_sample": 40.18
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": -0.0476405099,
+        "alias_inharmonic_db": -0.15300801741792625,
+        "cpu_ns_per_sample": 40.53
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": -0.0464138687,
+        "alias_inharmonic_db": 0.8641098850264481,
+        "cpu_ns_per_sample": 40.71
+      }
+    ],
+    "worst_alias_db": 0.8641098850264481,
+    "worst_note": 84,
+    "cpu_ns_per_sample_max": 41.71,
+    "cpu_ns_per_sample_mean": 40.63
+  },
+  {
+    "slug": "moog_sub_phatty_bass",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      58,
+      42,
+      18,
+      8,
+      36,
+      32
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": 0.139011472,
+        "alias_inharmonic_db": -14.371958705879418,
+        "cpu_ns_per_sample": 45.64
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 0.142447293,
+        "alias_inharmonic_db": -12.770551033337645,
+        "cpu_ns_per_sample": 45.84
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": 0.143321261,
+        "alias_inharmonic_db": -14.911990952682704,
+        "cpu_ns_per_sample": 46.41
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 0.143995076,
+        "alias_inharmonic_db": -10.328474306886754,
+        "cpu_ns_per_sample": 46.83
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 0.14377813,
+        "alias_inharmonic_db": -0.6827583849869767,
+        "cpu_ns_per_sample": 47.82
+      }
+    ],
+    "worst_alias_db": -0.6827583849869767,
+    "worst_note": 84,
+    "cpu_ns_per_sample_max": 47.82,
+    "cpu_ns_per_sample_mean": 46.507999999999996
+  },
+  {
+    "slug": "larry_june_bay_cruise_bass",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      48,
+      50,
+      58,
+      20,
+      46,
+      50
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": 0.179143697,
+        "alias_inharmonic_db": -11.795222887680074,
+        "cpu_ns_per_sample": 40.54
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 0.178524062,
+        "alias_inharmonic_db": -9.24871627809975,
+        "cpu_ns_per_sample": 41.51
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": 0.177577004,
+        "alias_inharmonic_db": -6.088289148134312,
+        "cpu_ns_per_sample": 41.59
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 0.178545207,
+        "alias_inharmonic_db": -8.890329604698618,
+        "cpu_ns_per_sample": 41.84
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 0.17816633,
+        "alias_inharmonic_db": -6.469426352104185,
+        "cpu_ns_per_sample": 43.03
+      }
+    ],
+    "worst_alias_db": -6.088289148134312,
+    "worst_note": 60,
+    "cpu_ns_per_sample_max": 43.03,
+    "cpu_ns_per_sample_mean": 41.702
+  },
+  {
+    "slug": "juno_106_rnb_bass",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      44,
+      30,
+      10,
+      38,
+      36,
+      14
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": 0.222028404,
+        "alias_inharmonic_db": -31.28647642544824,
+        "cpu_ns_per_sample": 31.21
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 0.222295895,
+        "alias_inharmonic_db": -39.70988505773483,
+        "cpu_ns_per_sample": 33.3
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": 0.222495854,
+        "alias_inharmonic_db": -37.05792956800861,
+        "cpu_ns_per_sample": 31.57
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 0.22238116,
+        "alias_inharmonic_db": -28.537276136539905,
+        "cpu_ns_per_sample": 31.59
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 0.222385049,
+        "alias_inharmonic_db": -10.566920178512412,
+        "cpu_ns_per_sample": 32.26
+      }
+    ],
+    "worst_alias_db": -10.566920178512412,
+    "worst_note": 84,
+    "cpu_ns_per_sample_max": 33.3,
+    "cpu_ns_per_sample_mean": 31.986
+  },
+  {
+    "slug": "west_coast_moog_funk",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      24,
+      32,
+      12,
+      42,
+      35,
+      48
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": 0.163842097,
+        "alias_inharmonic_db": -13.175743584900925,
+        "cpu_ns_per_sample": 39.29
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 0.163767636,
+        "alias_inharmonic_db": -16.397936417260986,
+        "cpu_ns_per_sample": 39.66
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": 0.163995981,
+        "alias_inharmonic_db": -14.689794056902006,
+        "cpu_ns_per_sample": 40.02
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 0.163877785,
+        "alias_inharmonic_db": -18.18642377687809,
+        "cpu_ns_per_sample": 40.3
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 0.16385971,
+        "alias_inharmonic_db": -19.062206595262325,
+        "cpu_ns_per_sample": 40.15
+      }
+    ],
+    "worst_alias_db": -13.175743584900925,
+    "worst_note": 36,
+    "cpu_ns_per_sample_max": 40.3,
+    "cpu_ns_per_sample_mean": 39.884
+  },
+  {
+    "slug": "moog_voyager_se1_squelch",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      48,
+      32,
+      22,
+      25,
+      10,
+      42
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": 0.0397354662,
+        "alias_inharmonic_db": -15.798853103123381,
+        "cpu_ns_per_sample": 41.92
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 0.0445849411,
+        "alias_inharmonic_db": -14.88775034833882,
+        "cpu_ns_per_sample": 42.25
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": 0.0396914259,
+        "alias_inharmonic_db": -26.81777491526368,
+        "cpu_ns_per_sample": 41.93
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 0.0394375473,
+        "alias_inharmonic_db": -24.876638356581473,
+        "cpu_ns_per_sample": 42.02
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 0.039220266,
+        "alias_inharmonic_db": -24.118144591117638,
+        "cpu_ns_per_sample": 42.27
+      }
+    ],
+    "worst_alias_db": -14.88775034833882,
+    "worst_note": 48,
+    "cpu_ns_per_sample_max": 42.27,
+    "cpu_ns_per_sample_mean": 42.078
+  },
+  {
+    "slug": "prophet5_funk_rnb_bass",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      42,
+      28,
+      18,
+      8,
+      32,
+      30
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": 0.306132078,
+        "alias_inharmonic_db": -30.114675508230498,
+        "cpu_ns_per_sample": 28.31
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 0.306161106,
+        "alias_inharmonic_db": -34.44442293096591,
+        "cpu_ns_per_sample": 28.69
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": 0.306215942,
+        "alias_inharmonic_db": -35.82280917580895,
+        "cpu_ns_per_sample": 28.67
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 0.306748211,
+        "alias_inharmonic_db": -31.75254032496551,
+        "cpu_ns_per_sample": 29.06
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 0.307371587,
+        "alias_inharmonic_db": -24.46257007484943,
+        "cpu_ns_per_sample": 29.59
+      }
+    ],
+    "worst_alias_db": -24.46257007484943,
+    "worst_note": 84,
+    "cpu_ns_per_sample_max": 29.59,
+    "cpu_ns_per_sample_mean": 28.863999999999997
+  },
+  {
+    "slug": "dx7_lately_bass",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      48,
+      22,
+      6,
+      44,
+      36,
+      55
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": 0.000804091163,
+        "alias_inharmonic_db": -26.513160399693632,
+        "cpu_ns_per_sample": 55.96
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 0.000698416785,
+        "alias_inharmonic_db": -28.230475035821225,
+        "cpu_ns_per_sample": 56.97
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": -0.000383572013,
+        "alias_inharmonic_db": -28.375584246583898,
+        "cpu_ns_per_sample": 58.28
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": -1.57423838e-05,
+        "alias_inharmonic_db": -27.05671587427611,
+        "cpu_ns_per_sample": 60.8
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": -2.60343459e-05,
+        "alias_inharmonic_db": -27.39012743093415,
+        "cpu_ns_per_sample": 64.34
+      }
+    ],
+    "worst_alias_db": -26.513160399693632,
+    "worst_note": 36,
+    "cpu_ns_per_sample_max": 64.34,
+    "cpu_ns_per_sample_mean": 59.27
+  },
+  {
+    "slug": "dilla_type_bass",
+    "stress_params": true,
+    "params_10bit": [
+      0,
+      1023,
+      1023,
+      68,
+      18,
+      16,
+      45,
+      48,
+      22
+    ],
+    "notes": [
+      {
+        "note": 36,
+        "hz": 65.40639132514966,
+        "dc": 0.00147676573,
+        "alias_inharmonic_db": -29.353672791983364,
+        "cpu_ns_per_sample": 85.6
+      },
+      {
+        "note": 48,
+        "hz": 130.8127826502993,
+        "dc": 0.00110013527,
+        "alias_inharmonic_db": -40.69386476983741,
+        "cpu_ns_per_sample": 85.76
+      },
+      {
+        "note": 60,
+        "hz": 261.6255653005986,
+        "dc": -0.000317781494,
+        "alias_inharmonic_db": -42.13137708766975,
+        "cpu_ns_per_sample": 86.9
+      },
+      {
+        "note": 72,
+        "hz": 523.2511306011972,
+        "dc": 0.00045776859,
+        "alias_inharmonic_db": -46.625552675805466,
+        "cpu_ns_per_sample": 85.92
+      },
+      {
+        "note": 84,
+        "hz": 1046.5022612023945,
+        "dc": 0.000534518331,
+        "alias_inharmonic_db": -41.593482169496305,
+        "cpu_ns_per_sample": 85.26
+      }
+    ],
+    "worst_alias_db": -29.353672791983364,
+    "worst_note": 36,
+    "cpu_ns_per_sample_max": 86.9,
+    "cpu_ns_per_sample_mean": 85.888
+  }
+]

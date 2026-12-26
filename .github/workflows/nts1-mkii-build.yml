@@ -38,6 +38,7 @@ jobs:
 
       - name: Install ARM toolchain and Make
         run: |
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/archive_uri-https_packages_microsoft_com_ubuntu_24_04_prod-noble.list 2>/dev/null || true
           sudo apt-get update
           sudo apt-get install -y gcc-arm-none-eabi binutils-arm-none-eabi make python3 git
 
