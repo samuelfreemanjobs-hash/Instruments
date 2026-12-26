@@ -1,0 +1,4 @@
+C8_BEFORE fund_hz=4186.009277 fund_db=-15.937754 worst_inharm_hz=6132.084274 worst_inharm_db=-69.076485 suppression_dB=53.138731
+C8_AFTER fund_hz=4186.009277 fund_db=-15.886485 worst_inharm_hz=8773.434448 worst_inharm_db=-106.428290 suppression_dB=90.541805
+C7_AFTER fund_hz=2093.004639 fund_db=-16.622632 worst_inharm_hz=17663.282776 worst_inharm_db=-112.871823 suppression_dB=96.249191
+C6_UNISON_AFTER fund_hz=1021.419501 fund_db=-24.387357 worst_inharm_hz=4566.048431 worst_inharm_db=-134.543986 suppression_dB=110.156628
