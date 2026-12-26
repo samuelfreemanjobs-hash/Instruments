@@ -1,0 +1,30 @@
+WAVE-9090 pluginval strictness-5 flake investigation (Linux cloud VM, Dec 2025)
+================================================================================
+
+Report: shared CI hit one pluginval crash on WAVE-9090, green on rerun.
+
+Reproduction attempts
+---------------------
+- Release VST3: 30 consecutive runs, strictness 5, in-process, xvfb-run
+  Result: 30/30 SUCCESS (log: /opt/cursor/artifacts/pluginval-wave9090-30x.log on agent VM)
+- ASAN/UBSAN Debug build: Wave9090Tests + pluginval with CI=true (--skip-gui-tests)
+  Result: SUCCESS (no sanitizer faults on audio path)
+- ASAN with GUI tests enabled: JUCE Button listener heap-use-after-free in editor teardown
+  (pluginval Open plugin / GUI). CI sets CI=true → skip-gui-tests, so this path is not in GHA.
+
+Code hardening (defensive)
+--------------------------
+- VoiceManager: allocate only voices where isRendering() is false (was isActive()); avoids
+  retriggering a voice still in release tail — common source of pops and harsh state under
+  pluginval parameter/random MIDI stress.
+- Voice: nullptr bank guard; morph context primed at noteOn; slightly longer cutoff smoother
+  and note fade-in; filter/noise state reset on new note.
+- Editor destructor: clear preset onChange and APVTS attachments before child teardown.
+
+Conclusion
+----------
+Could not reproduce a crash on release builds under repeated strictness-5 pluginval. The most
+plausible in-repo causes were (1) pre-heap WavetableBank stack overflow on older commits
+(see agent memory L-0018), (2) voice reuse during release, (3) rare GUI teardown under ASAN
+when GUI tests are enabled. No crash fix was required for the CI skip-gui path; voice/editor
+hardening remains for robustness.
