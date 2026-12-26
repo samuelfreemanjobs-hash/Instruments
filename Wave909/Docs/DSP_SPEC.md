@@ -42,11 +42,11 @@ Output gain + soft limiter
 
 **Decision:** Single macro scales: (1) slow sine pitch LFO, (2) faster flutter LFO, (3) noise floor gain, (4) sub detune cents.
 
-## Oversampling
+## Oversampling / anti-alias
 
-**Decision:** None on filter in v0.1; destructive path uses pre-decimation soft clip only.
+**Elite pass #3 (rework):** Corrected pitch-aware `OscillatorAntiAlias` (bypass → stronger retention as phase increment rises); pristine drive always uses `TwoTimesNonlinear` (no threshold click); destructive path stays single-rate like pass #2 for voice-steal parity; WT-scan scales down at high phase increment. Wavetable bank unchanged from pass #2 (pass #3 mip/FM rebuild regressed steal probes [measured]).
 
-**Why:** CPU budget for 16 voices. Revisit if aliasing audible in QA.
+**Why:** Pass #2 metrics — weakest probe `wt_high_darkbell_c7` inharmonic alias; inverted one-pole and drive threshold caused silence/clicks [measured].
 
 ## Voice engine
 

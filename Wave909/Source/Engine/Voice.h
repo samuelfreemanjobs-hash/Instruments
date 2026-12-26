@@ -5,6 +5,7 @@
 #include "DSP/Effects/DestructiveStage.h"
 #include "DSP/Effects/TapeWobble.h"
 #include "DSP/Filter/ZdfLowpass.h"
+#include "DSP/OscillatorAntiAlias.h"
 #include "DSP/WavetableBank.h"
 
 #include <cmath>
@@ -37,6 +38,7 @@ public:
         scanPhase_ = 0.0;
         filter_.reset();
         destruct_.reset();
+        oscAa_.reset();
         tape_.reset();
         ampEnv_.reset();
         filtEnv_.reset();
@@ -44,6 +46,7 @@ public:
         stealFadeRemaining_ = 0;
         stealFadeTail_ = 0.0f;
         onsetRampRemaining_ = 0;
+        oscAaSeedPending_ = false;
     }
 
     bool isActive() const noexcept { return active_; }
@@ -74,7 +77,12 @@ public:
 
         applyParams (p);
         filter_.resetWithCutoff (p.filterCutoff);
-        destruct_.reset();
+        if (! stealing)
+            destruct_.reset();
+        if (! stealing)
+            oscAa_.reset();
+        else
+            oscAaSeedPending_ = true;
         tape_.reset();
         ampEnv_.reset();
         filtEnv_.reset();
@@ -126,6 +134,12 @@ public:
                                         0.0f, 1.0f);
 
         float sample = bank_->sampleMorph (phase_, wtPos, phaseInc);
+        if (oscAaSeedPending_)
+        {
+            oscAa_.seed (sample);
+            oscAaSeedPending_ = false;
+        }
+        sample = oscAa_.process (sample, phaseInc);
         const float sub = std::sin (subPhase_ * 6.283185307) * params_.subLevel * 0.6f;
         sample = sample + sub;
 
@@ -205,6 +219,7 @@ private:
 
     dsp::ZdfLowpass filter_{};
     dsp::DestructiveStage destruct_{};
+    dsp::OscillatorAntiAlias oscAa_{};
     dsp::TapeWobble tape_{};
     dsp::AdsrEnvelope ampEnv_{};
     dsp::AdsrEnvelope filtEnv_{};
@@ -213,6 +228,7 @@ private:
     float stealFadeTail_ = 0.0f;
     int stealFadeRemaining_ = 0;
     int onsetRampRemaining_ = 0;
+    bool oscAaSeedPending_ = false;
 };
 
 } // namespace wave909::engine

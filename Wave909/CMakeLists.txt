@@ -87,7 +87,10 @@ target_compile_definitions (Wave909CpuBench
 )
 add_dependencies (Wave909CpuBench Wave909)
 
-add_executable (Wave909Tests Tests/DSP/WavetableBankTests.cpp)
+add_executable (Wave909Tests
+    Tests/DSP/WavetableBankTests.cpp
+    Tests/DSP/EliteDspTests.cpp
+)
 target_include_directories (Wave909Tests PRIVATE Source)
 target_compile_features (Wave909Tests PRIVATE cxx_std_20)
 
