@@ -560,7 +560,7 @@ void HuckabyAudioProcessor::fireTrackIfTriggered(int trackIndex, int64_t globalT
     const float v = juce::jlimit(0.0f, 1.0f, tr.velocities[static_cast<size_t>(step)]);
 
     const int voiceIdx = findFreeVoiceIndex();
-    voices[static_cast<size_t>(voiceIdx)].trigger(std::move(sample), v);
+    allocateVoiceAt(voiceIdx, std::move(sample), v);
 }
 
 int HuckabyAudioProcessor::findFreeVoiceIndex() noexcept
@@ -569,13 +569,64 @@ int HuckabyAudioProcessor::findFreeVoiceIndex() noexcept
         if (!voices[static_cast<size_t>(i)].isActive())
             return i;
 
-    return 0;
+    int stealIdx = 0;
+    uint32_t oldestGen = voiceGenerations[0];
+    for (int i = 1; i < kMaxVoices; ++i)
+    {
+        if (voiceGenerations[static_cast<size_t>(i)] < oldestGen)
+        {
+            oldestGen = voiceGenerations[static_cast<size_t>(i)];
+            stealIdx = i;
+        }
+    }
+
+    return stealIdx;
+}
+
+void HuckabyAudioProcessor::allocateVoiceAt(int voiceIdx,
+                                           std::shared_ptr<SampleData> sample,
+                                           float gain) noexcept
+{
+    if (!juce::isPositiveAndBelow(voiceIdx, kMaxVoices))
+        return;
+
+    voiceGenerations[static_cast<size_t>(voiceIdx)] = ++nextVoiceGeneration;
+    voices[static_cast<size_t>(voiceIdx)].trigger(std::move(sample), gain);
+}
+
+DrumVoice& HuckabyAudioProcessor::getVoiceForTest(int voiceIndex) noexcept
+{
+    return voices[static_cast<size_t>(juce::jlimit(0, kMaxVoices - 1, voiceIndex))];
+}
+
+int HuckabyAudioProcessor::findVoiceSlotForTest() noexcept
+{
+    return findFreeVoiceIndex();
+}
+
+void HuckabyAudioProcessor::allocateVoiceForTest(int voiceIndex,
+                                                std::shared_ptr<SampleData> sample,
+                                                float gain) noexcept
+{
+    allocateVoiceAt(voiceIndex, std::move(sample), gain);
+}
+
+void HuckabyAudioProcessor::setSoloVoiceForTest(int voiceIndex) noexcept
+{
+    soloVoiceForTest = voiceIndex;
 }
 
 void HuckabyAudioProcessor::renderVoices(juce::AudioBuffer<float>& buffer,
                                         int startSample,
                                         int numSamples) noexcept
 {
+    if (soloVoiceForTest >= 0 && juce::isPositiveAndBelow(soloVoiceForTest, kMaxVoices))
+    {
+        voices[static_cast<size_t>(soloVoiceForTest)].renderNextBlock(
+            buffer, startSample, numSamples, hostSampleRate);
+        return;
+    }
+
     for (auto& v : voices)
         if (v.isActive())
             v.renderNextBlock(buffer, startSample, numSamples, hostSampleRate);

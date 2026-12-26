@@ -41,7 +41,7 @@ jobs:
             -DINSTRUMENTS_ENABLE_CLAP=OFF
 
       - name: Build Huckaby targets
-        run: cmake --build build -j --target HuckabyPatternEngine_VST3 HuckabyPatternEngine_Smoke HuckabyPatternEngine_AudioQa HuckabyPatternEngine_EliteMeasure
+        run: cmake --build build -j --target HuckabyPatternEngine_VST3 HuckabyPatternEngine_Smoke HuckabyPatternEngine_AudioQa HuckabyPatternEngine_EliteMeasure HuckabyPatternEngine_VoiceStealMidBlock
 
       - name: ctest (smoke + audio QA)
         run: ctest --test-dir build -R HuckabyPatternEngine --output-on-failure

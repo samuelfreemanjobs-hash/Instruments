@@ -53,6 +53,34 @@ inline std::shared_ptr<huckaby::SampleData> makeSineClick(double sampleRate, flo
     return std::make_shared<huckaby::SampleData>(std::move(buf), sampleRate, "measure_click");
 }
 
+/** Sustained tone for voice-steal polyphony harness (~1 s @ 48 kHz). */
+inline std::shared_ptr<huckaby::SampleData> makeSustainedTone(double sampleRate,
+                                                            float freqHz,
+                                                            float peak = 0.75f)
+{
+    const int length = static_cast<int>(sampleRate * 1.05);
+    juce::AudioBuffer<float> buf(1, length);
+    buf.clear();
+
+    for (int i = 0; i < length; ++i)
+    {
+        const float t = static_cast<float>(i) / static_cast<float>(sampleRate);
+        const float env = 0.98f;
+        buf.setSample(0, i, peak * env * std::sin(juce::MathConstants<float>::twoPi * freqHz * t));
+    }
+
+    return std::make_shared<huckaby::SampleData>(std::move(buf), sampleRate, "sustained_tone");
+}
+
+inline std::shared_ptr<huckaby::SampleData> makeDcHold(double sampleRate, float level, double seconds = 1.0)
+{
+    const int length = juce::jmax(64, static_cast<int>(sampleRate * seconds));
+    juce::AudioBuffer<float> buf(1, length);
+    for (int i = 0; i < length; ++i)
+        buf.setSample(0, i, level);
+    return std::make_shared<huckaby::SampleData>(std::move(buf), sampleRate, "dc_hold");
+}
+
 inline std::shared_ptr<huckaby::SampleData> makeImpulseLike(double sampleRate)
 {
     constexpr int length = 512;
