@@ -110,3 +110,15 @@ add_test(
     COMMAND "${CMAKE_COMMAND}" --build "${CMAKE_BINARY_DIR}" --target TrapLordSynth_VST3 TrapLordSynthRenderCLI
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 set_tests_properties(TrapLordSynthSmoke PROPERTIES LABELS "trap-lord")
+
+add_test(
+    NAME TrapLordSynthPluckOnsetPass5
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cutoff_zipper_pass5.py"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties(TrapLordSynthPluckOnsetPass5 PROPERTIES LABELS "trap-lord")
+
+add_test(
+    NAME TrapLordSynthWavetableBandlimitGate
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_wavetable_bandlimit_gate.py"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties(TrapLordSynthWavetableBandlimitGate PROPERTIES LABELS "trap-lord")

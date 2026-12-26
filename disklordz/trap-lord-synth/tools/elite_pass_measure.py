@@ -244,7 +244,7 @@ def render_scenario(name: str, probe_json: str, midi: int, hold: float, out_wav:
     )
 
 
-def render_cutoff_ramp(out_wav: Path) -> None:
+def render_cutoff_ramp(out_wav: Path, sample_rate: int = SR) -> None:
     run_cli(
         [
             "elite-cutoff-ramp",
@@ -254,6 +254,7 @@ def render_cutoff_ramp(out_wav: Path) -> None:
             "250",
             "12000",
             str(out_wav),
+            str(sample_rate),
         ]
     )
 
@@ -525,6 +526,16 @@ def main() -> int:
             "Trap Lord elite pass — envelope_pluck",
             plot_dir / "envelope_pluck_spectrum.png",
         )
+        base_zip = args.plot_against / "cutoff_sweep_ramp.wav"
+        if base_zip.is_file():
+            bz = cutoff_zipper_db(read_mono_wav(base_zip)[0], SR)
+            az = cutoff_zipper_db(read_mono_wav(ramp_wav)[0], SR)
+            plot_spectrum(
+                base_zip,
+                ramp_wav,
+                f"Trap Lord elite pass — cutoff sweep (zipper {bz:.1f} → {az:.1f} dB)",
+                plot_dir / "cutoff_sweep_ramp_spectrum.png",
+            )
     return 0
 
 

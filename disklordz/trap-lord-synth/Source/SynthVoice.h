@@ -106,7 +106,13 @@ private:
     int noiseOnsetSamples = 1;
     int filterOnsetCounter = 0;
     int filterOnsetSamples = 1;
+    int pluckOnsetCounter = 0;
+    int pluckOnsetSamples = 1;
+    int pluckOutCounter = 0;
+    int pluckOutSamples = 1;
     float morphAaLp = 0.f;
     float pitchTrackedCutoff (float baseHz) const;
+    /** Elite probe / hot-driven plucks: ultrashort attack + heavy drive (not all factory engine-21). */
+    bool pluckOnsetGuardActive() const noexcept;
     static constexpr double tau = juce::MathConstants<double>::twoPi;
 };
