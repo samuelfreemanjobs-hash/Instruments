@@ -2,6 +2,18 @@
 
 Commercial trap/phonk/drill focus: measurable DSP quality, not GUI.
 
+## Pass #3 (filter scrape / resonance tracking)
+
+**Smoothed resonance + cutoff-aware Q.** High-Q filter scrapes (resonance parked high while cutoff steps per buffer) were the next measurable smoothness defect after cutoff zipper fix. ~18 ms resonance smoothing plus mild Q taper as cutoff approaches Nyquist reduced peak consecutive-sample Δ on the scrape stress by **~0.29 dBFS** (`filterScrapeZipperDeltaDbfs` −22.94 → −23.22). Band-limited sub (odd harmonics) for fundamentals below 360 Hz and legato filter-envelope continuity improve bass/phonk retriggers without raising high-res peak levels.
+
+Plots: `filter_scrape_compare.png` from `demo_filter_scrape_before.wav` / `demo_filter_scrape.wav`.
+
+```bash
+python3 docs/elite-pass/VVoyager/scripts/plot_filter_scrape.py
+```
+
+Snapshots: [`metrics_pass3_before.json`](metrics_pass3_before.json) / [`metrics_pass3_after.json`](metrics_pass3_after.json).
+
 ## Pass #2 (filter cutoff zipper)
 
 **Smoothed ladder base cutoff.** After pass #1, alias spurs were still dominated by pulse/sub/saw; the largest remaining *smoothness* defect on automated filter sweeps was cutoff zipper. A ~22 ms multiplicative ramp on the base cutoff (before KB/env/LFO) reduced the peak consecutive-sample Δ during a resonant sweep by **~0.78 dB** (`cutoffZipperDeltaDbfs` −18.49 → −19.28 dBFS). Oscillator alias and CPU stayed flat; see [`metrics_pass2_before.json`](metrics_pass2_before.json) / [`metrics_pass2_after.json`](metrics_pass2_after.json).
