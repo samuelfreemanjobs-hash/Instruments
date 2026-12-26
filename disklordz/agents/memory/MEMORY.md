@@ -44,6 +44,7 @@ Agent ids: `shared` (anyone), profit agents by folder name (`disklordz/agents/pr
 |------|---------|--------|----------|
 | [drumsmith_incidents.md](drumsmith_incidents.md) | 1 | 1 | 0 |
 | [drumsmith_learnings.md](drumsmith_learnings.md) | 2 | 2 | 0 |
+| [linux-vst3-dsp-engineer_learnings.md](linux-vst3-dsp-engineer_learnings.md) | 3 | 3 | 0 |
 | [shared_incidents.md](shared_incidents.md) | 1 | 1 | 0 |
 | [shared_learnings.md](shared_learnings.md) | 24 | 24 | 0 |
 | [vst-factory-director_incidents.md](vst-factory-director_incidents.md) | 3 | 3 | 0 |

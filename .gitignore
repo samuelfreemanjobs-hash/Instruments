@@ -30,4 +30,5 @@ __pycache__/
 .gemini/
 gha-creds-*.json
 vst/JUCE
+.research-mpc/
 .playwright-mcp/
