@@ -1,0 +1,14 @@
+# WAVE-9090 elite continuous-improvement audit (pass 4)
+
+| Area | Status after passes 1–3 | Pass 4 action |
+|------|-------------------------|---------------|
+| Oscillator / mips aliasing | Strong (C8 >90 dB suppression) | No change |
+| Filter stability / zipper | ZDF slew + stereo; pluck metrics gated | No change |
+| Voice / envelope clicks | isRendering + fade-in; retrigger −11 dB | No change |
+| Parameter smoothing | Cutoff/drive/crush/wtPos smoothed; res via ZDF coeff slew | No change |
+| Analog drift | Tape wow/flutter macro only | Deferred (audible but secondary) |
+| Signature destructive circuit | Weakest measurable HF hash on phonk 808 | **Fixed (anti-alias pass)** |
+| CPU (16-voice bench) | ~6.96 µs/sample pre-pass-4 | 6.886 µs/sample post-pass-4 |
+| Preset depth (trap/phonk) | 512 factory + 50 trap waves + TRAP/BASS seeds | No change (depth OK) |
+
+Weakest remaining measurable area picked: **destructive decimator HF alias** on Memphis/phonk 808 renders.

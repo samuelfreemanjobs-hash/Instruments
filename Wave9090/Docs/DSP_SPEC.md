@@ -44,9 +44,9 @@ Output gain + soft limiter
 
 ## Oversampling
 
-**Decision:** None on filter in v0.1; destructive path uses pre-decimation soft clip only.
+**Decision:** Destructive circuit runs through 2× (light) or cascaded 2× (heavy phonk crush) with one-pole decimation LP; sample-hold edges use sub-ms dezipper + 9 kHz pre-quantize LP.
 
-**Why:** CPU budget for 16 voices. Revisit if aliasing audible in QA.
+**Why:** Elite pass 4 measured inharmonic hash on phonk 808 renders; this keeps CPU near prior 16-voice bench while reducing decimator alias.
 
 ## Voice engine
 
