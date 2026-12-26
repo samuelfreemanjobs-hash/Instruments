@@ -78,6 +78,18 @@ Evidence: `metrics_pass4.json`, `spectrum_snare_pass4_before_after.png` (incl. d
 
 Engine: band-limited snare body, split wire bus, pre-tanh LPF on cassette, smoothed onset ramps.
 
+## Closed-hat transient + HF pass (PR stacked on #227 — elite CI #5)
+
+| Closed hat gate (48 kHz offline) | Before (PR #227) | After |
+|----------------------------------|------------------|-------|
+| 15–22 kHz alias (rel dB) | **−49.11** | **−60.97** |
+| Max sample step (first 256) | **0.640** | **0.528** |
+| CPU % / 2-bar loop | 0.637 | 0.658 |
+
+Evidence: `metrics_pass5.json`, `spectrum_hat_pass5_before_after.png` (incl. delta panel), `waveform_hat_onset_pass5.png`, `wav_pass5_before/` / `wav_pass5_after/`.
+
+Engine: pre/post-FX onset ramps on hat bus, softer metal tanh blend, pre-tanh 7.2 kHz cassette guard, export slew cap.
+
 ## Not claimed here
 
 - Not DAW-tested (offline export engine + ctest only)
