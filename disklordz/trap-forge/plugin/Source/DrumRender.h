@@ -10,4 +10,7 @@ namespace trapforge
 /** Offline render one hit (mono) at `sampleRate` — layered kick / 808 glide / snare noise. */
 std::vector<float> renderDrumMono (const TrapForgePreset& preset, double sampleRate, float velocity = 1.0f);
 
+/** Pre–pass-2 snare (flat white noise) for elite before/after measurement. */
+std::vector<float> renderSnareLegacyFlatNoise (const TrapForgePreset& preset, double sampleRate, float velocity = 1.0f);
+
 } // namespace trapforge

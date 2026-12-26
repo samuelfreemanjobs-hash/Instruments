@@ -30,6 +30,44 @@ float glideShape (float t, float glideT, float glideExponent)
     return std::pow (smoothstep01 (u), glideExponent);
 }
 
+struct BiquadDf1
+{
+    float b0 = 1.0f, b1 = 0.0f, b2 = 0.0f, a1 = 0.0f, a2 = 0.0f;
+    float x1 = 0.0f, x2 = 0.0f, y1 = 0.0f, y2 = 0.0f;
+
+    void setBandpass (double sampleRate, float centerHz, float q)
+    {
+        const float w0 = 2.0f * juce::MathConstants<float>::pi * centerHz / static_cast<float> (sampleRate);
+        const float alpha = std::sin (w0) / (2.0f * q);
+        const float a0 = 1.0f + alpha;
+        b0 = alpha / a0;
+        b1 = 0.0f;
+        b2 = -alpha / a0;
+        a1 = (-2.0f * std::cos (w0)) / a0;
+        a2 = (1.0f - alpha) / a0;
+    }
+
+    float process (float x0)
+    {
+        float y0 = b0 * x0 + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+        if (! std::isfinite (y0))
+        {
+            y0 = 0.0f;
+            x1 = x2 = y1 = y2 = 0.0f;
+        }
+        else if (std::abs (y0) > 8.0f)
+        {
+            y0 = 8.0f * std::copysign (1.0f, y0);
+            y1 = y2 = 0.0f;
+        }
+        x2 = x1;
+        x1 = x0;
+        y2 = y1;
+        y1 = y0;
+        return y0;
+    }
+};
+
 float applyTubeDriveOversampled (float x, float driveNorm)
 {
     const float gain = 1.0f + driveNorm * 4.5f;
@@ -46,6 +84,11 @@ float applyTubeDriveOversampled (float x, float driveNorm)
     return accum / static_cast<float> (os);
 }
 
+float effectiveOutputCeilingDb (const TrapForgePreset& p)
+{
+    return juce::jmin (p.outputCeilingDb, -0.5f);
+}
+
 void applyTxAndNormalizePeak (std::vector<float>& mono, const TrapForgePreset& p)
 {
     if (mono.empty())
@@ -58,14 +101,15 @@ void applyTxAndNormalizePeak (std::vector<float>& mono, const TrapForgePreset& p
     for (float s : mono)
         peak = std::max (peak, std::abs (s));
 
-    const float ceilingLin = std::pow (10.0f, p.outputCeilingDb / 20.0f);
+    const float ceilingLin = std::pow (10.0f, effectiveOutputCeilingDb (p) / 20.0f);
     if (peak > 1.0e-8f)
     {
         const float scale = juce::jmin (1.0f, ceilingLin / peak);
-        if (scale < 1.0f)
-            for (float& s : mono)
-                s *= scale;
+        for (float& s : mono)
+            s *= scale;
     }
+    for (float& s : mono)
+        s = juce::jlimit (-ceilingLin, ceilingLin, s);
 }
 
 std::vector<float> renderLayeredKick (const TrapForgePreset& p, double sr, float velocity)
@@ -128,6 +172,119 @@ std::vector<float> renderSnare (const TrapForgePreset& p, double sr, float veloc
     const float dur = 0.32f;
     const int n = static_cast<int> (std::ceil (dur * sr));
     std::vector<float> mono (static_cast<std::size_t> (n), 0.0f);
+
+    juce::Random rng (0x50010001);
+    const float noiseMix = juce::jlimit (0.0f, 1.0f, p.noiseAmount);
+    const float wireHz = 2000.0f + noiseMix * 450.0f;
+    const float wireQ = 3.1f;
+
+    BiquadDf1 wireBp;
+    wireBp.setBandpass (sr, wireHz, wireQ);
+
+    float hpState = 0.0f;
+    const float hpCoeff = std::exp (-2.0f * juce::MathConstants<float>::pi * 7200.0f / static_cast<float> (sr));
+    const float hpMix = 1.0f - hpCoeff;
+
+    const float srF = static_cast<float> (sr);
+    const float invSr = 1.0f / srF;
+    const float twoPiOverSr = (2.0f * juce::MathConstants<float>::pi) * invSr;
+
+    const float pitchDecaySec = juce::jmax (0.008f, p.pitchDecay);
+    const float pitchDecayStep = std::exp (-invSr / pitchDecaySec);
+    const float semitoneScale = p.pitchMod * (1.0f / 12.0f);
+
+    const float snapDecay = juce::jmap (noiseMix, 0.0f, 1.0f, 0.038f, 0.022f);
+    const float snapGain = 0.55f + noiseMix * 0.65f;
+    const float snapDecayStep = std::exp (-invSr / snapDecay);
+    const float flamDecayStep = std::exp (-invSr / (snapDecay * 0.85f));
+    const float wireTailDecayStep = std::exp (-invSr / 0.052f);
+    const float topDecayStep = std::exp (-invSr / 0.011f);
+    const float bodyDecayStep = std::exp (-invSr / 0.085f);
+
+    const int snapAttSamples = juce::jmax (1, static_cast<int> (std::lround (0.00055f * srF)));
+    const int flamStartSample = static_cast<int> (std::lround (0.0018f * srF));
+    const int bodyStartSample = static_cast<int> (std::lround (0.003f * srF));
+    const int tailAttSamples = juce::jmax (1, static_cast<int> (std::lround (0.0016f * srF)));
+    const float invSnapAtt = 1.0f / static_cast<float> (snapAttSamples);
+    const float invTailAtt = 1.0f / static_cast<float> (tailAttSamples);
+
+    const float bodyMixGain = 0.42f + (1.0f - noiseMix) * 0.22f;
+    const float wireMixGain = 0.38f + noiseMix * 0.32f;
+    const float airGain = noiseMix * 0.14f;
+
+    float phase = 0.0f;
+    float prevF0 = p.rootHz;
+    float pitchEnv = 1.0f;
+    float snapEnvPost = 1.0f;
+    float flamEnv = 0.0f;
+    float tailEnv = 0.0f;
+    float topEnv = 1.0f;
+    float bodyEnv = 1.0f;
+    const float ampGateT = dur * 0.85f;
+
+    for (int i = 0; i < n; ++i)
+    {
+        const float t = static_cast<float> (i) * invSr;
+        const float ae = adsr (t, p.ampAttack, p.ampDecay, p.ampSustain, p.ampRelease, ampGateT);
+
+        pitchEnv *= pitchDecayStep;
+        const float f0 = p.rootHz * std::exp2 (semitoneScale * pitchEnv);
+        const float instF0 = 0.5f * (f0 + prevF0);
+        phase += twoPiOverSr * instF0;
+        prevF0 = f0;
+        const float membrane = std::sin (phase);
+        if (i == bodyStartSample)
+            bodyEnv = 1.0f;
+        else if (i > bodyStartSample)
+            bodyEnv *= bodyDecayStep;
+        const float bodyLayer = membrane * bodyEnv * bodyMixGain;
+
+        const float rawNoise = rng.nextFloat() * 2.0f - 1.0f;
+        const float wired = wireBp.process (rawNoise);
+
+        float snapEnv = 0.0f;
+        if (i < snapAttSamples)
+            snapEnv = static_cast<float> (i) * invSnapAtt;
+        else
+        {
+            if (i == snapAttSamples)
+                snapEnvPost = 1.0f;
+            else
+                snapEnvPost *= snapDecayStep;
+            snapEnv = snapEnvPost;
+        }
+        if (i == flamStartSample)
+            flamEnv = 1.0f;
+        else if (i > flamStartSample)
+            flamEnv *= flamDecayStep;
+        const float snapLayer = wired * (snapEnv + 0.55f * flamEnv) * snapGain * noiseMix;
+
+        if (i < tailAttSamples)
+            tailEnv = static_cast<float> (i) * invTailAtt;
+        else if (i == tailAttSamples)
+            tailEnv = 1.0f;
+        else
+            tailEnv *= wireTailDecayStep;
+        const float wireLayer = wired * tailEnv * wireMixGain;
+
+        hpState = hpCoeff * hpState + hpMix * rawNoise;
+        topEnv *= topDecayStep;
+        const float air = (rawNoise - hpState) * topEnv * airGain;
+
+        mono[static_cast<std::size_t> (i)] = (bodyLayer + snapLayer + wireLayer + air) * ae * velocity;
+    }
+
+    applyTxAndNormalizePeak (mono, p);
+    return mono;
+}
+
+} // namespace
+
+std::vector<float> renderSnareLegacyFlatNoise (const TrapForgePreset& p, double sr, float velocity)
+{
+    const float dur = 0.32f;
+    const int n = static_cast<int> (std::ceil (dur * sr));
+    std::vector<float> mono (static_cast<std::size_t> (n), 0.0f);
     juce::Random rng (0x50010001);
     for (int i = 0; i < n; ++i)
     {
@@ -139,8 +296,6 @@ std::vector<float> renderSnare (const TrapForgePreset& p, double sr, float veloc
     applyTxAndNormalizePeak (mono, p);
     return mono;
 }
-
-} // namespace
 
 std::vector<float> renderDrumMono (const TrapForgePreset& preset, double sampleRate, float velocity)
 {

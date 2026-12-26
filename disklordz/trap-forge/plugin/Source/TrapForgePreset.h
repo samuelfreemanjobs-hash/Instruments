@@ -30,6 +30,8 @@ struct TrapForgePreset
     float ampSustain = 0.0f;
     float ampRelease = 0.05f;
     float drive = 0.4f;
+    /** 0..1 snap/noise layer emphasis (from preset `tx.noise`, percent). */
+    float noiseAmount = 0.75f;
     float outputCeilingDb = -0.3f;
 };
 
