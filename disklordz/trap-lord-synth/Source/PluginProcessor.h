@@ -50,6 +50,12 @@ public:
                             juce::AudioBuffer<float>& buffer,
                             double sampleRate,
                             float noteHoldSeconds = -1.f);
+    bool renderNoteWithCutoffRamp (int midiNote,
+                                   int velocity,
+                                   juce::AudioBuffer<float>& buffer,
+                                   double sampleRate,
+                                   float startCutoffHz,
+                                   float endCutoffHz);
     /** Wall-clock seconds to process `numBlocks` at 44.1 kHz / 512 samples (RT path, no alloc). */
     double benchmarkProcessBlockSeconds (int numBlocks = 4000);
     bool applyParamsFromJsonFile (const juce::File& jsonFile);
@@ -80,5 +86,6 @@ private:
     int currentPresetIndex = 0;
     double offlineSavedRate = 44100.;
     bool offlineActive = false;
+    int dirtCrushFadeSamples = 0;
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (TrapLordSynthAudioProcessor)
 };
