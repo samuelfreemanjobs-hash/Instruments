@@ -50,6 +50,9 @@ public:
                             juce::AudioBuffer<float>& buffer,
                             double sampleRate,
                             float noteHoldSeconds = -1.f);
+    /** Wall-clock seconds to process `numBlocks` at 44.1 kHz / 512 samples (RT path, no alloc). */
+    double benchmarkProcessBlockSeconds (int numBlocks = 4000);
+    bool applyParamsFromJsonFile (const juce::File& jsonFile);
     juce::AudioProcessorValueTreeState state;
     static const juce::StringArray& factoryNames();
     static int factoryPresetCount();

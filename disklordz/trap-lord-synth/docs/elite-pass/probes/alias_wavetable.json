@@ -1,0 +1,19 @@
+{
+  "category": "Synth Keys",
+  "engine": 7,
+  "attack": 0.01,
+  "decay": 0.18,
+  "sustain": 0.9,
+  "release": 0.2,
+  "cutoff": 12000,
+  "gain": 0.3,
+  "drive": 3.6,
+  "detune": 6,
+  "pulseWidth": 0.82,
+  "resonance": 0.4,
+  "filterType": 0,
+  "macroDirt": 0.65,
+  "reverb": 0,
+  "delay": 0,
+  "arp": false
+}

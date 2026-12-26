@@ -1,0 +1,21 @@
+{
+  "category": "Pads",
+  "engine": 0,
+  "attack": 0.03,
+  "decay": 0.4,
+  "sustain": 0.9,
+  "release": 0.5,
+  "cutoff": 9500,
+  "gain": 0.22,
+  "drive": 4.8,
+  "detune": 18,
+  "resonance": 0.72,
+  "filterType": 3,
+  "macroDirt": 0.85,
+  "macroSpace": 0.35,
+  "macroMovement": 0.55,
+  "swellDepth": 0.4,
+  "reverb": 0.2,
+  "delay": 0.12,
+  "arp": false
+}
