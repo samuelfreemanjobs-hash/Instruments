@@ -5,42 +5,35 @@
   "conditions": {
     "sampleRateHz": 48000,
     "blockSize": 512,
-    "note": "Offline render via MoogVoyagerAudioProcessor; play config 0 in / 2 out. Alias metric = peak FFT bin (not classified as harmonic, up to n=96) while holding MIDI note."
+    "note": "Pass #1: PolyBLEP pulse. Pass #2: multiplicative filter-cutoff smoothing (~22 ms) on the base cutoff Hz before keytrack/env/LFO."
   },
-  "weakestArea": {
-    "id": "pulseOscAlias",
-    "diagnosis": "OSC Pulse (25% duty) was a naive rectangular waveform with no PolyBLEP; measured alias spur was ~26.7 dBFS on MIDI 76 (E5). Saw/Square already used PolyBLEP.",
-    "fix": "PolyBLEP band-limited edges on pulse and sub-osc square (defensive; sub measured gain was marginal)."
+  "pass1": {
+    "weakestArea": "pulseOscAlias",
+    "deltaDb": { "pulseAliasPeakDbfs": -8.1111 }
   },
-  "before": {
-    "sawOutputPeakDbfs": -15.1924,
-    "sawAliasPeakDbfs": 6.8549,
-    "subOscAliasPeakDbfs": 13.6843,
-    "pulseAliasPeakDbfs": 26.7384,
-    "retriggerClickPeakDbfs": -15.2115,
-    "filterHighResPeakDbfs": -13.1628,
-    "cutoffZipperDeltaDbfs": -20.4167,
-    "cpuPercentOneVoice": 0.730643
-  },
-  "after": {
-    "sawOutputPeakDbfs": -15.1924,
-    "sawAliasPeakDbfs": 6.8549,
-    "subOscAliasPeakDbfs": 13.315,
-    "pulseAliasPeakDbfs": 18.6273,
-    "retriggerClickPeakDbfs": -15.2115,
-    "filterHighResPeakDbfs": -13.1628,
-    "cutoffZipperDeltaDbfs": -20.4167,
-    "cpuPercentOneVoice": 0.716604
-  },
-  "deltaDb": {
-    "pulseAliasPeakDbfs": -8.1111,
-    "subOscAliasPeakDbfs": -0.3693,
-    "cpuPercentOneVoice": -0.014
-  },
-  "measurementNotes": [
-    "pulseAliasPeakDbfs: measured (offline FFT in VoyagerEliteMetrics); lower spur level is better.",
-    "subOscAliasPeakDbfs: measured; marginal change — pulse was the gating defect.",
-    "cpuPercentOneVoice: measured wall time vs realtime audio (single voice, dry saw preset).",
-    "retriggerClickPeakDbfs / filterHighResPeakDbfs / cutoffZipperDeltaDbfs: measured; unchanged by this DSP edit (inferred acceptable for trap bass focus)."
-  ]
+  "pass2": {
+    "weakestArea": {
+      "id": "filterCutoffZipper",
+      "diagnosis": "Host/automation cutoff steps hit the ladder directly; alias and oscillator metrics unchanged from pass #1. Per-sample zipper peak (consecutive-sample Δ) was the loudest remaining smoothness defect for trap filter rides.",
+      "fix": "juce::SmoothedValue multiplicative ramp on filter base cutoff per voice; snapped to APVTS on noteOn/prepare."
+    },
+    "before": {
+      "cutoffZipperDeltaDbfs": -18.4944,
+      "sawAliasPeakDbfs": 6.8549,
+      "subOscAliasPeakDbfs": 13.315,
+      "pulseAliasPeakDbfs": 18.6273,
+      "cpuPercentOneVoice": 0.718272
+    },
+    "after": {
+      "cutoffZipperDeltaDbfs": -19.2779,
+      "sawAliasPeakDbfs": 6.8549,
+      "subOscAliasPeakDbfs": 13.315,
+      "pulseAliasPeakDbfs": 18.6273,
+      "cpuPercentOneVoice": 0.724009
+    },
+    "deltaDb": {
+      "cutoffZipperDeltaDbfs": -0.7835,
+      "cpuPercentOneVoice": 0.0057
+    }
+  }
 }
