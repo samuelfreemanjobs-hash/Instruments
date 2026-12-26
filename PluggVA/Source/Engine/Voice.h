@@ -22,6 +22,12 @@ public:
         legacyDriveResetOnStart_ = enabled;
     }
 
+    /** Pass #4 unison oscillator path (single-rate polyBLEP) for offline A/B. */
+    void setPass4UnisonOscPath (bool enabled) noexcept
+    {
+        pass4UnisonOscPath_ = enabled;
+    }
+
     void prepare (double sampleRate) noexcept
     {
         sampleRate_ = sampleRate;
@@ -150,21 +156,33 @@ public:
         const float freq2 = osc2Frequency (freq, params_);
 
         configureUnison();
+        const float unisonOsBias = pass4UnisonOscPath_ ? 0.0f : unisonOversampleBiasAmount();
+        osc2_.setUnisonOversampleBias (pass4UnisonOscPath_ ? 0.0f : unisonOsBias * 0.65f);
+
         for (std::size_t i = 0; i < unisonCount_; ++i)
         {
             const float detune = unisonDetuneCents (i);
             const float f = freq * std::pow (2.0f, detune / 1200.0f);
             osc1Stack_[i].setFrequency (f);
+            osc1Stack_[i].setUnisonOversampleBias (unisonOsBias);
         }
         osc2_.setFrequency (freq2 * std::pow (2.0f, params_.osc2DetuneCents / 1200.0f));
 
         float oscMix = 0.0f;
         for (std::size_t i = 0; i < unisonCount_; ++i)
-            oscMix += osc1Stack_[i].process (params_.osc1Wave, params_.pulseWidth) / static_cast<float> (unisonCount_);
+        {
+            const float v = pass4UnisonOscPath_
+                              ? osc1Stack_[i].pass4Process (params_.osc1Wave, params_.pulseWidth)
+                              : osc1Stack_[i].process (params_.osc1Wave, params_.pulseWidth);
+            oscMix += v / static_cast<float> (unisonCount_);
+        }
 
         oscMix *= params_.osc1Level;
 
-        const float osc2Out = osc2_.process (params_.osc2Wave, params_.pulseWidth) * params_.osc2Level;
+        const float osc2Raw = pass4UnisonOscPath_
+                                ? osc2_.pass4Process (params_.osc2Wave, params_.pulseWidth)
+                                : osc2_.process (params_.osc2Wave, params_.pulseWidth);
+        const float osc2Out = osc2Raw * params_.osc2Level;
         float sample = oscMix + osc2Out;
 
         subPhase_ += static_cast<double> (freq) * 0.5 / sampleRate_;
@@ -258,6 +276,13 @@ private:
         return norm * spread;
     }
 
+    float unisonOversampleBiasAmount() const noexcept
+    {
+        if (unisonCount_ <= 1)
+            return 0.0f;
+        return std::clamp (static_cast<float> (unisonCount_ - 1) * 0.14f, 0.0f, 0.5f);
+    }
+
     void glideTowardTarget() noexcept
     {
         if (params_.glideMs <= 0.0f)
@@ -295,6 +320,7 @@ private:
     float macroResState_ = 0.22f;
     float macroDriveState_ = 0.15f;
     bool legacyDriveResetOnStart_ = false;
+    bool pass4UnisonOscPath_ = false;
     static constexpr int kAntiClickSamples = 112;
     int antiClickSamples_ = kAntiClickSamples;
 };

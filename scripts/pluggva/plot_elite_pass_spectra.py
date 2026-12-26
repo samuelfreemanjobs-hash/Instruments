@@ -137,6 +137,18 @@ def main() -> None:
             (80, 12000),
         ),
         (
+            "spectrum_unison_lead_before_after.png",
+            ELITE_DIR / "demo_before_unison_lead_pass4_mono.wav",
+            ELITE_DIR / "demo_after_unison_lead_pass5_os_mono.wav",
+            "Before (pass #4 / PR #224 single-rate polyBLEP)",
+            "After (pass #5 band-limited saw + unison bias)",
+            "Plugg VA — D#6 supersaw lead (5-voice, spread 38¢)",
+            "unison_hf_alias_ratio_db_pass4",
+            "unison_hf_alias_ratio_db_elite",
+            "HF alias ratio (higher elite better)",
+            (400, 20000),
+        ),
+        (
             "spectrum_filter_selfosc_before_after.png",
             ELITE_DIR / "demo_before_filter_selfosc_pass3_mono.wav",
             ELITE_DIR / "demo_after_filter_selfosc_tpt_mono.wav",
@@ -243,6 +255,11 @@ def main() -> None:
                 txt = f"{metric_label}: delta {metrics['cutoff_step_zipper_delta_db']:.1f} dB HF (smoothed lower)"
             elif "filterzip" in fname and "filter_env_zipper_hf_band_delta_db" in metrics:
                 txt = f"{metric_label}: delta {metrics['filter_env_zipper_hf_band_delta_db']:.1f} dB HF (smoothed lower)"
+            elif "unison_lead" in fname and "pass5_primary_improvement_delta_db" in metrics:
+                txt = (
+                    f"{metric_label}: {metrics[key_b]:.1f} -> {metrics[key_a]:.1f} dB; "
+                    f"osc-only alias floor +{metrics['pass5_primary_improvement_delta_db']:.1f} dB"
+                )
             else:
                 txt = f"{metric_label}: {metrics[key_b]:.1f} -> {metrics[key_a]:.1f}"
             axes[0].text(0.02, 0.02, txt, transform=axes[0].transAxes, fontsize=9, va="bottom")

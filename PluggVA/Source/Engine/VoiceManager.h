@@ -41,6 +41,12 @@ public:
             v.setLegacyDriveResetOnStart (enabled);
     }
 
+    void setPass4UnisonOscForMeasurement (bool enabled) noexcept
+    {
+        for (auto& v : voices_)
+            v.setPass4UnisonOscPath (enabled);
+    }
+
     void noteOn (int note, float velocity) noexcept
     {
         Voice* v = findFreeVoice();
