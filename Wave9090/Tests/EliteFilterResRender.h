@@ -11,8 +11,6 @@
 namespace wave9090::test
 {
 
-namespace bench = wave9090::test::bench;
-
 inline SynthParams makeTrapResSquelchParams() noexcept
 {
     SynthParams p;
@@ -38,19 +36,19 @@ inline SynthParams makeTrapResSquelchParams() noexcept
     return p;
 }
 
-using Pass5FilterVoice = bench::BenchVoice<dsp::DestructiveStage,
-                                           dsp::Oversampler2x,
-                                           bench::CurrentOsPolicy,
-                                           dsp::TapeWobble,
-                                           pass5::ZdfMultimode>;
-using Pass5FilterVoiceManager = bench::BenchVoiceManager<Pass5FilterVoice>;
+using Pass5FilterVoice = wave9090::test::bench::BenchVoice<dsp::DestructiveStage,
+                                                            dsp::Oversampler2x,
+                                                            wave9090::test::bench::CurrentOsPolicy,
+                                                            dsp::TapeWobble,
+                                                            pass5::ZdfMultimode>;
+using Pass5FilterVoiceManager = wave9090::test::bench::BenchVoiceManager<Pass5FilterVoice>;
 
-using ProdFilterVoice = bench::BenchVoice<dsp::DestructiveStage,
-                                          dsp::Oversampler2x,
-                                          bench::CurrentOsPolicy,
-                                          dsp::TapeWobble,
-                                          dsp::ZdfMultimode>;
-using ProdFilterVoiceManager = bench::BenchVoiceManager<ProdFilterVoice>;
+using ProdFilterVoice = wave9090::test::bench::BenchVoice<dsp::DestructiveStage,
+                                                           dsp::Oversampler2x,
+                                                           wave9090::test::bench::CurrentOsPolicy,
+                                                           dsp::TapeWobble,
+                                                           dsp::ZdfMultimode>;
+using ProdFilterVoiceManager = wave9090::test::bench::BenchVoiceManager<ProdFilterVoice>;
 
 template <typename VoiceManagerT>
 std::vector<float> renderTrapResSquelch (double sampleRate, int numSamples)
