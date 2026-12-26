@@ -31,6 +31,7 @@ private:
         int note = 0;
         float phase = 0.0f;
         float phaseInc = 0.0f;
+        float subPhase = 0.0f;
         float amp = 0.0f;
         float targetAmp = 0.0f;
         float releaseRamp = 0.0f;
@@ -51,6 +52,7 @@ private:
     static constexpr float kVoiceBaseGain = 0.15f;
     std::array<Voice, kMaxVoices> voices_{};
 
+    float renderVoiceSample(Voice& v) noexcept;
     float timeConstantToCoeff(double ms) const noexcept;
     int allocateVoice(int midiNote);
     void releaseVoice(int midiNote);
