@@ -40,13 +40,27 @@ public:
         tape_.reset();
         ampEnv_.reset();
         filtEnv_.reset();
+        lastMonoOut_ = 0.0f;
+        stealFadeRemaining_ = 0;
+        stealFadeTail_ = 0.0f;
+        onsetRampRemaining_ = 0;
     }
 
     bool isActive() const noexcept { return active_; }
     int getNote() const noexcept { return note_; }
 
+    float stealScore() const noexcept
+    {
+        if (! active_ && ! ampEnv_.isActive())
+            return -1.0f;
+        return ampEnv_.getLevel();
+    }
+
     void start (int midiNote, float velocity, const SynthParams& p, float startFreqHz) noexcept
     {
+        const bool stealing = active_ || ampEnv_.isActive();
+        const float tailMono = stealing ? lastMonoOut_ : 0.0f;
+
         note_ = midiNote;
         velocity_ = std::clamp (velocity, 0.0f, 1.0f);
         targetFreq_ = startFreqHz;
@@ -59,9 +73,18 @@ public:
         rng_ = static_cast<std::uint32_t> (midiNote * 9973 + 1);
 
         applyParams (p);
+        filter_.resetWithCutoff (p.filterCutoff);
+        destruct_.reset();
+        tape_.reset();
+        ampEnv_.reset();
+        filtEnv_.reset();
         ampEnv_.noteOn();
         filtEnv_.noteOn();
         active_ = true;
+
+        stealFadeTail_ = tailMono;
+        stealFadeRemaining_ = stealing ? stealFadeSamples_ : 0;
+        onsetRampRemaining_ = onsetRampSamples_;
     }
 
     void stop (bool allowTail) noexcept
@@ -117,8 +140,13 @@ public:
         const float amp = ampEnv_.process() * velocity_;
         sample *= amp;
 
+        sample = applyOnsetRamp (sample);
+        sample = applyStealCrossfade (sample);
+
         if (! ampEnv_.isActive())
             active_ = false;
+
+        lastMonoOut_ = sample;
 
         const float pan = (note_ % 2 == 0 ? -1.0f : 1.0f) * params_.stereoWidth;
         outL += sample * (1.0f - pan * 0.5f);
@@ -126,6 +154,30 @@ public:
     }
 
 private:
+    static constexpr int stealFadeSamples_ = 384; // 8 ms @ 48 kHz
+    static constexpr int onsetRampSamples_ = 144; // 3 ms @ 48 kHz
+
+    float applyOnsetRamp (float sample) noexcept
+    {
+        if (onsetRampRemaining_ <= 0)
+            return sample;
+
+        const int idx = onsetRampSamples_ - onsetRampRemaining_;
+        const float t = static_cast<float> (idx + 1) / static_cast<float> (onsetRampSamples_);
+        --onsetRampRemaining_;
+        return sample * t;
+    }
+
+    float applyStealCrossfade (float sample) noexcept
+    {
+        if (stealFadeRemaining_ <= 0)
+            return sample;
+
+        const float t = 1.0f - static_cast<float> (stealFadeRemaining_) / static_cast<float> (stealFadeSamples_);
+        --stealFadeRemaining_;
+        return stealFadeTail_ * (1.0f - t) + sample * t;
+    }
+
     void glideTowardTarget() noexcept
     {
         if (params_.glideMs <= 0.0f)
@@ -156,6 +208,11 @@ private:
     dsp::TapeWobble tape_{};
     dsp::AdsrEnvelope ampEnv_{};
     dsp::AdsrEnvelope filtEnv_{};
+
+    float lastMonoOut_ = 0.0f;
+    float stealFadeTail_ = 0.0f;
+    int stealFadeRemaining_ = 0;
+    int onsetRampRemaining_ = 0;
 };
 
 } // namespace wave909::engine
