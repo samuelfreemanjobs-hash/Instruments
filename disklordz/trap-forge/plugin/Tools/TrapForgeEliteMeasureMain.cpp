@@ -93,6 +93,28 @@ void printSnareBandMetrics (const std::vector<float>& snareMono, double sampleRa
                                                            950.0f));
 }
 
+double measureKickOnlyCpuPct (const trapforge::TrapForgePreset& kick,
+                              double sampleRate,
+                              int blockSize,
+                              bool useLegacyKick)
+{
+    constexpr int kKickIters = 2400;
+    const auto t0 = std::chrono::steady_clock::now();
+    double acc = 0.0;
+    for (int i = 0; i < kKickIters; ++i)
+    {
+        const auto mono = useLegacyKick ? trapforge::renderLayeredKickLegacy (kick, sampleRate, 1.0f)
+                                        : trapforge::renderDrumMono (kick, sampleRate, 1.0f);
+        for (float s : mono)
+            acc += std::abs (s);
+    }
+    const auto t1 = std::chrono::steady_clock::now();
+    const double nsPerRender =
+        std::chrono::duration<double, std::nano> (t1 - t0).count() / static_cast<double> (kKickIters);
+    const double blockBudgetNs = static_cast<double> (blockSize) / sampleRate * 1.0e9;
+    return (nsPerRender / blockBudgetNs) * 100.0;
+}
+
 double measureSnareOnlyCpuPct (const trapforge::TrapForgePreset& snare,
                                double sampleRate,
                                int blockSize,
@@ -138,11 +160,16 @@ int main (int argc, char** argv)
     const auto glide808 = findPreset (presets, "MIKE808_GLIDE");
     const auto snare = findPreset (presets, "SOUTHSIDE_SNARE");
 
-    auto kickMono = trapforge::renderDrumMono (kick, sampleRate, 1.0f);
+    const bool pass3KickMeasure = outDir.contains ("pass3-kick");
+    const bool pass2SnareMeasure = outDir.contains ("pass2-snare-spectral");
+    auto kickMono = (baselineTag && pass3KickMeasure)
+                        ? trapforge::renderLayeredKickLegacy (kick, sampleRate, 1.0f)
+                        : trapforge::renderDrumMono (kick, sampleRate, 1.0f);
     auto glideMono = trapforge::renderDrumMono (glide808, sampleRate, 1.0f);
     auto snareMono =
-        baselineTag ? trapforge::renderSnareLegacyFlatNoise (snare, sampleRate, 1.0f)
-                    : trapforge::renderDrumMono (snare, sampleRate, 1.0f);
+        (baselineTag && pass2SnareMeasure)
+            ? trapforge::renderSnareLegacyFlatNoise (snare, sampleRate, 1.0f)
+            : trapforge::renderDrumMono (snare, sampleRate, 1.0f);
 
     constexpr float kEvidencePeakDbfs = -0.5f;
     enforceEvidencePeakDbfs (kickMono, kEvidencePeakDbfs);
@@ -179,7 +206,10 @@ int main (int argc, char** argv)
     const double blockBudgetNs = static_cast<double> (blockSize) / sampleRate * 1.0e9;
     const double cpuPct = (nsPerVoice * blockBudgetNs > 0.0 ? (nsPerVoice / blockBudgetNs) * 100.0 : 0.0);
 
-    const double snareOnlyCpuPct = measureSnareOnlyCpuPct (snare, sampleRate, blockSize, baselineTag);
+    const double snareOnlyCpuPct =
+        measureSnareOnlyCpuPct (snare, sampleRate, blockSize, baselineTag && pass2SnareMeasure);
+    const double kickOnlyCpuPct =
+        pass3KickMeasure ? measureKickOnlyCpuPct (kick, sampleRate, blockSize, baselineTag) : 0.0;
 
     const juce::File dir (outDir);
     dir.createDirectory();
@@ -211,6 +241,8 @@ int main (int argc, char** argv)
     printJsonLine ("offline_render_ns_per_voice", nsPerVoice);
     printJsonLine ("estimated_cpu_pct_48k_512_one_voice", cpuPct);
     printJsonLine ("snare_only_cpu_pct_48k_512", snareOnlyCpuPct);
+    if (pass3KickMeasure)
+        printJsonLine ("kick_only_cpu_pct_48k_512", kickOnlyCpuPct);
     std::cout << "  \"tx_drive_applied_in_render\": 1\n";
     std::cout << "}\n";
 

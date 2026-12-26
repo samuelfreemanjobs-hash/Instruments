@@ -1,0 +1,90 @@
+{
+  "plugin": "TRAP-FORGE",
+  "pass": "3-kick-anti-alias",
+  "sample_rate_hz": 48000,
+  "buffer_samples": 512,
+  "kick_attack_window_s": [
+    0.0,
+    0.12
+  ],
+  "evidence_peak_dbfs_target": -0.5,
+  "primary_fix": "kick_4x_os_synth_4x_interpolated_tx_drive",
+  "gate_metric": "kick_alias_above_8k_vs_fund_db",
+  "measured": {
+    "before": {
+      "tag": "before",
+      "sample_rate_hz": 48000,
+      "buffer": 512,
+      "snare_attack_window_s": [
+        0,
+        0.08
+      ],
+      "kick_peak_dbfs": -0.5,
+      "kick_max_sample_jump": 0.418303,
+      "kick_alias_above_8k_vs_fund_db": -54.3438,
+      "legacy_glide_dfdt_jump_hz_per_s": 429.375,
+      "glide_end_window_max_jump": 0.0345706,
+      "glide_end_window_max_jump_normalized": 0.0366241,
+      "smooth_glide_analytic_dfdt_jump_hz_per_s": 0,
+      "glide_max_sample_jump": 0.0345706,
+      "glide_alias_above_6k_vs_fund_db": -53.0375,
+      "snare_peak_dbfs": -0.5,
+      "snare_alias_above_4k_norm_db": -22.5848,
+      "snare_band_body_200hz_dbfs": -16.1787,
+      "snare_band_wire_1p5_4k_dbfs": -27.417,
+      "snare_band_hiss_above_8k_dbfs": -42.2557,
+      "snare_wire_peak_prominence_1p5_4k_db": 20.7779,
+      "snare_onset_max_jump_normalized": 0.564925,
+      "offline_render_ns_per_voice": 4334840.0,
+      "estimated_cpu_pct_48k_512_one_voice": 40.6391,
+      "snare_only_cpu_pct_48k_512": 7.95017,
+      "kick_only_cpu_pct_48k_512": 18.9892,
+      "tx_drive_applied_in_render": 1
+    },
+    "after": {
+      "tag": "after",
+      "sample_rate_hz": 48000,
+      "buffer": 512,
+      "snare_attack_window_s": [
+        0,
+        0.08
+      ],
+      "kick_peak_dbfs": -0.5,
+      "kick_max_sample_jump": 0.253924,
+      "kick_alias_above_8k_vs_fund_db": -64.6848,
+      "legacy_glide_dfdt_jump_hz_per_s": 429.375,
+      "glide_end_window_max_jump": 0.0345706,
+      "glide_end_window_max_jump_normalized": 0.0366241,
+      "smooth_glide_analytic_dfdt_jump_hz_per_s": 0,
+      "glide_max_sample_jump": 0.0345706,
+      "glide_alias_above_6k_vs_fund_db": -53.0375,
+      "snare_peak_dbfs": -0.5,
+      "snare_alias_above_4k_norm_db": -22.5848,
+      "snare_band_body_200hz_dbfs": -16.1787,
+      "snare_band_wire_1p5_4k_dbfs": -27.417,
+      "snare_band_hiss_above_8k_dbfs": -42.2557,
+      "snare_wire_peak_prominence_1p5_4k_db": 20.7779,
+      "snare_onset_max_jump_normalized": 0.564925,
+      "offline_render_ns_per_voice": 4654670.0,
+      "estimated_cpu_pct_48k_512_one_voice": 43.6376,
+      "snare_only_cpu_pct_48k_512": 12.0779,
+      "kick_only_cpu_pct_48k_512": 48.6817,
+      "tx_drive_applied_in_render": 1
+    },
+    "delta": {
+      "kick_peak_dbfs": 0.0,
+      "kick_alias_above_8k_vs_fund_db": -10.340999999999994,
+      "kick_max_sample_jump": -0.164379,
+      "snare_peak_dbfs": 0.0,
+      "snare_band_body_200hz_dbfs": 0.0,
+      "estimated_cpu_pct_48k_512_one_voice": 2.9985,
+      "kick_only_cpu_pct_48k_512": 29.6925
+    }
+  },
+  "notes": [
+    "Before kick = pass-2 stack legacy renderer (naive osc + per-sample tanh OS).",
+    "After kick = 4\u00d7 internal osc + beater LP + 4\u00d7 interpolated tanh drive.",
+    "Gate: kick_alias_above_8k_vs_fund_db more negative = less >8 kHz energy vs 40\u2013200 Hz fund (full render).",
+    "Spectrum: Hann, mag/(sum(win)/2), 0\u2013120 ms @ \u22120.5 dBFS peak; shared y-axis."
+  ]
+}
