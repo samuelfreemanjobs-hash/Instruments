@@ -15,6 +15,28 @@ inline void setParamNormalized(huckaby::HuckabyAudioProcessor& processor, const 
         p->setValueNotifyingHost(juce::jlimit(0.0f, 1.0f, norm));
 }
 
+/** Fund + HF partial for 2× repitch alias harness (14 kHz output fund @ 96k→48k). */
+inline std::shared_ptr<huckaby::SampleData> makeRepitchAliasProbe(double sampleRate,
+                                                                 float fundHz,
+                                                                 float hfHz,
+                                                                 float peak = 0.9f)
+{
+    constexpr int length = 8192;
+    juce::AudioBuffer<float> buf(1, length);
+    buf.clear();
+
+    for (int i = 0; i < length; ++i)
+    {
+        const float t = static_cast<float>(i) / static_cast<float>(sampleRate);
+        const float env = std::exp(-t * 28.0f);
+        const float tone = std::sin(juce::MathConstants<float>::twoPi * fundHz * t)
+                         + 0.72f * std::sin(juce::MathConstants<float>::twoPi * hfHz * t);
+        buf.setSample(0, i, peak * env * tone);
+    }
+
+    return std::make_shared<huckaby::SampleData>(std::move(buf), sampleRate, "alias_probe");
+}
+
 inline std::shared_ptr<huckaby::SampleData> makeSineClick(double sampleRate, float freqHz, float peak = 0.9f)
 {
     constexpr int length = 4096;
