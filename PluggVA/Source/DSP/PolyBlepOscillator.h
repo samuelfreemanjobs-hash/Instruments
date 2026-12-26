@@ -101,7 +101,7 @@ private:
     float processBandlimitedSaw() noexcept
     {
         const double f0 = std::max (1.0, phaseInc_ * sampleRate_);
-        const int hMax = std::clamp (static_cast<int> (0.46 * sampleRate_ / f0), 1, 28);
+        const int hMax = std::clamp (static_cast<int> (std::floor (0.45 * sampleRate_ / f0)), 1, 512);
         const double angle = phase_ * 6.283185307179586;
         const double sa = std::sin (angle);
         const double ca = std::cos (angle);
@@ -121,7 +121,8 @@ private:
         if (phase_ >= 1.0)
             phase_ -= 1.0;
 
-        return static_cast<float> (sum * (2.0 / 3.141592653589793));
+        // Same rising-saw polarity as processSingleStep (2t - 1), not inverted Fourier convention.
+        return -static_cast<float> (sum * (2.0 / 3.141592653589793));
     }
 
     float processOversampledN (Waveform wave, float pulseWidth, int factor) noexcept
