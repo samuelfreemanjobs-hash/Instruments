@@ -1,6 +1,6 @@
 # WAVE-9090 elite sound pass evidence
 
-Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening.
+Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening. Pass 3 (stacked PR): **filter-envelope zipper** — stereo ZDF, coefficient slew, resonance smoothing.
 
 See also `wave9090-pluginval-investigation.txt` and `wave9090-filter-quality-report.txt`.
 
@@ -11,6 +11,7 @@ cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-12 -DCMAKE_C_
 cmake --build build --target Wave9090EliteMeasurements
 ./build/Wave9090/Wave9090EliteMeasurements   # run from repo root
 python3 Wave9090/Tests/plot_elite_measurements.py
+python3 Wave9090/Tests/plot_filter_zipper.py
 ```
 
 ## Artifacts in this folder
@@ -20,6 +21,10 @@ python3 Wave9090/Tests/plot_elite_measurements.py
 | `wave9090-aliasing-report.txt` | Blackman–Harris FFT inharmonic suppression (measured offline) |
 | `wave9090-aliasing-spectrum.png` | C8 morph spectrum before vs after |
 | `wave9090-cpu-bench.txt` | 16-voice chord CPU (offline `VoiceManager`) |
+| `wave9090-filter-quality-report.txt` | Filter-env zipper + resonance sweep metrics |
+| `wave9090-filter-zipper-waveform.png` | Filter pluck opening — amplitude and \|Δsample\| |
+| `audio/filt-env-pluck-before.wav` | Pre-pass filter-env pluck (peak −0.5 dBFS) |
+| `audio/filt-env-pluck-after.wav` | Post-pass filter-env pluck (peak −0.5 dBFS) |
 | `audio/c8-morph-before.wav` | Legacy full-band morph @ C8, peak −0.5 dBFS |
 | `audio/c8-morph-after.wav` | FFT mip morph @ C8, peak −0.5 dBFS |
 | `audio/c2-unison-phonk-after.wav` | Engine render, detuned unison @ C2, peak −0.5 dBFS |

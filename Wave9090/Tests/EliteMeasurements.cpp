@@ -6,6 +6,8 @@
 #include "Engine/SynthParams.h"
 #include "Presets/FactoryPresets.h"
 #include "DSP/WavetableFft.h"
+#include "ElitePr192FiltEnvRender.h"
+#include "DSP/ZdfMultimodePr192.h"
 
 #include <array>
 #include <chrono>
@@ -313,41 +315,57 @@ double rmsOfRange (const std::vector<float>& x, std::size_t i0, std::size_t i1)
     return std::sqrt (sum / static_cast<double> (i1 - i0));
 }
 
-/** Max |Δsample| during filter-envelope opening (zipper stress). */
-double measureFiltEnvMaxJumpDb (double sr, int focusSamples)
+struct FiltEnvOpeningMetrics
 {
-    wave9090::engine::VoiceManager voices;
-    voices.prepare (sr);
-    wave9090::SynthParams p;
-    p.wtPosition = 0.58f;
-    p.filterCutoff = 0.06f;
-    p.filterRes = 0.78f;
-    p.filtAttack = 0.004f;
-    p.filtDecay = 0.45f;
-    p.filtSustain = 0.12f;
-    p.filtRelease = 0.5f;
-    p.filtEnvAmt = 1.0f;
-    p.ampAttack = 0.008f;
-    p.ampDecay = 1.0f;
-    p.ampSustain = 0.88f;
-    p.ampRelease = 0.4f;
-    voices.setParams (p);
-    voices.noteOn (45, 0.9f);
-    std::vector<float> l (static_cast<std::size_t> (focusSamples), 0.0f);
-    std::vector<float> r (l.size(), 0.0f);
-    voices.render (l.data(), r.data(), focusSamples);
-    std::vector<float> mono (l.size());
-    for (std::size_t i = 0; i < l.size(); ++i)
-        mono[i] = 0.5f * (l[i] + r[i]);
+    double onsetMs = 30.0;
+    double maxJumpVsSustainRmsDb = 0.0;
+    double diffRmsVsSignalRmsDb = 0.0;
+};
 
-    const std::size_t attackEnd = std::min (mono.size(), static_cast<std::size_t> (3000));
+std::size_t msToSamples (double sr, double ms) noexcept
+{
+    return static_cast<std::size_t> (std::lround (sr * ms * 0.001));
+}
+
+FiltEnvOpeningMetrics analyseFiltEnvOpening (const std::vector<float>& mono, double sr)
+{
+    FiltEnvOpeningMetrics m;
+    const std::size_t winEnd = std::min (mono.size(), msToSamples (sr, 30.0));
+    if (winEnd < 2)
+        return m;
+
+    float peakWin = 0.0f;
+    for (std::size_t i = 0; i < winEnd; ++i)
+        peakWin = std::max (peakWin, std::abs (mono[i]));
+    const float thr = std::max (peakWin * 0.05f, 1.0e-6f);
+    for (std::size_t i = 0; i < winEnd; ++i)
+    {
+        if (std::abs (mono[i]) >= thr)
+        {
+            m.onsetMs = static_cast<double> (i) / sr * 1000.0;
+            break;
+        }
+    }
+
     float maxJump = 0.0f;
-    for (std::size_t i = 1; i < attackEnd; ++i)
+    for (std::size_t i = 1; i < winEnd; ++i)
         maxJump = std::max (maxJump, std::abs (mono[i] - mono[i - 1]));
-    const std::size_t sustainStart = std::min (mono.size(), static_cast<std::size_t> (20000));
-    const double sustainRms = rmsOfRange (mono, sustainStart, mono.size());
-    const double ref = std::max (sustainRms, 1.0e-6);
-    return 20.0 * std::log10 (static_cast<double> (maxJump) / ref + 1.0e-12);
+
+    const std::size_t sustainStart = std::min (mono.size(), msToSamples (sr, 200.0));
+    const double sustainRms = std::max (rmsOfRange (mono, sustainStart, mono.size()), 1.0e-6);
+    m.maxJumpVsSustainRmsDb = 20.0 * std::log10 (static_cast<double> (maxJump) / sustainRms + 1.0e-12);
+
+    const std::size_t diffStart = std::min (std::size_t { 1 }, winEnd);
+    double diffSum = 0.0;
+    for (std::size_t i = diffStart + 1; i < winEnd; ++i)
+    {
+        const double d = static_cast<double> (mono[i] - mono[i - 1]);
+        diffSum += d * d;
+    }
+    const double diffRms = std::sqrt (diffSum / static_cast<double> (winEnd - diffStart - 1));
+    const double sigRms = std::max (rmsOfRange (mono, 0, winEnd), 1.0e-6);
+    m.diffRmsVsSignalRmsDb = 20.0 * std::log10 (diffRms / sigRms + 1.0e-12);
+    return m;
 }
 
 /** Legato retrigger during release tail (would reuse a still-rendering voice before fix). */
@@ -389,82 +407,11 @@ double measureRetriggerAttackJumpDb (double sr)
     return 20.0 * std::log10 (static_cast<double> (maxJump) / std::max (sustainRms, 1.0e-6) + 1.0e-12);
 }
 
-/** RMS of sample deltas during filter opening (zipper / mod noise proxy). */
-double measureFiltEnvDiffRmsDb (double sr, int totalSamples)
-{
-    wave9090::engine::VoiceManager voices;
-    voices.prepare (sr);
-    wave9090::SynthParams p;
-    p.wtPosition = 0.58f;
-    p.filterCutoff = 0.06f;
-    p.filterRes = 0.78f;
-    p.filtAttack = 0.004f;
-    p.filtDecay = 0.45f;
-    p.filtSustain = 0.12f;
-    p.filtRelease = 0.5f;
-    p.filtEnvAmt = 1.0f;
-    p.ampAttack = 0.008f;
-    p.ampDecay = 1.0f;
-    p.ampSustain = 0.88f;
-    p.ampRelease = 0.4f;
-    voices.setParams (p);
-    voices.noteOn (45, 0.9f);
-    std::vector<float> l (static_cast<std::size_t> (totalSamples), 0.0f);
-    std::vector<float> r (l.size(), 0.0f);
-    voices.render (l.data(), r.data(), totalSamples);
-    std::vector<float> mono (l.size());
-    for (std::size_t i = 0; i < l.size(); ++i)
-        mono[i] = 0.5f * (l[i] + r[i]);
-
-    const std::size_t i0 = 400;
-    const std::size_t i1 = std::min (mono.size(), static_cast<std::size_t> (7500));
-    double diffSum = 0.0;
-    for (std::size_t i = i0 + 1; i < i1; ++i)
-    {
-        const double d = static_cast<double> (mono[i] - mono[i - 1]);
-        diffSum += d * d;
-    }
-    const double diffRms = std::sqrt (diffSum / static_cast<double> (i1 - i0 - 1));
-    const double sigRms = rmsOfRange (mono, i0, i1);
-    return 20.0 * std::log10 (diffRms / std::max (sigRms, 1.0e-6) + 1.0e-12);
-}
-
-/** Peak gain through resonant LP24 @ 110 Hz (self-osc margin proxy). */
-double measureResonancePeakDb (double sr)
-{
-    wave9090::dsp::ZdfMultimode filter;
-    filter.prepare (sr);
-    filter.setMode (wave9090::dsp::ZdfMultimode::Mode::lowPass24);
-    constexpr float kInAmp = 0.22f;
-    constexpr int n = 44100 * 2;
-    double phase = 0.0;
-    float peak = 0.0f;
-    const double phaseInc = 2.0 * kPi * 110.0 / sr;
-    for (int i = 0; i < n; ++i)
-    {
-        const float x = kInAmp * static_cast<float> (std::sin (phase));
-        phase += phaseInc;
-        const float y = filter.process (x, 0.26f, 0.92f);
-        peak = std::max (peak, std::abs (y));
-    }
-    return 20.0 * std::log10 (static_cast<double> (peak) / static_cast<double> (kInAmp) + 1.0e-12);
-}
-
 std::vector<float> renderFiltEnvDemo (double sr, int n)
 {
     wave9090::engine::VoiceManager voices;
     voices.prepare (sr);
-    wave9090::SynthParams p;
-    p.wtPosition = 0.58f;
-    p.filterCutoff = 0.06f;
-    p.filterRes = 0.78f;
-    p.filtEnvAmt = 1.0f;
-    p.filtAttack = 0.004f;
-    p.filtDecay = 0.45f;
-    p.filtSustain = 0.12f;
-    p.ampAttack = 0.008f;
-    p.ampDecay = 1.0f;
-    p.ampSustain = 0.88f;
+    const wave9090::SynthParams p = wave9090::test::makeFiltEnvPluckParams();
     voices.setParams (p);
     voices.noteOn (45, 0.9f);
     std::vector<float> l (static_cast<std::size_t> (n), 0.0f);
@@ -590,11 +537,11 @@ int main()
     std::ofstream benchOut (outDir + "/wave9090-cpu-bench.txt");
     std::ofstream benchRepo (repoEvidenceDir + "/wave9090-cpu-bench.txt");
     const char* benchBody = "method=16_voice_chord_36-51_sustain_3s_44100Hz_offline_VoiceManager_render\n";
-    const double mainBaselineUs = 2.58534;
+    constexpr double kPriorPassBaselineUs = 7.94246;
     benchOut << benchBody;
     benchRepo << benchBody;
-    benchOut << "before_us_per_sample_main_601dabc=" << mainBaselineUs << '\n';
-    benchRepo << "before_us_per_sample_main_601dabc=" << mainBaselineUs << '\n';
+    benchOut << "before_us_per_sample_prior_pr202_commit=" << kPriorPassBaselineUs << '\n';
+    benchRepo << "before_us_per_sample_prior_pr202_commit=" << kPriorPassBaselineUs << '\n';
     benchOut << "after_us_per_sample=" << usPerSample << '\n';
     benchRepo << "after_us_per_sample=" << usPerSample << '\n';
     benchOut << "voices=16 samples=" << benchSamples << " ms=" << ms << " us_per_sample=" << usPerSample << '\n';
@@ -610,14 +557,23 @@ int main()
         return EXIT_FAILURE;
     }
 
-    constexpr int kFiltFocus = 44100;
-    const double filtJumpDb = measureFiltEnvMaxJumpDb (sr, kFiltFocus);
-    const double filtDiffRmsDb = measureFiltEnvDiffRmsDb (sr, kFiltFocus);
+    const auto filtPr192 = wave9090::test::renderFiltEnvPr192Mono (sr, demoSamples);
+    auto filtAfter = renderFiltEnvDemo (sr, demoSamples);
+
+    const auto pr192Metrics = analyseFiltEnvOpening (filtPr192, sr);
+    const auto afterMetrics = analyseFiltEnvOpening (filtAfter, sr);
     const double retriggerJumpDb = measureRetriggerAttackJumpDb (sr);
-    const double resPeakDb = measureResonancePeakDb (sr);
-    auto filtDemo = renderFiltEnvDemo (sr, demoSamples);
-    normalizePeak (filtDemo, -0.5f);
-    writeWavMono16 (repoEvidenceDir + "/audio/filt-env-pluck-after.wav", filtDemo, static_cast<int> (sr));
+    const double resPeakPr192 = static_cast<double> (wave9090::test::pr192::ZdfMultimode::resonancePeakGainDb (sr));
+    const double resPeakAfter = static_cast<double> (wave9090::dsp::ZdfMultimode::measureResonancePeakGainDb (sr));
+
+    auto filtBeforeWav = filtPr192;
+    auto filtAfterWav = filtAfter;
+    normalizePeak (filtBeforeWav, -0.5f);
+    normalizePeak (filtAfterWav, -0.5f);
+    writeWavMono16 (repoEvidenceDir + "/audio/filt-env-pluck-before.wav", filtBeforeWav, static_cast<int> (sr));
+    writeWavMono16 (repoEvidenceDir + "/audio/filt-env-pluck-after.wav", filtAfterWav, static_cast<int> (sr));
+    writeWavMono16 (outDir + "/filt-env-pluck-before-raw.wav", filtPr192, static_cast<int> (sr));
+    writeWavMono16 (outDir + "/filt-env-pluck-after-raw.wav", filtAfter, static_cast<int> (sr));
 
     std::ofstream qualOut (outDir + "/wave9090-filter-quality-report.txt");
     std::ofstream qualRepo (repoEvidenceDir + "/wave9090-filter-quality-report.txt");
@@ -627,14 +583,28 @@ int main()
         qualRepo << line;
         std::cout << line;
     };
-    qualLine ("# WAVE-9090 filter / envelope stress (offline VoiceManager)\n");
-    qualLine ("# filt_env max |Δsample| in first 3 ms vs late sustain RMS (lower = less zipper)\n");
-    qualLine ("filt_env_max_jump_vs_sustain_rms_dB=" + std::to_string (filtJumpDb) + '\n');
-    qualLine ("filt_env_diff_rms_vs_signal_rms_dB=" + std::to_string (filtDiffRmsDb) + " (lower = smoother filter motion)\n");
-    qualLine ("retrigger_during_release_attack_jump_dB_after=" + std::to_string (retriggerJumpDb) + '\n');
-    qualLine ("retrigger_during_release_attack_jump_dB_before_parent=-10.723947\n");
-    qualLine ("resonance_peak_gain_dB_110hz_lp24=" + std::to_string (resPeakDb) + '\n');
-    qualLine ("demo_wav=audio/filt-env-pluck-after.wav\n");
+    qualLine ("# WAVE-9090 filter-envelope pluck (PR #192 baseline vs current VoiceManager)\n");
+    qualLine ("# Opening metrics use identical 0-30 ms window and sustain RMS reference (200 ms+)\n");
+    qualLine ("pr192_onset_ms=" + std::to_string (pr192Metrics.onsetMs) + '\n');
+    qualLine ("after_onset_ms=" + std::to_string (afterMetrics.onsetMs) + '\n');
+    qualLine ("onset_delta_ms=" + std::to_string (afterMetrics.onsetMs - pr192Metrics.onsetMs) + '\n');
+    qualLine ("pr192_max_jump_vs_sustain_rms_dB_0_30ms=" + std::to_string (pr192Metrics.maxJumpVsSustainRmsDb) + '\n');
+    qualLine ("after_max_jump_vs_sustain_rms_dB_0_30ms=" + std::to_string (afterMetrics.maxJumpVsSustainRmsDb) + '\n');
+    qualLine ("pr192_diff_rms_vs_signal_rms_dB_0_30ms=" + std::to_string (pr192Metrics.diffRmsVsSignalRmsDb) + '\n');
+    qualLine ("after_diff_rms_vs_signal_rms_dB_0_30ms=" + std::to_string (afterMetrics.diffRmsVsSignalRmsDb) + '\n');
+    qualLine ("retrigger_during_release_attack_jump_dB=" + std::to_string (retriggerJumpDb) + '\n');
+    qualLine ("resonance_peak_gain_dB_pr192_filter=" + std::to_string (resPeakPr192) + '\n');
+    qualLine ("resonance_peak_gain_dB_current_filter=" + std::to_string (resPeakAfter) + '\n');
+    qualLine ("demo_wav_before=audio/filt-env-pluck-before.wav\n");
+    qualLine ("demo_wav_after=audio/filt-env-pluck-after.wav\n");
+
+    const bool onsetOk = std::abs (afterMetrics.onsetMs - pr192Metrics.onsetMs) <= 0.5;
+    if (! onsetOk)
+    {
+        std::cerr << "Filter pluck onset delta " << (afterMetrics.onsetMs - pr192Metrics.onsetMs)
+                  << " ms exceeds 0.5 ms vs PR #192 baseline\n";
+        return EXIT_FAILURE;
+    }
 
     std::cout << "EliteMeasurements OK us/sample=" << usPerSample << '\n';
     return EXIT_SUCCESS;
