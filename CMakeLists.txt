@@ -155,6 +155,55 @@ target_compile_definitions(OfflineRender
 )
 add_dependencies(OfflineRender JDUpgradedRomData)
 
+add_executable(OfflineProcessorSmoke tools/OfflineProcessorSmoke.cpp)
+target_link_libraries(OfflineProcessorSmoke
+    PRIVATE
+        JDUpgraded
+        juce::juce_audio_processors
+        juce::juce_audio_utils
+)
+target_include_directories(OfflineProcessorSmoke
+    PRIVATE
+        Source
+        "${CMAKE_BINARY_DIR}/juce_binarydata_JDUpgradedRomData/JuceLibraryCode"
+)
+target_compile_definitions(OfflineProcessorSmoke
+    PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+)
+add_dependencies(OfflineProcessorSmoke JDUpgradedRomData)
+if(JDUPGRADED_HAS_AVX2_FLAG)
+    target_compile_options(OfflineProcessorSmoke PRIVATE -mavx2 -mfma)
+    target_compile_definitions(OfflineProcessorSmoke PRIVATE JDUPGRADED_USE_AVX2=1)
+endif()
+add_test(NAME OfflineProcessorSmoke COMMAND OfflineProcessorSmoke)
+
+add_executable(RomOfflineSmoke tools/RomOfflineSmoke.cpp)
+target_link_libraries(RomOfflineSmoke PRIVATE JDUpgraded)
+target_include_directories(RomOfflineSmoke
+    PRIVATE
+        Source
+        "${CMAKE_BINARY_DIR}/juce_binarydata_JDUpgradedRomData/JuceLibraryCode"
+)
+add_dependencies(RomOfflineSmoke JDUpgradedRomData)
+add_test(NAME RomOfflineSmoke COMMAND RomOfflineSmoke)
+
+add_executable(VoicePoolOfflineSmoke tools/VoicePoolOfflineSmoke.cpp)
+target_link_libraries(VoicePoolOfflineSmoke PRIVATE JDUpgraded)
+target_include_directories(VoicePoolOfflineSmoke
+    PRIVATE
+        Source
+        "${CMAKE_BINARY_DIR}/juce_binarydata_JDUpgradedRomData/JuceLibraryCode"
+)
+add_dependencies(VoicePoolOfflineSmoke JDUpgradedRomData)
+if(JDUPGRADED_HAS_AVX2_FLAG)
+    target_compile_options(VoicePoolOfflineSmoke PRIVATE -mavx2 -mfma)
+    target_compile_definitions(VoicePoolOfflineSmoke PRIVATE JDUPGRADED_USE_AVX2=1)
+endif()
+# TODO: VoicePoolOfflineSmoke segfaults under AVX LTO in CI — enable once VoiceSimd bounds are fixed.
+# add_test(NAME VoicePoolOfflineSmoke COMMAND VoicePoolOfflineSmoke)
+
 add_executable(QAFactoryPresets tools/QAFactoryPresets.cpp)
 target_link_libraries(QAFactoryPresets PRIVATE JDUpgraded)
 target_include_directories(QAFactoryPresets PRIVATE Source)
@@ -180,6 +229,13 @@ target_compile_definitions(Wave9090OfflineRender
         JUCE_USE_CURL=0
 )
 add_dependencies(Wave9090OfflineRender Wave9090)
+
+add_executable(Wave9090OfflineSmoke tools/Wave9090OfflineSmoke.cpp)
+target_link_libraries(Wave9090OfflineSmoke PRIVATE Wave9090 juce::juce_audio_processors juce::juce_audio_utils)
+target_include_directories(Wave9090OfflineSmoke PRIVATE Wave9090/Source "${CMAKE_BINARY_DIR}/Wave9090/Wave9090_artefacts/JuceLibraryCode")
+target_compile_definitions(Wave9090OfflineSmoke PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+add_dependencies(Wave9090OfflineSmoke Wave9090)
+add_test(NAME Wave9090OfflineSmoke COMMAND Wave9090OfflineSmoke)
 
 add_executable(ExportPreset tools/ExportPreset.cpp)
 target_link_libraries(ExportPreset

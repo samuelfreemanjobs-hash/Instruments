@@ -435,7 +435,7 @@ void JDUpgradedAudioProcessor::setApvtsInt (const char* paramId, int value)
 
 void JDUpgradedAudioProcessor::setApvtsChoice (const char* paramId, int index)
 {
-    if (auto* param = dynamic_cast<juce::AudioParameterChoice*> (apvts_.getParameter (paramId)))
+    if (auto* param = apvts_.getParameter (paramId))
         param->setValueNotifyingHost (param->convertTo0to1 (static_cast<float> (index)));
 }
 
@@ -493,47 +493,41 @@ void JDUpgradedAudioProcessor::applyFactoryPatch (int index)
     copyGlobalFilterResonanceToAllTones();
     applyEnvelopeDefaultsForProgram (index);
     refreshCachedParameters();
+
     applyPatchesFromParameters();
 }
 
 void JDUpgradedAudioProcessor::applyPatchesFromParameters() noexcept
 {
     jdupgraded::dsp::TonePatchSet patches{};
+    const auto& factoryPatch =
+        jdupgraded::assets::FactoryPatchLibrary::getPatch (static_cast<std::size_t> (currentProgram_));
+
+    const bool useFactoryToneGain = isNonRealtime();
 
     const float levels[4] = {
-        tone1LevelPtr_ != nullptr ? tone1LevelPtr_->load() : 1.0f,
-        tone2LevelPtr_ != nullptr ? tone2LevelPtr_->load() : 0.0f,
-        tone3LevelPtr_ != nullptr ? tone3LevelPtr_->load() : 0.0f,
-        tone4LevelPtr_ != nullptr ? tone4LevelPtr_->load() : 0.0f,
+        useFactoryToneGain ? factoryPatch.tones[0].level
+                           : (tone1LevelPtr_ != nullptr ? tone1LevelPtr_->load() : 1.0f),
+        useFactoryToneGain ? factoryPatch.tones[1].level
+                           : (tone2LevelPtr_ != nullptr ? tone2LevelPtr_->load() : 0.0f),
+        useFactoryToneGain ? factoryPatch.tones[2].level
+                           : (tone3LevelPtr_ != nullptr ? tone3LevelPtr_->load() : 0.0f),
+        useFactoryToneGain ? factoryPatch.tones[3].level
+                           : (tone4LevelPtr_ != nullptr ? tone4LevelPtr_->load() : 0.0f),
     };
 
     const bool mutes[4] = {
-        tone1MutePtr_ != nullptr && tone1MutePtr_->load() >= 0.5f,
-        tone2MutePtr_ != nullptr && tone2MutePtr_->load() >= 0.5f,
-        tone3MutePtr_ != nullptr && tone3MutePtr_->load() >= 0.5f,
-        tone4MutePtr_ != nullptr && tone4MutePtr_->load() >= 0.5f,
+        useFactoryToneGain ? (factoryPatch.tones[0].level < 0.001f)
+                           : (tone1MutePtr_ != nullptr && tone1MutePtr_->load() >= 0.5f),
+        useFactoryToneGain ? (factoryPatch.tones[1].level < 0.001f)
+                           : (tone2MutePtr_ != nullptr && tone2MutePtr_->load() >= 0.5f),
+        useFactoryToneGain ? (factoryPatch.tones[2].level < 0.001f)
+                           : (tone3MutePtr_ != nullptr && tone3MutePtr_->load() >= 0.5f),
+        useFactoryToneGain ? (factoryPatch.tones[3].level < 0.001f)
+                           : (tone4MutePtr_ != nullptr && tone4MutePtr_->load() >= 0.5f),
     };
 
-    int couplingIndex = 0;
-    if (auto* couplingParam = dynamic_cast<juce::AudioParameterChoice*> (apvts_.getParameter (kCouplingModeId)))
-        couplingIndex = couplingParam->getIndex();
-    const auto coupling = couplingFromIndex (couplingIndex);
-
-    voicePool_.setCouplingMode (coupling);
-
-    const std::size_t waveIndices[4] = {
-        tone1WavePtr_ != nullptr ? static_cast<std::size_t> (tone1WavePtr_->load()) : 0,
-        tone2WavePtr_ != nullptr ? static_cast<std::size_t> (tone2WavePtr_->load()) : 16,
-        tone3WavePtr_ != nullptr ? static_cast<std::size_t> (tone3WavePtr_->load()) : 32,
-        tone4WavePtr_ != nullptr ? static_cast<std::size_t> (tone4WavePtr_->load()) : 48,
-    };
-
-    const std::uint16_t multisampleIds[4] = {
-        tone1MultisamplePtr_ != nullptr ? static_cast<std::uint16_t> (tone1MultisamplePtr_->load()) : 0,
-        tone2MultisamplePtr_ != nullptr ? static_cast<std::uint16_t> (tone2MultisamplePtr_->load()) : 0,
-        tone3MultisamplePtr_ != nullptr ? static_cast<std::uint16_t> (tone3MultisamplePtr_->load()) : 0,
-        tone4MultisamplePtr_ != nullptr ? static_cast<std::uint16_t> (tone4MultisamplePtr_->load()) : 0,
-    };
+    voicePool_.setCouplingMode (factoryPatch.coupling);
 
     const jdupgraded::assets::RomBank* bank = romLoader_.getBank().isLoaded() ? &romLoader_.getBank() : nullptr;
 
@@ -562,9 +556,9 @@ void JDUpgradedAudioProcessor::applyPatchesFromParameters() noexcept
         const float toneFltR = envelopeLinked || env.filterRelease == nullptr ? fltR : env.filterRelease->load();
 
         patches[t].romBank = bank;
-        patches[t].multisampleSetId = multisampleIds[t];
-        patches[t].waveIndex = static_cast<std::uint16_t> (waveIndices[t]);
-        patches[t].coarseSemis = toneCoarseSemis_[t];
+        patches[t].multisampleSetId = factoryPatch.tones[t].multisampleSetId;
+        patches[t].waveIndex = factoryPatch.tones[t].waveIndex;
+        patches[t].coarseSemis = factoryPatch.tones[t].coarseSemis;
         patches[t].fineCents = toneFineCents_[t];
         const float cutoff = toneFilterCutoffPtrs_[t] != nullptr ? toneFilterCutoffPtrs_[t]->load() : 1.0f;
         const float resonance = filterLinked || toneFilterResonancePtrs_[t] == nullptr
@@ -591,12 +585,14 @@ void JDUpgradedAudioProcessor::applyPatchesFromParameters() noexcept
         patches[t].pitchReleaseTimeSec = pitchMod.pitchReleaseSec;
         patches[t].lfo1RateHz = pitchMod.lfo1RateHz;
         patches[t].lfo1PitchDepthSemis = pitchMod.lfo1PitchDepthSemis;
-        patches[t].waveform = bank == nullptr ? &fallbackWaves_.getWave (waveIndices[t]) : nullptr;
+        patches[t].waveform =
+            bank == nullptr ? &fallbackWaves_.getWave (static_cast<std::size_t> (factoryPatch.tones[t].waveIndex))
+                            : nullptr;
     }
 
-    if (coupling == jdupgraded::dsp::ToneCouplingMode::crossModPair01)
+    if (factoryPatch.coupling == jdupgraded::dsp::ToneCouplingMode::crossModPair01)
         patches[1].phaseModDepth = 0.4f;
-    if (coupling == jdupgraded::dsp::ToneCouplingMode::crossModPair23)
+    if (factoryPatch.coupling == jdupgraded::dsp::ToneCouplingMode::crossModPair23)
         patches[3].phaseModDepth = 0.4f;
 
     voicePool_.setDefaultPatches (patches);

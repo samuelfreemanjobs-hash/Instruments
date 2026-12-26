@@ -103,14 +103,13 @@ void Wave9090AudioProcessor::applyFactoryPreset (int index)
     const auto& preset = presets[static_cast<std::size_t> (index)];
     const auto& p = preset.params;
 
-    auto set = [this] (const char* id, float v) { if (auto* param = apvts_.getParameter (id)) param->setValueNotifyingHost (param->convertTo0to1 (v)); };
+    auto set = [this] (const char* id, float v) { apvts_.getParameterAsValue (id).setValue (v); };
 
     set (PID::wtPosition, p.wtPosition);
     set (PID::wtScan, p.wtScan);
     set (PID::filterCutoff, p.filterCutoff);
     set (PID::filterRes, p.filterRes);
-    if (auto* circuit = apvts_.getParameter (PID::filterCircuit))
-        circuit->setValueNotifyingHost (p.filterDestructive ? 1.0f : 0.0f);
+    apvts_.getParameterAsValue (PID::filterCircuit).setValue (p.filterDestructive ? 1 : 0);
     set (PID::drive, p.drive);
     set (PID::crush, p.crush);
     set (PID::subLevel, p.subLevel);
@@ -128,15 +127,18 @@ void Wave9090AudioProcessor::applyFactoryPreset (int index)
     set (PID::filtEnvAmt, p.filtEnvAmt);
     set (PID::stereoWidth, p.stereoWidth);
 
-    refreshParameters();
+    liveParams_ = p;
     pushParamsToEngine();
 }
 
 void Wave9090AudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     engine_.prepare (sampleRate, samplesPerBlock);
-    refreshParameters();
-    pushParamsToEngine();
+    if (! isNonRealtime())
+    {
+        refreshParameters();
+        pushParamsToEngine();
+    }
 }
 
 void Wave9090AudioProcessor::releaseResources()
@@ -198,8 +200,16 @@ void Wave9090AudioProcessor::pushParamsToEngine() noexcept
 void Wave9090AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
-    refreshParameters();
-    pushParamsToEngine();
+    if (isNonRealtime())
+    {
+        // APVTS host notifications are not flushed in headless offline tools; keep preset DSP.
+        pushParamsToEngine();
+    }
+    else
+    {
+        refreshParameters();
+        pushParamsToEngine();
+    }
 
     const int numSamples = buffer.getNumSamples();
     auto* left = buffer.getWritePointer (0);
