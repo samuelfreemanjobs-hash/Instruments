@@ -34,6 +34,14 @@ public:
         resonanceTarget_ = scaledResonance_;
     }
 
+    /** Partial state bleed on same-note legato (reduces resonant pump without full zeroing). */
+    void dampState (float factor) noexcept
+    {
+        factor = juce::jlimit (0.0f, 1.0f, factor);
+        for (auto& s : stages_)
+            s *= factor;
+    }
+
     void setTargets (float cutoffHz, float resonance01, float drive, bool snapCoefficients = false) noexcept
     {
         cutoffHz = std::max (20.0f, cutoffHz);

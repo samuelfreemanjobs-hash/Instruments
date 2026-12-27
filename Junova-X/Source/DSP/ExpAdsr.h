@@ -45,14 +45,16 @@ public:
 
     void noteOn() noexcept
     {
+        legatoAttack_ = false;
         stage_ = Stage::attack;
         if (level_ < 1.0e-5f)
             level_ = 0.0f;
     }
 
     /** Same-note legato: exponential re-attack from current level (incl. zero-sustain plucks). */
-    void noteOnLegato() noexcept
+    void noteOnLegato (bool softenAttack = true) noexcept
     {
+        legatoAttack_ = softenAttack;
         stage_ = Stage::attack;
         if (level_ < 1.0e-5f)
             level_ = 0.0f;
@@ -83,11 +85,20 @@ public:
         {
             case Stage::attack:
             {
-                level_ += (1.0f - level_) * attackCoeff_;
+                float coeff = attackCoeff_;
+                if (legatoAttack_)
+                {
+                    // Softer choke on held same-note retriggers: scale attack rate by headroom so
+                    // release-tail retriggers do not punch +2–3 dB over the local body (trap leads).
+                    const float headroom = juce::jmax (0.0f, 1.0f - level_);
+                    coeff *= juce::jlimit (0.08f, 0.38f, headroom * 1.02f);
+                }
+                level_ += (1.0f - level_) * coeff;
                 if (level_ > 0.9995f)
                 {
                     level_ = 1.0f;
                     stage_ = Stage::decay;
+                    legatoAttack_ = false;
                 }
                 break;
             }
@@ -149,5 +160,6 @@ private:
     float releaseCoeff_ = 0.01f;
     Stage stage_ = Stage::idle;
     float level_ = 0.0f;
+    bool legatoAttack_ = false;
 };
 } // namespace junovax::dsp

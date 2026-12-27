@@ -103,6 +103,10 @@ struct RuntimeParams
     bool measurementLegacyFastVcfSmooth = false;
     /** Elite A/B: #218 BBD chorus (fixed 0.14/0.06 coeffs, shared dual-tap wet state). */
     bool measurementLegacyChorus = false;
+    /** Elite A/B: full-rate legato re-attack (pre pass-6 choke bump). */
+    bool measurementLegacyLegatoAmpPunch = false;
+    /** Elite A/B: retrigger filter ADSR on held same-note legato (pre pass-6 resonant pump). */
+    bool measurementLegacyFiltLegatoRetrig = false;
 };
 
 class SynthEngine
@@ -186,6 +190,9 @@ private:
     float hpfMix_ = 0.0f;
     float hpfMixTarget_ = 0.0f;
     float hpfMixSlew_ = 0.12f;
+    float hpfCoefSlew_ = 0.08f;
+    float hpfCoefHz_ = 220.0f;
+    float hpfCoefHzTarget_ = 220.0f;
     int hpfActiveMode_ = 0;
     float hpfLastCoefHz_ = -1.0f;
     juce::dsp::ProcessSpec spec_{};

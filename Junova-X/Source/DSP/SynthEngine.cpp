@@ -62,12 +62,16 @@ void SynthEngine::prepare (double sampleRate, int maxBlockSize) noexcept
     hpfL_.prepare (spec_);
     hpfR_.prepare (spec_);
     {
-        constexpr float kHpfMixSlewMs = 22.0f;
+        constexpr float kHpfMixSlewMs = 72.0f;
+        constexpr float kHpfCoefSlewMs = 52.0f;
         const float sr = static_cast<float> (sampleRate);
         hpfMixSlew_ = 1.0f - std::exp (-1.0f / (kHpfMixSlewMs * 0.001f * sr));
+        hpfCoefSlew_ = 1.0f - std::exp (-1.0f / (kHpfCoefSlewMs * 0.001f * sr));
         hpfMix_ = 0.0f;
         hpfMixTarget_ = 0.0f;
         hpfActiveMode_ = 0;
+        hpfCoefHz_ = 220.0f;
+        hpfCoefHzTarget_ = 220.0f;
         hpfLastCoefHz_ = -1.0f;
         applyHpfCoefficients (220.0f);
     }
@@ -124,6 +128,8 @@ void SynthEngine::reset() noexcept
     hpfMix_ = 0.0f;
     hpfMixTarget_ = 0.0f;
     hpfActiveMode_ = 0;
+    hpfCoefHz_ = 220.0f;
+    hpfCoefHzTarget_ = 220.0f;
     hpfL_.reset();
     hpfR_.reset();
 }
@@ -172,7 +178,15 @@ void SynthEngine::setParams (const RuntimeParams& p) noexcept
     hpfMixTarget_ = params_.hpfMode > 0 ? 1.0f : 0.0f;
     chorus_.setMeasurementLegacy (params_.measurementLegacyChorus);
     if (params_.hpfMode > 0)
+    {
         hpfActiveMode_ = params_.hpfMode;
+        hpfCoefHzTarget_ = hpfHzForMode (params_.hpfMode, sampleRate_);
+    }
+    else
+    {
+        hpfActiveMode_ = 0;
+        hpfCoefHzTarget_ = hpfCoefHz_;
+    }
     if (params_.measurementLegacyHpfCoeffSnap)
     {
         if (params_.hpfMode > prevHpfMode && params_.hpfMode > 0)
@@ -182,7 +196,10 @@ void SynthEngine::setParams (const RuntimeParams& p) noexcept
         }
         hpfMix_ = hpfMixTarget_;
         if (params_.hpfMode > 0)
-            applyHpfCoefficients (hpfHzForMode (params_.hpfMode, sampleRate_));
+        {
+            hpfCoefHz_ = hpfCoefHzTarget_;
+            applyHpfCoefficients (hpfCoefHz_);
+        }
     }
     juce::ignoreUnused (prevHpfMode);
 }
@@ -407,8 +424,17 @@ void SynthEngine::startVoice (Voice& v, int note, float velocity, bool retrigger
         }
         else
         {
-            v.ampEnv.noteOnLegato();
-            v.filtEnv.noteOnLegato();
+            const bool softenLegato = ! params_.measurementLegacyLegatoAmpPunch;
+            v.ampEnv.noteOnLegato (softenLegato);
+            if (params_.measurementLegacyFiltLegatoRetrig)
+                v.filtEnv.noteOnLegato (softenLegato);
+            if (softenLegato)
+            {
+                constexpr float kLegatoLadderDamp = 0.88f;
+                v.ladder1x.dampState (kLegatoLadderDamp);
+                v.ladder2x.dampState (kLegatoLadderDamp);
+                v.ladder4x.dampState (kLegatoLadderDamp);
+            }
         }
     }
     else
@@ -730,6 +756,14 @@ void SynthEngine::render (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& mi
 
     const bool dryOscMeasure = params_.measurementBypassFilter;
 
+    if (! dryOscMeasure && hpfActiveMode_ > 0 && ! params_.measurementLegacyHpfCoeffSnap)
+    {
+        hpfCoefHzTarget_ = hpfHzForMode (hpfActiveMode_, sampleRate_);
+        const float blockSlew = 1.0f - std::pow (1.0f - hpfCoefSlew_, static_cast<float> (juce::jmax (1, numSamples)));
+        hpfCoefHz_ += blockSlew * (hpfCoefHzTarget_ - hpfCoefHz_);
+        applyHpfCoefficients (hpfCoefHz_);
+    }
+
     for (int i = 0; i < numSamples; ++i)
     {
         const float smCutoff = smFilterCutoff_.getNextValue();
@@ -772,7 +806,8 @@ void SynthEngine::render (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& mi
 
         if (hpfActiveMode_ > 0 && hpfMix_ > 1.0e-5f)
         {
-            applyHpfCoefficients (hpfHzForMode (hpfActiveMode_, sampleRate_));
+            if (params_.measurementLegacyHpfCoeffSnap)
+                applyHpfCoefficients (hpfHzForMode (hpfActiveMode_, sampleRate_));
             const float wetL = hpfL_.processSample (l);
             const float wetR = hpfR_.processSample (r);
             l = l * (1.0f - hpfMix_) + wetL * hpfMix_;
