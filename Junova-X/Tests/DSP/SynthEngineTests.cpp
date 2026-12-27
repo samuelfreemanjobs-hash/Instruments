@@ -158,6 +158,66 @@ bool testChorusEliteGuards() noexcept
     return true;
 }
 
+bool testLegatoChokeParamsChangeAudio() noexcept
+{
+    junovax::dsp::SynthEngine engine;
+    engine.prepare (44100.0, 512);
+    auto makeParams = []() -> junovax::dsp::RuntimeParams
+    {
+        junovax::dsp::RuntimeParams p;
+        p.dcoSawOn = true;
+        p.dcoPulseOn = false;
+        p.filterCutoff = 0.5f;
+        p.filterRes = 0.55f;
+        p.ampAttack = 0.0015f;
+        p.ampDecay = 0.16f;
+        p.ampSustain = 0.0f;
+        p.ampRelease = 0.28f;
+        p.oversampleMode = 2;
+        return p;
+    };
+
+    const int total = static_cast<int> (44100.0 * 2.0);
+    auto render = [&] (bool legacyChoke) -> juce::AudioBuffer<float>
+    {
+        junovax::dsp::RuntimeParams p = makeParams();
+        p.measurementLegacyLegatoAmpPunch = legacyChoke;
+        p.measurementLegacyFiltLegatoRetrig = legacyChoke;
+        engine.setParams (p);
+        engine.reset();
+        juce::AudioBuffer<float> out (1, total);
+        out.clear();
+        juce::AudioBuffer<float> block (2, 512);
+        const int period = static_cast<int> (44100.0 * 0.08);
+        int written = 0;
+        while (written < total)
+        {
+            juce::MidiBuffer midi;
+            const int n = std::min (512, total - written);
+            for (int off = 0; off < n; off += period)
+                midi.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (110)), off);
+            block.setSize (2, n, false, false, true);
+            engine.render (block, midi);
+            out.copyFrom (0, written, block, 0, 0, n);
+            written += n;
+        }
+        return out;
+    };
+
+    const juce::AudioBuffer<float> ship = render (false);
+    const juce::AudioBuffer<float> legacy = render (true);
+    float maxDiff = 0.0f;
+    for (int i = 0; i < total; ++i)
+        maxDiff = std::max (maxDiff, std::abs (ship.getSample (0, i) - legacy.getSample (0, i)));
+    std::cout << "legato_choke_render_max_diff=" << maxDiff << '\n';
+    if (maxDiff < 1.0e-4f)
+    {
+        std::cerr << "legato choke flags did not change render maxDiff=" << maxDiff << '\n';
+        return false;
+    }
+    return true;
+}
+
 bool testRapidSameNoteSixteenthPeaks() noexcept
 {
     junovax::dsp::SynthEngine engine;
@@ -227,6 +287,8 @@ bool testRapidSameNoteSixteenthPeaks() noexcept
 int main()
 {
     if (runExpAdsrTests() != EXIT_SUCCESS)
+        return EXIT_FAILURE;
+    if (! testLegatoChokeParamsChangeAudio())
         return EXIT_FAILURE;
     if (! testRapidSameNoteSixteenthPeaks())
         return EXIT_FAILURE;

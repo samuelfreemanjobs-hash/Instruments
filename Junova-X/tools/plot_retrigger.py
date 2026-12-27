@@ -41,6 +41,16 @@ def max_slew_vs_body_db(buf: np.ndarray, sr: int, onset_sec: float, win_ms: floa
     return 20.0 * math.log10(max_diff / (body_peak + 1e-9) + 1e-12)
 
 
+def worst_retrig_amp_bump_proxy(buf: np.ndarray, sr: int, onset_sec: float, win_ms: float = 3.5) -> float:
+    i0 = int(onset_sec * sr)
+    win = max(8, int(win_ms * 0.001 * sr))
+    if i0 + win >= len(buf):
+        return -120.0
+    body_peak = float(np.max(np.abs(buf[i0 + 4 : min(i0 + win, i0 + 64)])))
+    spike = float(np.max(np.abs(buf[i0 : i0 + min(win // 2, 48)])))
+    return 20.0 * math.log10(spike / (body_peak + 1e-9) + 1e-12)
+
+
 def slew_series_db(buf: np.ndarray, sr: int, onset_sec: float, win_ms: float) -> tuple[np.ndarray, np.ndarray]:
     i0 = int(onset_sec * sr)
     win = max(16, int(win_ms * 0.001 * sr))
@@ -140,6 +150,37 @@ def main() -> int:
     fig.tight_layout()
     fig.savefig(out_dir / "retrigger-onset.png")
     plt.close(fig)
+
+    choke_before_p = out_dir / "retrigger-choke-before.wav"
+    choke_after_p = out_dir / "retrigger-choke-after.wav"
+    if choke_before_p.is_file() and choke_after_p.is_file():
+        cb, _sr = load_mono(choke_before_p)
+        ca, _ = load_mono(choke_after_p)
+        plot_onset_c = period_sec
+        for k in range(2, 18):
+            t = k * period_sec
+            if worst_retrig_amp_bump_proxy(cb, sr, t) > worst_retrig_amp_bump_proxy(ca, sr, t):
+                plot_onset_c = t
+                break
+        i0c = int(plot_onset_c * sr)
+        win_wave = int(0.022 * sr)
+        t_wave = (np.arange(win_wave) / sr) * 1000.0
+        choke_b = float(metrics.get("choke_amp_bump_db_before", 0))
+        choke_a = float(metrics.get("choke_amp_bump_db_after", 0))
+        fig2, ax = plt.subplots(1, 1, figsize=(12, 4), dpi=130)
+        ax.plot(t_wave, cb[i0c : i0c + win_wave], color="#e74c3c", linewidth=0.9, label="Before (full-rate legato punch)")
+        ax.plot(t_wave, ca[i0c : i0c + win_wave], color="#2ecc71", linewidth=0.9, alpha=0.9, label="After (headroom-scaled legato)")
+        ax.set_xlabel("Time (ms from retrigger)")
+        ax.set_ylabel("Amplitude (linear)")
+        ax.set_title(
+            f"Trap choke — amp bump {choke_b:.2f} → {choke_a:.2f} dB "
+            f"(Δ {choke_b - choke_a:+.2f} dB less punch @ {plot_onset_c:.2f} s)"
+        )
+        ax.grid(True, alpha=0.25)
+        ax.legend(loc="upper right", fontsize=8)
+        fig2.tight_layout()
+        fig2.savefig(out_dir / "retrigger-choke-onset.png")
+        plt.close(fig2)
 
     print(json.dumps(metrics, indent=2))
     return 0

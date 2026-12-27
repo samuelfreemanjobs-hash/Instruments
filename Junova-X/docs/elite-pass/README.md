@@ -2,11 +2,25 @@
 
 Offline renders and plots for measurable DSP quality (no DAW claims).
 
-## Latest pass (`pass-20261223`)
+## Latest pass (`pass-20261227`)
 
 | Area | Why chosen | Before | After |
 |------|------------|--------|-------|
-| **BBD chorus II sidebands** | Most excess 5.5–16 kHz energy after passes #1–#4 | `chorus-ii-before.wav` | Hermite taps + per-tap wet LP (`chorus-ii-after.wav`) — `chorus-mod-metrics.json` |
+| **Master HPF engage (trap noise wash)** | After chorus/VCF fixes, noise+HPF step still had the most headroom vs 22 ms mix-only | `hpf-step-before.wav` | 72 ms mix + block-rate cutoff slew (`hpf-step-after.wav`) — `hpf-step-metrics.json` |
+
+Regenerate:
+
+```bash
+cmake --build build -j --target JunovaEliteProof
+./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261227
+python3 Junova-X/tools/plot_hpf_step.py Junova-X/docs/elite-pass/pass-20261227 0.5
+```
+
+## Previous pass (`pass-20261223`)
+
+| Area | Why chosen | Before | After |
+|------|------------|--------|-------|
+| **BBD chorus II sidebands** | Most excess 5.5–16 kHz energy after passes #1–#4 | `chorus-ii-before.wav` | SR-aware wet/clock LP (`chorus-ii-after.wav`) — `chorus-mod-metrics.json` |
 
 Regenerate:
 

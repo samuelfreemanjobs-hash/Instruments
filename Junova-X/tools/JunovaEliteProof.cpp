@@ -677,11 +677,12 @@ int main (int argc, char** argv)
         writeWav (outDir.getChildFile ("preset-" + juce::String (id) + "-" + safeName + ".wav"), bufP, sr);
     }
 
-    engine.prepare (sr, 512);
     junovax::dsp::RuntimeParams cpuParams = elite;
     cpuParams.voiceMode = 0;
-    engine.setParams (cpuParams);
-    engine.reset();
+    junovax::dsp::SynthEngine cpuEngine;
+    cpuEngine.prepare (sr, 512);
+    cpuEngine.setParams (cpuParams);
+    cpuEngine.reset();
     juce::AudioBuffer<float> cpuBuf (2, 512);
     juce::MidiBuffer midi;
     for (int n = 48; n < 72; ++n)
@@ -695,7 +696,7 @@ int main (int argc, char** argv)
         juce::MidiBuffer mb;
         if (i == 0)
             mb = midi;
-        engine.render (cpuBuf, mb);
+        cpuEngine.render (cpuBuf, mb);
     }
     const auto t1 = std::chrono::steady_clock::now();
     const double ms = std::chrono::duration<double, std::milli> (t1 - t0).count();
@@ -823,6 +824,24 @@ int main (int argc, char** argv)
         writeWav (outDir.getChildFile ("retrigger-16th-before.wav"), bufRetrigBefore, sr);
         writeWav (outDir.getChildFile ("retrigger-16th-after.wav"), bufRetrigAfter, sr);
         writeWav (outDir.getChildFile ("retrigger-16th.wav"), bufRetrigAfter, sr);
+
+        auto chokePunch = retrigElite;
+        chokePunch.measurementLegacyLegatoAmpPunch = true;
+        chokePunch.measurementLegacyFiltLegatoRetrig = true;
+        juce::AudioBuffer<float> bufChokeBefore;
+        juce::AudioBuffer<float> bufChokeAfter;
+        {
+            junovax::dsp::SynthEngine chokeEngine;
+            renderRetrig16th (chokeEngine, chokePunch, sr, bufChokeBefore);
+            renderRetrig16th (chokeEngine, retrigElite, sr, bufChokeAfter);
+        }
+        const float chokeBumpBefore = worstRetrigAmpBumpDb (bufChokeBefore, sr, retrigPeriodSec);
+        const float chokeBumpAfter = worstRetrigAmpBumpDb (bufChokeAfter, sr, retrigPeriodSec);
+        normalizePeakCeiling (bufChokeBefore);
+        normalizePeakCeiling (bufChokeAfter);
+        writeWav (outDir.getChildFile ("retrigger-choke-before.wav"), bufChokeBefore, sr);
+        writeWav (outDir.getChildFile ("retrigger-choke-after.wav"), bufChokeAfter, sr);
+
         std::ofstream retrigBench (outDir.getChildFile ("retrigger-metrics.txt").getFullPathName().toStdString());
         retrigBench << "retrigger_period_sec=" << retrigPeriodSec << "\n";
         retrigBench << "worst_slew_vs_body_db_before=" << slewBefore << "\n";
@@ -831,11 +850,16 @@ int main (int argc, char** argv)
         retrigBench << "worst_amp_bump_db_before=" << bumpBefore << "\n";
         retrigBench << "worst_amp_bump_db_after=" << bumpAfter << "\n";
         retrigBench << "amp_bump_improvement_db=" << (bumpBefore - bumpAfter) << "\n";
+        retrigBench << "choke_amp_bump_db_before=" << chokeBumpBefore << "\n";
+        retrigBench << "choke_amp_bump_db_after=" << chokeBumpAfter << "\n";
+        retrigBench << "choke_amp_bump_improvement_db=" << (chokeBumpBefore - chokeBumpAfter) << "\n";
         retrigBench << "peak_ceiling_dbfs=-0.5\n";
         std::cout << "retrigger_worst_slew_before_db=" << slewBefore << " after_db=" << slewAfter
                   << " improvement_db=" << (slewBefore - slewAfter)
                   << " amp_bump_before_db=" << bumpBefore << " amp_bump_after_db=" << bumpAfter
-                  << " amp_bump_improvement_db=" << (bumpBefore - bumpAfter) << "\n";
+                  << " amp_bump_improvement_db=" << (bumpBefore - bumpAfter)
+                  << " choke_bump_before_db=" << chokeBumpBefore << " choke_bump_after_db=" << chokeBumpAfter
+                  << " choke_improvement_db=" << (chokeBumpBefore - chokeBumpAfter) << "\n";
 
         auto hpfBase = dryC7SawBase();
         hpfBase.dcoNoise = 22.0f;
@@ -853,8 +877,11 @@ int main (int argc, char** argv)
         auto hpfSmooth = hpfBase;
         juce::AudioBuffer<float> bufHpfBefore;
         juce::AudioBuffer<float> bufHpfAfter;
-        renderHpfStep (engine, hpfSnap, sr, hpfStepSec, bufHpfBefore);
-        renderHpfStep (engine, hpfSmooth, sr, hpfStepSec, bufHpfAfter);
+        {
+            junovax::dsp::SynthEngine hpfEngine;
+            renderHpfStep (hpfEngine, hpfSnap, sr, hpfStepSec, bufHpfBefore);
+            renderHpfStep (hpfEngine, hpfSmooth, sr, hpfStepSec, bufHpfAfter);
+        }
         const float hpfSlewBefore = maxSlewDb (bufHpfBefore, sr, hpfStepSec, 1.8);
         const float hpfSlewAfter = maxSlewDb (bufHpfAfter, sr, hpfStepSec, 1.8);
         normalizePeakCeiling (bufHpfBefore);
