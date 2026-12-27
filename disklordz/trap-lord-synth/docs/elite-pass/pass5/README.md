@@ -6,15 +6,16 @@ Stacked on PR `#226` (`cursor/trap-lord-elite-pass-4-a1ba`). Offline headless re
 
 Removed `pluckOnsetGuardActive()` and all stacked 12–16 ms cosine/Hann fades plus the **14 ms** ADSR attack override that only fired for the elite `envelope_pluck` probe (`engine == 21 && attack < 2.5 ms && drive > 1.85`).
 
-## Honest onset handling (all voices)
+## Scoped pluck onset (engine 21, continuous amount)
+
+`pluckOnsetAmount()` = attack weight × **base** drive (`driveBase` before macro dirt). Factory bells/keys with macro-inflated drive no longer false-trigger declick.
 
 | Mechanism | Scope |
 |-----------|--------|
-| Phase reset at note-on | All engines (`phase = 0` → zero-crossing sine start) |
-| Filter / ladder state clear | All voices on `startNote` |
-| **1 ms** cosine onset blend | Non-bass: dry→filtered crossfade + drive-input ramp |
-| **6.5 ms** bright-layer crossfade | Engine **21** only: pure sine → FM/wavetable pluck timbre (not gated on attack/drive) |
-| Bass 808 / phonk onsets | Unchanged pass #3 pattern (noise / filter / drive ramps) |
+| Phase reset | Bass 808 + engine **21** when amount &gt; 0.1 |
+| SVF / ladder clear | Bass + engine **21** when amount &gt; 0.1 |
+| **~1 ms** cosine onset blend | Engine **21**, scaled by amount (smooth across drive cliffs) |
+| **6.5 ms** bright-layer crossfade | Engine **21** only, scaled by amount; legacy timbre when blend = 0 |
 
 User ADSR attack is never overridden. Punch is guarded by tests vs pass #4 / rejected fake-14 ms pass.
 
@@ -22,7 +23,7 @@ User ADSR attack is never overridden. Punch is guarded by tests vs pass #4 / rej
 
 | Metric | #226 baseline | After rework | Δ |
 |--------|---------------|--------------|---|
-| `envelope_pluck` click (`click_onset_db`, 4 ms \|diff\| probe) | −16.49 dB | **−23.39 dB** | **+6.90 dB** |
+| `envelope_pluck` click (`click_onset_db`, 4 ms \|diff\| probe) | −16.49 dB | **−23.53 dB** | **+7.04 dB** |
 | `envelope_pluck` 90% peak time | ~11.0 ms | ~8.6 ms (punchy vs fake ~19.7 ms pass) | — |
 | `worst_click_onset_db` | −16.49 dB | −21.97 dB | +5.48 dB |
 | `phonk_dist_808` click | −30.57 dB | −30.57 dB | 0 dB |

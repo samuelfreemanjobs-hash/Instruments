@@ -9,7 +9,7 @@
 struct TrapPatch
 {
     float attack = .01f, decay = .3f, sustain = .7f, release = .4f;
-    float cutoff = 7000.f, gain = .2f, drive = 1.f, detune = 7.f;
+    float cutoff = 7000.f, gain = .2f, drive = 1.f, driveBase = 1.f, detune = 7.f;
     float resonance = 0.707f;
     float pitchEnvSemi = 0.f;
     float pitchEnvDecaySec = 0.045f;
@@ -61,7 +61,7 @@ public:
     void renderNextBlock (juce::AudioBuffer<float>& out, int start, int n) override;
 
 private:
-    float synthesizeEngine (int engine, double basePhase, double step, float morph, float pluckBrightBlend = 1.f);
+    float synthesizeEngine (int engine, double basePhase, double step, float morph, float pluckBrightBlend = 0.f);
     float applyFilter (float x, float cutoffHz, float res);
     void seedPhases();
     static float polyBlep (double phase, double dt);
@@ -110,7 +110,9 @@ private:
     int onsetBlendSamples = 1;
     int pluckBrightCounter = 0;
     int pluckBrightSamples = 1;
+    float pluckOnsetAmt = 0.f;
     float morphAaLp = 0.f;
     float pitchTrackedCutoff (float baseHz) const;
+    float pluckOnsetAmount() const noexcept;
     static constexpr double tau = juce::MathConstants<double>::twoPi;
 };

@@ -131,7 +131,8 @@ TrapPatch TrapLordSynthAudioProcessor::buildPatch() const
     p.release = get (state, "release");
     p.cutoff = get (state, "cutoff") * juce::jmap (dark, 1.f, 0.42f);
     p.gain = get (state, "gain");
-    p.drive = get (state, "drive") + dirt * 2.8f;
+    p.driveBase = get (state, "drive");
+    p.drive = p.driveBase + dirt * 2.8f;
     p.detune = get (state, "detune") + move * 6.f;
     p.resonance = get (state, "resonance") + dark * 0.12f;
     p.pitchEnvSemi = get (state, "pitchEnvSemi");
