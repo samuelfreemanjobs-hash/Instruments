@@ -39,8 +39,16 @@ std::vector<int> chordNotesForPresetStep(ChordEngineAudioProcessor& processor,
     const int rootPc = choiceIndex(apvts, "root");
     const auto scale =
         static_cast<disklordz::theory::ScaleType>(choiceIndex(apvts, "scale"));
-    return disklordz::theory::buildVoicedChord(
-        rootPc, scale, slot.degree1Based, slot.quality, inversion, spread, 52);
+    const std::vector<int>* prevPtr = nullptr;
+    std::vector<int> prevStorage;
+    if (stepIndex > 0)
+    {
+        prevStorage = chordNotesForPresetStep(processor, presetIndex, stepIndex - 1);
+        if (!prevStorage.empty())
+            prevPtr = &prevStorage;
+    }
+    return disklordz::theory::buildProgressionVoicing(
+        rootPc, scale, slot.degree1Based, slot.quality, inversion, spread, 52, prevPtr);
 }
 
 struct MidiTrace

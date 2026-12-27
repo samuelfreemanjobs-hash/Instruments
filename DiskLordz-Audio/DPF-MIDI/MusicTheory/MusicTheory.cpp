@@ -108,14 +108,155 @@ std::vector<int> buildVoicedChord(int rootPc,
     }
 
     spread01 = std::clamp(spread01, 0.0f, 1.0f);
-    const int extraSpread = static_cast<int>(std::round(spread01 * 12.0));
+    const int widenPerVoice =
+        static_cast<int>(std::round(spread01 * 7.0f)); // ~0–7 semitones between upper voices at spread=1
     for (size_t i = 1; i < notes.size(); ++i)
-        notes[i] += extraSpread + static_cast<int>(i) * 12;
+        notes[i] += static_cast<int>(i) * widenPerVoice;
 
+    const int topCeiling =
+        72 + static_cast<int>(std::round(spread01 * 12.0f)); // dark trap default cap ~E5
     for (int& n : notes)
-        n = std::clamp(n, 24, 96);
+        n = std::clamp(n, 24, topCeiling);
 
     return notes;
+}
+
+namespace
+{
+
+int voicingMatchCost(const std::vector<int>& voiced, const std::vector<int>& previous)
+{
+    if (previous.empty() || voiced.empty())
+        return 0;
+
+    std::vector<int> a = previous;
+    std::vector<int> b = voiced;
+    std::sort(a.begin(), a.end());
+    std::sort(b.begin(), b.end());
+
+    const size_t pairs = std::min(a.size(), b.size());
+    int cost = 0;
+    for (size_t i = 0; i < pairs; ++i)
+    {
+        int c = std::abs(b[i] - a[i]);
+        if (b[i] % 12 == a[i] % 12)
+            c = std::max(0, c - 10);
+        cost += c;
+    }
+    return cost;
+}
+
+bool voicingInRegister(const std::vector<int>& notes, int bassLow, int topCeiling)
+{
+    for (int n : notes)
+    {
+        if (n < bassLow || n > topCeiling)
+            return false;
+    }
+    return true;
+}
+
+bool trapRegisterOk(const std::vector<int>& notes, int bassLow, int bassHigh, int topCeiling)
+{
+    if (notes.empty())
+        return true;
+    const auto [minIt, maxIt] = std::minmax_element(notes.begin(), notes.end());
+    if (*maxIt > topCeiling)
+        return false;
+    if (*minIt < bassLow)
+        return false;
+
+    int bassBelow = 0;
+    for (int n : notes)
+        if (n <= bassHigh)
+            ++bassBelow;
+    if (bassBelow < 1)
+        return false;
+
+    return true;
+}
+
+/** Tight major-third-or-less stacks below C3 (common root double). */
+bool hasMuddyLowCluster(const std::vector<int>& notes, int ceiling = 54, int maxSpan = 4)
+{
+    std::vector<int> low;
+    for (int n : notes)
+        if (n < ceiling)
+            low.push_back(n);
+    if (low.size() < 3)
+        return false;
+    std::sort(low.begin(), low.end());
+    return (low.back() - low.front()) <= maxSpan;
+}
+
+void deMuddyLowCluster(std::vector<int>& notes)
+{
+    if (!hasMuddyLowCluster(notes))
+        return;
+    std::sort(notes.begin(), notes.end());
+    const int bass = notes.front();
+    for (size_t i = 1; i < notes.size(); ++i)
+    {
+        if (notes[i] < 54 && notes[i] - bass <= 4)
+            notes[i] += 12;
+    }
+}
+
+std::vector<int> shiftVoicingOctaves(std::vector<int> notes, int octaves)
+{
+    for (int& n : notes)
+        n += octaves * 12;
+    return notes;
+}
+
+} // namespace
+
+std::vector<int> buildProgressionVoicing(int rootPc,
+                                         ScaleType scale,
+                                         int scaleDegree1Based,
+                                         ChordQuality quality,
+                                         int inversion,
+                                         float spread01,
+                                         int baseOctaveMidi,
+                                         const std::vector<int>* previousMidi)
+{
+    const std::vector<int> close =
+        buildVoicedChord(rootPc, scale, scaleDegree1Based, quality, inversion, spread01, baseOctaveMidi);
+    if (close.empty())
+        return close;
+
+    spread01 = std::clamp(spread01, 0.0f, 1.0f);
+    constexpr int kBassLow = 40;
+    constexpr int kBassHigh = 64;
+    const int topCeiling = 72 + static_cast<int>(std::round(spread01 * 12.0f));
+
+    const bool hasPrev = previousMidi != nullptr && !previousMidi->empty();
+
+    std::vector<int> best;
+    int bestCost = 1'000'000;
+
+    for (int shift = -4; shift <= 3; ++shift)
+    {
+        auto candidate = shiftVoicingOctaves(close, shift);
+        deMuddyLowCluster(candidate);
+        if (!voicingInRegister(candidate, kBassLow, topCeiling))
+            continue;
+        if (!trapRegisterOk(candidate, kBassLow, kBassHigh, topCeiling))
+            continue;
+
+        const int cost = hasPrev ? voicingMatchCost(candidate, *previousMidi) : std::abs(shift);
+        if (cost < bestCost)
+        {
+            bestCost = cost;
+            best = std::move(candidate);
+        }
+    }
+
+    if (best.empty())
+        best = close;
+
+    deMuddyLowCluster(best);
+    return best;
 }
 
 const char* scaleName(ScaleType scale)

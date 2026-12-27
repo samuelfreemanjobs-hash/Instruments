@@ -105,7 +105,7 @@ jobs:
 
       - name: Unit tests
         run: |
-          ctest --test-dir DiskLordz-Audio/Build/Linux -R ChordEngine_MusicTheoryTests --output-on-failure
+          ctest --test-dir DiskLordz-Audio/Build/Linux -R "ChordEngine" --output-on-failure
 
       - name: pluginval strictness 5
         env:

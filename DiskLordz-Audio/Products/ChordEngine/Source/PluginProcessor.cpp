@@ -127,8 +127,16 @@ std::vector<int> ChordEngineAudioProcessor::notesForStep(int stepIndex) const
     ScaleType scale = getScale();
     int rootPc = getRootPc();
 
-    return disklordz::theory::buildVoicedChord(
-        rootPc, scale, slot.degree1Based, slot.quality, inversion, spread, 52);
+    const std::vector<int>* prev = nullptr;
+    std::vector<int> prevCopy;
+    if (!heldNotes_.empty())
+    {
+        prevCopy = heldNotes_;
+        prev = &prevCopy;
+    }
+
+    return disklordz::theory::buildProgressionVoicing(
+        rootPc, scale, slot.degree1Based, slot.quality, inversion, spread, 52, prev);
 }
 
 void ChordEngineAudioProcessor::flushHostMidiNotes(int sampleOffset, juce::MidiBuffer& midi)
