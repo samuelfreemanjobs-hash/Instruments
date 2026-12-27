@@ -247,10 +247,21 @@ void test_repeated_chord_after_toggle_on()
     processor.processBlock(buffer, midi);
 
     MidiTrace trace;
+    trace.ingest(midi); // catch-up Note Ons from toggle ON
     runBlocks(processor, stepBlocks * 4, trace);
 
-    for (int n : step0)
+    const auto step3 = chordNotesForPresetStep(processor, 0, 3);
+    const auto& preset = disklordz::chordengine::starterProgressions()[0];
+    const auto step0AfterWrap = disklordz::theory::buildProgressionVoicing(
+        choiceIndex(processor.getApvts(), "root"),
+        static_cast<disklordz::theory::ScaleType>(choiceIndex(processor.getApvts(), "scale")),
+        preset.slots[0].degree1Based, preset.slots[0].quality,
+        static_cast<int>(processor.getApvts().getRawParameterValue("inversion")->load()),
+        processor.getApvts().getRawParameterValue("spread")->load(), 52, &step3);
+
+    for (int n : step0AfterWrap)
         EXPECT_TRUE(trace.countNoteOn(n) >= 1, "repeated progression step must re-assert host Note Ons");
+    EXPECT_TRUE(setsEqual(trace.hostHeld, step0AfterWrap), "host held after loop matches voiced step 0");
 }
 
 void test_toggle_off_flushes_host_notes()
