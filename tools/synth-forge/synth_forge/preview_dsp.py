@@ -280,6 +280,7 @@ def synthesize_preview(
     phase = _integrated_phase(f0, pitch_ratio, rate)
     phase2 = _integrated_phase(f0 * (1.0 + params.detune * 0.06), pitch_ratio, rate)
     f0_bl = float(np.percentile(inst_hz, 8))
+    inst_hz2 = f0 * (1.0 + params.detune * 0.06) * pitch_ratio
     f0_bl2 = float(np.percentile(inst_hz2, 8))
     osc1 = bandlimited_wave(phase, params.osc1_wave, max(f0_bl, 20.0), rate)
     osc2 = bandlimited_wave(phase2, min(1.0, params.osc2_wave * 1.1), max(f0_bl2, 20.0), rate)
