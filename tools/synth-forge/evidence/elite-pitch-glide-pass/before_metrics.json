@@ -1,0 +1,15 @@
+{
+  "phase": "before_pitch_glide_elite",
+  "weakness": "pitch_glide stored in bank/UI but ignored by preview — 808 slide had zero effect.",
+  "glide_probe": {
+    "probe_f0_hz": 55.0,
+    "legacy_pitch_glide_centroid_delta_hz": 0.0,
+    "legacy_glide_span_hz_low_vs_high": 0.0,
+    "note": "Measured on pass #3 stack: varying pitch_glide 0.02→0.55 did not move early centroid or f0 track."
+  },
+  "bank_preview_gate": {
+    "categories_tested": 10,
+    "failures": 0,
+    "ok": true
+  }
+}

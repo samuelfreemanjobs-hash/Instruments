@@ -115,6 +115,32 @@ def test_onset_declick_reduces_fast_attack_click():
     assert dec_rms < raw_rms * 0.9
 
 
+def test_pitch_glide_moves_808_early_pitch():
+    from synth_forge.preview_dsp import _pitch_ratio_series, pitch_glide_probe_metrics
+
+    rate = 44100
+    f0 = 55.0
+    n = int(rate * 0.85)
+    flat = SynthParameters(
+        category="sub_808",
+        pitch_glide=0.48,
+        amp_attack=0.01,
+        filter_cutoff=0.25,
+        master_volume=0.85,
+        lfo_depth=0.0,
+    )
+    ignored = render_samples(flat, duration=0.85, apply_pitch_glide=False)
+    active = render_samples(flat, duration=0.85, apply_pitch_glide=True)
+    ratio = _pitch_ratio_series(n, rate, flat.pitch_glide, flat.category)
+    span = pitch_glide_probe_metrics(f0 * ratio, rate)["pitch_glide_span_hz"]
+    assert span > 6.0
+    from synth_forge.audio_engine import measure_audio
+
+    m0 = measure_audio(ignored[: n // 2], rate=rate, clamp_peak=False)
+    m1 = measure_audio(active[: n // 2], rate=rate, clamp_peak=False)
+    assert abs(m0["spectral_centroid_hz"] - m1["spectral_centroid_hz"]) > 6.0
+
+
 def test_phonk_cowbell_alias_energy_bounded():
     from scipy.fft import rfft
 

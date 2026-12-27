@@ -37,6 +37,7 @@ def _synthesize(
     *,
     smooth_filter: bool = True,
     onset_declick: bool = True,
+    apply_pitch_glide: bool = True,
 ) -> np.ndarray:
     return synthesize_preview(
         params,
@@ -45,6 +46,7 @@ def _synthesize(
         fundamental_hz=_fundamental_hz(params),
         smooth_filter=smooth_filter,
         onset_declick=onset_declick,
+        apply_pitch_glide=apply_pitch_glide,
     )
 
 
@@ -55,6 +57,7 @@ def render_samples(
     *,
     smooth_filter: bool = True,
     onset_declick: bool = True,
+    apply_pitch_glide: bool = True,
 ) -> np.ndarray:
     return _synthesize(
         params,
@@ -62,6 +65,7 @@ def render_samples(
         rate=rate,
         smooth_filter=smooth_filter,
         onset_declick=onset_declick,
+        apply_pitch_glide=apply_pitch_glide,
     )
 
 
