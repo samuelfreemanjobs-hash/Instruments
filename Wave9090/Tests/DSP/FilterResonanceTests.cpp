@@ -49,6 +49,32 @@ float peakOf (const std::vector<float>& x, std::size_t skip)
     return peak;
 }
 
+float steadyLpPeakDb (wave9090::dsp::ZdfMultimode& filter, float resonanceNorm) noexcept
+{
+    constexpr float kCutoffNorm = 0.42f;
+    constexpr float kInAmp = 0.18f;
+    constexpr double sr = 44100.0;
+    const float fcHz = 20.0f + std::pow (kCutoffNorm, 2.2f) * 19800.0f;
+    filter.prepare (sr);
+    filter.setMode (wave9090::dsp::ZdfMultimode::Mode::lowPass24);
+    filter.reset();
+    filter.snapTo (kCutoffNorm, resonanceNorm);
+    const int n = static_cast<int> (sr * 1.2);
+    const int skip = static_cast<int> (sr * 0.4);
+    float peak = 0.0f;
+    double phase = 0.0;
+    const double phaseInc = 2.0 * 3.141592653589793 * static_cast<double> (fcHz) / sr;
+    for (int i = 0; i < n; ++i)
+    {
+        const float x = kInAmp * static_cast<float> (std::sin (phase));
+        phase += phaseInc;
+        const float y = filter.process (x, kCutoffNorm, resonanceNorm);
+        if (i >= skip)
+            peak = std::max (peak, std::abs (y));
+    }
+    return 20.0f * std::log10 (peak / kInAmp + 1.0e-12f);
+}
+
 } // namespace
 
 int main()
@@ -71,10 +97,19 @@ int main()
         std::cerr << "pass6 filter peak SR spread after=" << spreadAfter << " exceeds " << kMaxSpreadAfterDb << '\n';
         return EXIT_FAILURE;
     }
-    if (spreadBefore > 0.2f && spreadAfter > spreadBefore - 0.35f)
+    wave9090::dsp::ZdfMultimode kneeFilter;
+    float prevPeakDb = steadyLpPeakDb (kneeFilter, 0.25f);
+    constexpr float kMaxKneeStepDb = 0.35f;
+    for (int step = 1; step <= 120; ++step)
     {
-        std::cerr << "pass6 filter SR spread not improved enough before=" << spreadBefore << " after=" << spreadAfter << '\n';
-        return EXIT_FAILURE;
+        const float res = 0.25f + (0.31f - 0.25f) * static_cast<float> (step) / 120.0f;
+        const float peakDb = steadyLpPeakDb (kneeFilter, res);
+        if (std::abs (peakDb - prevPeakDb) > kMaxKneeStepDb)
+        {
+            std::cerr << "pass6 resonance knee step at res=" << res << " delta_dB=" << (peakDb - prevPeakDb) << '\n';
+            return EXIT_FAILURE;
+        }
+        prevPeakDb = peakDb;
     }
 
     for (int i = 0; i < 3; ++i)

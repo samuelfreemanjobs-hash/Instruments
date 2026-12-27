@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -16,29 +17,43 @@ EVIDENCE = ROOT / "docs" / "elite-pass"
 ART = Path("/opt/cursor/artifacts")
 
 
-def load_csv(path: Path):
-    xs, ys = [], []
-    for line in path.read_text().splitlines():
-        if not line or line.startswith("#"):
-            continue
-        a, b = line.split(",", 1)
-        xs.append(float(a))
-        ys.append(float(b))
-    return xs, ys
+def load_bundle(path: Path):
+    data = json.loads(path.read_text())
+    xb = [p["hz"] for p in data["plot_before_pass5"]]
+    yb = [p["db_vs_fund"] for p in data["plot_before_pass5"]]
+    xa = [p["hz"] for p in data["plot_after_pass6"]]
+    ya = [p["db_vs_fund"] for p in data["plot_after_pass6"]]
+    return xb, yb, xa, ya
+
+
+def load_pair(before: Path, after: Path):
+    def side(p: Path):
+        pts = json.loads(p.read_text())["points"]
+        return [p_["hz"] for p_ in pts], [p_["db_vs_fund"] for p_ in pts]
+
+    xb, yb = side(before)
+    xa, ya = side(after)
+    return xb, yb, xa, ya
 
 
 def main() -> int:
-    before_art = ART / "wave9090-filter-res-harsh-before.csv"
-    after_art = ART / "wave9090-filter-res-harsh-after.csv"
-    before_repo = EVIDENCE / "wave9090-filter-res-harsh-before.csv"
-    after_repo = EVIDENCE / "wave9090-filter-res-harsh-after.csv"
-    before = before_art if before_art.is_file() else before_repo
-    after = after_art if after_art.is_file() else after_repo
-    if not before.is_file() or not after.is_file():
-        raise SystemExit(f"Run Wave9090EliteMeasurements first (CSV in {ART})")
-
-    xb, yb = load_csv(before)
-    xa, ya = load_csv(after)
+    bundle_repo = EVIDENCE / "wave9090-filter-res-harsh-spectrum.json"
+    bundle_art = ART / "wave9090-filter-res-harsh-spectrum.json"
+    if bundle_art.is_file():
+        xb, yb, xa, ya = load_bundle(bundle_art)
+    elif bundle_repo.is_file():
+        xb, yb, xa, ya = load_bundle(bundle_repo)
+    else:
+        before = ART / "wave9090-filter-res-harsh-before.json"
+        after = ART / "wave9090-filter-res-harsh-after.json"
+        if not before.is_file():
+            before = EVIDENCE / "wave9090-filter-res-harsh-before.json"
+            after = EVIDENCE / "wave9090-filter-res-harsh-after.json"
+        if not before.is_file() or not after.is_file():
+            raise SystemExit(
+                f"Run Wave9090EliteMeasurements first (spectrum JSON in {ART} or {EVIDENCE})"
+            )
+        xb, yb, xa, ya = load_pair(before, after)
 
     fig, ax = plt.subplots(figsize=(10, 4.5), dpi=120)
     ax.plot(xb, yb, label="Before (pass 5 linear SVF)", color="#c44", linewidth=0.85, alpha=0.9)

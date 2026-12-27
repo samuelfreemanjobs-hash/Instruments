@@ -257,6 +257,108 @@ void writeAliasResidualFftCsv (const std::string& path,
     }
 }
 
+struct ResidualPoint
+{
+    double hz = 0.0;
+    double dbVsFund = 0.0;
+};
+
+std::vector<ResidualPoint> computeAliasResidualSpectrum (const std::vector<float>& x,
+                                                         double sr,
+                                                         double expectedFundHz)
+{
+    const std::size_t n = x.size();
+    std::vector<std::complex<double>> spec (n);
+    for (std::size_t i = 0; i < n; ++i)
+    {
+        const double w = blackmanHarris (n, i);
+        spec[i] = { static_cast<double> (x[i]) * w, 0.0 };
+    }
+    wave9090::dsp::fftRadix2 (spec);
+
+    const auto isHarmonicHz = [expectedFundHz] (double hz) noexcept
+    {
+        if (hz < expectedFundHz * 0.85)
+            return true;
+        for (int h = 1; h <= 96; ++h)
+        {
+            const double hf = static_cast<double> (h) * expectedFundHz;
+            if (std::abs (hz - hf) < expectedFundHz * 0.02)
+                return true;
+        }
+        return false;
+    };
+
+    double fundMag = 0.0;
+    const std::size_t kFundCenter = static_cast<std::size_t> (std::lround (expectedFundHz * static_cast<double> (n) / sr));
+    for (std::size_t k = std::max (std::size_t { 1 }, kFundCenter > 3 ? kFundCenter - 3 : 1);
+         k < std::min (n / 2, kFundCenter + 4); ++k)
+        fundMag = std::max (fundMag, std::abs (spec[k]));
+    fundMag /= static_cast<double> (n);
+    const double fundDb = 20.0 * std::log10 (fundMag + 1.0e-12);
+
+    std::vector<ResidualPoint> pts;
+    pts.reserve (512);
+    constexpr double kMinHz = 500.0;
+    constexpr double kMaxHz = 18000.0;
+    double nextEmitHz = kMinHz;
+    for (std::size_t k = 0; k < n / 2; ++k)
+    {
+        const double hz = static_cast<double> (k) * sr / static_cast<double> (n);
+        if (hz > kMaxHz)
+            break;
+        if (hz < kMinHz)
+            continue;
+        if (isHarmonicHz (hz))
+            continue;
+        if (hz + 1.0e-6 < nextEmitHz)
+            continue;
+        const double binDb = 20.0 * std::log10 (std::abs (spec[k]) / static_cast<double> (n) + 1.0e-12);
+        pts.push_back ({ hz, binDb - fundDb });
+        nextEmitHz += 90.0;
+    }
+    return pts;
+}
+
+void writeAliasResidualSpectrumJson (const std::string& path, const std::vector<ResidualPoint>& pts)
+{
+    std::ofstream out (path);
+    out << "{\n  \"points\": [\n";
+    for (std::size_t i = 0; i < pts.size(); ++i)
+    {
+        out << "    { \"hz\": " << pts[i].hz << ", \"db_vs_fund\": " << pts[i].dbVsFund << " }";
+        out << (i + 1 < pts.size() ? ",\n" : "\n");
+    }
+    out << "  ]\n}\n";
+}
+
+void writeTrapHarshSpectrumBundleJson (const std::string& path,
+                                       const std::vector<ResidualPoint>& beforePts,
+                                       const std::vector<ResidualPoint>& afterPts,
+                                       double hfPeakBeforeDb,
+                                       double hfPeakAfterDb)
+{
+    std::ofstream out (path);
+    out << "{\n";
+    out << "  \"band_hz\": [8000, 18000],\n";
+    out << "  \"hf_peak_vs_fund_dB_before\": " << hfPeakBeforeDb << ",\n";
+    out << "  \"hf_peak_vs_fund_dB_after\": " << hfPeakAfterDb << ",\n";
+    const auto writeSide = [&] (const char* key, const std::vector<ResidualPoint>& pts)
+    {
+        out << "  \"" << key << "\": [\n";
+        for (std::size_t i = 0; i < pts.size(); ++i)
+        {
+            out << "    { \"hz\": " << pts[i].hz << ", \"db_vs_fund\": " << pts[i].dbVsFund << " }";
+            out << (i + 1 < pts.size() ? ",\n" : "\n");
+        }
+        out << "  ]";
+    };
+    writeSide ("plot_before_pass5", beforePts);
+    out << ",\n";
+    writeSide ("plot_after_pass6", afterPts);
+    out << "\n}\n";
+}
+
 SpectrumStats analyseInharmonics (const std::vector<float>& x, double sr, double expectedFundHz)
 {
     const std::size_t n = x.size();
@@ -970,10 +1072,15 @@ int main()
     const auto trapHfBefore = measureAliasPeakVsFundDb (trapFftBefore, sr, trapFundHz, 8000.0, 18000.0);
     const auto trapHfAfter = measureAliasPeakVsFundDb (trapFftAfter, sr, trapFundHz, 8000.0, 18000.0);
 
-    writeAliasResidualFftCsv (outDir + "/wave9090-filter-res-harsh-before.csv", trapFftBefore, sr, trapFundHz);
-    writeAliasResidualFftCsv (outDir + "/wave9090-filter-res-harsh-after.csv", trapFftAfter, sr, trapFundHz);
-    writeAliasResidualFftCsv (repoEvidenceDir + "/wave9090-filter-res-harsh-before.csv", trapFftBefore, sr, trapFundHz);
-    writeAliasResidualFftCsv (repoEvidenceDir + "/wave9090-filter-res-harsh-after.csv", trapFftAfter, sr, trapFundHz);
+    const auto trapSpecBefore = computeAliasResidualSpectrum (trapFftBefore, sr, trapFundHz);
+    const auto trapSpecAfter = computeAliasResidualSpectrum (trapFftAfter, sr, trapFundHz);
+    writeAliasResidualSpectrumJson (outDir + "/wave9090-filter-res-harsh-before.json", trapSpecBefore);
+    writeAliasResidualSpectrumJson (outDir + "/wave9090-filter-res-harsh-after.json", trapSpecAfter);
+    writeTrapHarshSpectrumBundleJson (repoEvidenceDir + "/wave9090-filter-res-harsh-spectrum.json",
+                                      trapSpecBefore,
+                                      trapSpecAfter,
+                                      trapHfBefore.peakVsFundDb,
+                                      trapHfAfter.peakVsFundDb);
 
     auto trapWavBefore = trapBefore;
     auto trapWavAfter = trapAfter;

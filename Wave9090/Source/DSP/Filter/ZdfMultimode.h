@@ -114,14 +114,16 @@ public:
         const float g = gSmooth_;
         const float R = rSmooth_;
         const float resClamped = std::min (resonanceNorm, 0.96f);
-        const float resBlend = resClamped > 0.28f ? resClamped * resClamped * 0.58f : 0.0f;
-        const float srScale = std::sqrt (static_cast<float> (sampleRate_) / 44100.0f);
+        constexpr float kResKnee = 0.28f;
+        const float kneeT = std::clamp ((resClamped - kResKnee) / (1.0f - kResKnee), 0.0f, 1.0f);
+        const float kneeRamp = kneeT * kneeT * (3.0f - 2.0f * kneeT);
+        const float resBlend = resClamped * resClamped * 0.58f * kneeRamp;
 
-        const auto feedbackState = [resBlend, srScale] (float ic2eq, float resonanceNorm) noexcept
+        const auto feedbackState = [resBlend] (float ic2eq, float resonanceNorm) noexcept
         {
             if (resBlend < 1.0e-7f)
                 return ic2eq;
-            const float drive = (1.0f + resonanceNorm * 3.6f) * srScale;
+            const float drive = 1.0f + resonanceNorm * 3.6f;
             const float div = std::max (drive, 0.75f);
             const float saturated = std::tanh (ic2eq * drive) / div;
             return ic2eq + resBlend * (saturated - ic2eq);
