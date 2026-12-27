@@ -1,0 +1,6 @@
+latency_samples=4
+CPU: 357.55 us/block (512 samples @ 48000 Hz) = 3.352% realtime
+latency_samples=4
+CPU: 458.99 us/block (512 samples @ 48000 Hz) = 4.303% realtime
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/quantize-imaging/baseline/phonk-stress-before.wav (192000 samples, peak 0.6684 linear)
+Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/quantize-imaging/baseline/lofi-540-before.wav (192000 samples, peak 0.6680 linear)

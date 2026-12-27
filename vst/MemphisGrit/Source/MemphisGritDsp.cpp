@@ -5,15 +5,18 @@
 namespace {
 constexpr float kSmoothMs = 12.0f;
 constexpr float kGainSmoothMs = 15.0f;
-constexpr float kHpCoeff = 0.985f;
+constexpr float kDecimBwQ1 = 0.54119610f;
+constexpr float kDecimBwQ2 = 1.30656301f;
+constexpr float kDecimFcUpdateThresholdHz = 35.0f;
+constexpr float kLofiBypassThreshold = 1.0e-5f;
+constexpr float kLofiFilterFadeNorm = 0.004f;
 
-float decimLpCoeff(float lofiNorm, double sampleRate) noexcept {
-  if (lofiNorm <= 1.0e-5f || sampleRate <= 0.0) {
-    return 0.0f;
-  }
-  const float fc = juce::jmap(lofiNorm, 18000.0f, 2800.0f);
-  const float omega = juce::MathConstants<float>::twoPi * fc / static_cast<float>(sampleRate);
-  return omega / (1.0f + omega);
+float tpdfDither(uint32_t& state) noexcept {
+  state = state * 1664525u + 1013904223u;
+  const float r1 = static_cast<float>(state & 0xFFFFu) * (1.0f / 65536.0f) - 0.5f;
+  state = state * 1664525u + 1013904223u;
+  const float r2 = static_cast<float>(state & 0xFFFFu) * (1.0f / 65536.0f) - 0.5f;
+  return r1 + r2;
 }
 } // namespace
 
@@ -44,14 +47,25 @@ void MemphisGritDsp::prepare(double sampleRate, int maxBlockSize, int numChannel
   holdIntervals_.assign(static_cast<size_t>(numChannels_), 1);
   holdValues_.assign(static_cast<size_t>(numChannels_), 0.0f);
   hpState_.assign(static_cast<size_t>(numChannels_), 0.0f);
-  decimLpState_.assign(static_cast<size_t>(numChannels_), 0.0f);
+  decimBiquad1_.assign(static_cast<size_t>(numChannels_), DspBiquad{});
+  decimBiquad2_.assign(static_cast<size_t>(numChannels_), DspBiquad{});
+  decimFcCached_.assign(static_cast<size_t>(numChannels_), -1.0f);
+  ditherState_.assign(static_cast<size_t>(numChannels_), 0u);
+  const float sr = static_cast<float>(sampleRate_);
+  hpSmoothAlpha_ =
+      1.0f - std::exp(-juce::MathConstants<float>::twoPi * kMidHpHz / juce::jmax(sr, 1.0f));
+  for (size_t ch = 0; ch < static_cast<size_t>(numChannels_); ++ch) {
+    updateDecimLpCoeffs(static_cast<int>(ch), 18000.0f);
+    decimBiquad1_[ch].reset();
+    decimBiquad2_[ch].reset();
+    ditherState_[ch] = static_cast<uint32_t>(0xA511C7Du + static_cast<uint32_t>(ch) * 7919u);
+  }
   holdXfadeLeft_.assign(static_cast<size_t>(numChannels_), 0);
   holdXfadeFrom_.assign(static_cast<size_t>(numChannels_), 0.0f);
   wetDriveStep_.assign(static_cast<size_t>(juce::jmax(1, maxBlockSize)), 0.0f);
   wetLofiStep_.assign(static_cast<size_t>(juce::jmax(1, maxBlockSize)), 0.0f);
   wetMidStep_.assign(static_cast<size_t>(juce::jmax(1, maxBlockSize)), 0.0f);
 
-  const float sr = static_cast<float>(sampleRate_);
   driveSmooth_.setTargetCoeff(kSmoothMs, sr);
   lofiSmooth_.setTargetCoeff(kSmoothMs, sr);
   midSmooth_.setTargetCoeff(kSmoothMs, sr);
@@ -75,7 +89,13 @@ void MemphisGritDsp::reset() {
   std::fill(holdIntervals_.begin(), holdIntervals_.end(), 1);
   std::fill(holdValues_.begin(), holdValues_.end(), 0.0f);
   std::fill(hpState_.begin(), hpState_.end(), 0.0f);
-  std::fill(decimLpState_.begin(), decimLpState_.end(), 0.0f);
+  for (auto& bq : decimBiquad1_) {
+    bq.reset();
+  }
+  for (auto& bq : decimBiquad2_) {
+    bq.reset();
+  }
+  std::fill(decimFcCached_.begin(), decimFcCached_.end(), -1.0f);
   std::fill(holdXfadeLeft_.begin(), holdXfadeLeft_.end(), 0);
   std::fill(holdXfadeFrom_.begin(), holdXfadeFrom_.end(), 0.0f);
   dryLatencyDelay_.reset();
@@ -92,21 +112,49 @@ float MemphisGritDsp::softClip(float x, float drive) noexcept {
   return norm > 1.0e-6f ? y / norm : x;
 }
 
-float MemphisGritDsp::quantizeBits(float x, float lofiNorm) noexcept {
+float MemphisGritDsp::decimLpHz(float lofiNorm) noexcept {
+  if (lofiNorm <= kLofiBypassThreshold) {
+    return 0.0f;
+  }
+  return juce::jmap(lofiNorm, 18000.0f, 2800.0f);
+}
+
+void MemphisGritDsp::updateDecimLpCoeffs(int channel, float freqHz) noexcept {
+  const size_t ch = static_cast<size_t>(juce::jmax(0, channel));
+  if (ch >= decimFcCached_.size()) {
+    return;
+  }
+  if (decimFcCached_[ch] >= 0.0f &&
+      std::abs(freqHz - decimFcCached_[ch]) < kDecimFcUpdateThresholdHz) {
+    return;
+  }
+  decimFcCached_[ch] = freqHz;
+  const float sr = static_cast<float>(sampleRate_);
+  decimBiquad1_[ch].setLowpass(sr, freqHz, kDecimBwQ1);
+  decimBiquad2_[ch].setLowpass(sr, freqHz, kDecimBwQ2);
+}
+
+float MemphisGritDsp::quantizeBits(float x, float lofiNorm, int channel) noexcept {
   if (lofiNorm <= 1.0e-5f) {
     return x;
   }
   const float bits = juce::jmap(lofiNorm, 16.0f, 5.0f);
   const float steps = std::pow(2.0f, bits - 1.0f);
-  const float q = std::round(x * steps) / steps;
+  const float step = 1.0f / juce::jmax(steps, 1.0f);
+  const size_t ch = static_cast<size_t>(juce::jmax(0, channel));
+  const float dither = tpdfDither(ditherState_[ch]) * step * 0.25f;
+  const float q = std::round((x + dither) * steps) / steps;
   return std::isfinite(q) ? q : 0.0f;
 }
 
-int MemphisGritDsp::holdInterval(float lofiNorm) noexcept {
+int MemphisGritDsp::holdInterval(float lofiNorm) const noexcept {
   if (lofiNorm <= 1.0e-5f) {
     return 1;
   }
-  return juce::jmax(1, static_cast<int>(std::lround(juce::jmap(lofiNorm, 1.0f, 48.0f))));
+  const float at48k = juce::jmap(lofiNorm, 1.0f, 48.0f);
+  const float scaled =
+      at48k * static_cast<float>(sampleRate_ > 0.0 ? sampleRate_ : 48000.0) / 48000.0f;
+  return juce::jmax(1, static_cast<int>(std::lround(scaled)));
 }
 
 float MemphisGritDsp::applyMidGrit(float x, float midNorm) noexcept {
@@ -125,15 +173,18 @@ void MemphisGritDsp::runPostDecimationSample(float& sample, float lofi, int chan
   int& xfadeLeft = holdXfadeLeft_[static_cast<size_t>(channel)];
   float& xfadeFrom = holdXfadeFrom_[static_cast<size_t>(channel)];
 
-  const float lpA = decimLpCoeff(lofi, sampleRate_);
-  float& lp = decimLpState_[static_cast<size_t>(channel)];
-
+  const size_t ch = static_cast<size_t>(channel);
   float x = sample;
-  if (lpA > 1.0e-6f) {
-    lp += lpA * (x - lp);
-    x = lp;
+  if (lofi > kLofiBypassThreshold) {
+    const float fc = decimLpHz(lofi);
+    updateDecimLpCoeffs(channel, fc);
+    const float filtered =
+        decimBiquad2_[ch].process(decimBiquad1_[ch].process(sample));
+    const float lpMix =
+        juce::jlimit(0.0f, 1.0f, (lofi - kLofiBypassThreshold) / kLofiFilterFadeNorm);
+    x = sample + lpMix * (filtered - sample);
+    x = quantizeBits(x, lofi, channel);
   }
-  x = quantizeBits(x, lofi);
 
   if (holdCounter <= 0) {
     holdEvery = holdInterval(lofi);
@@ -204,7 +255,7 @@ void MemphisGritDsp::process(juce::AudioBuffer<float>& buffer) {
       const float mid = wetMidStep_[static_cast<size_t>(i)];
       float x = w[i];
       const float hpOut = x - hp;
-      hp += kHpCoeff * hpOut;
+      hp += hpSmoothAlpha_ * hpOut;
       w[i] = applyMidGrit(x + mid * hpOut * 0.35f, mid);
     }
   }

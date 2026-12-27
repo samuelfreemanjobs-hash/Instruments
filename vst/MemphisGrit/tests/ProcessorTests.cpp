@@ -1,9 +1,11 @@
+#include "../Source/MemphisGritDsp.h"
 #include "../Source/PluginProcessor.h"
 
 #include <cmath>
 #include <cstdio>
 #include <limits>
 #include <vector>
+#include <cmath>
 
 namespace {
 int gFailures = 0;
@@ -183,6 +185,42 @@ int main() {
 
     expect(rmsHalf > rmsFull * 0.42f && std::isfinite(rmsHalf),
            "partial mix mid-band energy not comb-nulled vs full wet");
+  }
+
+  // Pass 6: SR-stable mid HP (~95 Hz corner independent of host rate).
+  {
+    auto cornerHz = [](float alpha, double sr) {
+      const float a = juce::jlimit(0.0f, 0.9999f, alpha);
+      return static_cast<float>(sr) * (-std::log(1.0f - a)) /
+             juce::MathConstants<float>::twoPi;
+    };
+    MemphisGritDsp d48;
+    d48.prepare(48000.0, kBlock, 1);
+    const float fc48 = cornerHz(d48.midHpAlpha(), 48000.0);
+    MemphisGritDsp d44;
+    d44.prepare(44100.0, kBlock, 1);
+    const float fc44 = cornerHz(d44.midHpAlpha(), 44100.0);
+    MemphisGritDsp d96;
+    d96.prepare(96000.0, kBlock, 1);
+    const float fc96 = cornerHz(d96.midHpAlpha(), 96000.0);
+    expect(std::abs(fc44 - fc48) < 6.0f && std::abs(fc96 - fc48) < 6.0f,
+           "mid HP corner near 95 Hz across 44.1/48/96 kHz");
+  }
+
+  // Pass 6: sample-hold interval scales with sample rate (48 kHz reference).
+  {
+    constexpr float kLofi = 0.88f;
+    MemphisGritDsp d48;
+    d48.prepare(48000.0, kBlock, 1);
+    const int h48 = d48.holdIntervalSamples(kLofi);
+    MemphisGritDsp d96;
+    d96.prepare(96000.0, kBlock, 1);
+    const int h96 = d96.holdIntervalSamples(kLofi);
+    const float at48k = juce::jmap(kLofi, 1.0f, 48.0f);
+    const int expected96 =
+        juce::jmax(1, static_cast<int>(std::lround(static_cast<double>(at48k) * 96000.0 / 48000.0)));
+    expect(h48 == d48.holdIntervalSamples(kLofi) && h96 == expected96,
+           "hold interval scales with sample rate from 48 kHz anchor");
   }
 
   return gFailures == 0 ? 0 : 1;

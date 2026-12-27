@@ -1,0 +1,4 @@
+phonk_stress 48000:
+CPU: 403.42 us/block (512 samples @ 48000 Hz) = 3.782% realtime
+drive_only_lofi0:
+CPU: 330.56 us/block (512 samples @ 48000 Hz) = 3.099% realtime
