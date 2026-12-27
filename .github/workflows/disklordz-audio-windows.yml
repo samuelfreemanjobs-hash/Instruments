@@ -99,9 +99,15 @@ jobs:
 
       - name: Configure and build
         run: |
-          cmake -B DiskLordz-Audio/Build/Linux -S DiskLordz-Audio -DCMAKE_BUILD_TYPE=Release
+          cmake -B DiskLordz-Audio/Build/Linux -S DiskLordz-Audio \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCHORDENGINE_PREVIEW_RETARGET=ON
           cmake --build DiskLordz-Audio/Build/Linux -j"$(nproc)" \
-            --target ChordEngine_VST3 ChordEngine_MusicTheoryTests
+            --target ChordEngine_VST3 \
+              ChordEngine_MusicTheoryTests \
+              ChordEngine_VoicingMetrics \
+              ChordEngine_HostMidiTests \
+              ChordEngine_PreviewSynthMetrics
 
       - name: Unit tests
         run: |
