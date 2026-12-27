@@ -14,8 +14,11 @@ Removed `pluckOnsetGuardActive()` and all stacked 12–16 ms cosine/Hann fades p
 |-----------|--------|
 | Phase reset | Bass 808 + engine **21** when amount &gt; 0.1 |
 | SVF / ladder clear | Bass + engine **21** when amount &gt; 0.1 |
-| **~1 ms** cosine onset blend | Engine **21**, scaled by amount (smooth across drive cliffs) |
+| **~1 ms** output cosine ramp | Engine **21**, scaled by amount (amp only — no drive-input attenuation) |
 | **6.5 ms** bright-layer crossfade | Engine **21** only, scaled by amount; legacy timbre when blend = 0 |
+| Bass 808 / phonk onsets | Unchanged pass #3 pattern (noise / filter / drive ramps) |
+
+Cross-category factory probes stay near pass #4 timbre when amount ≈ 0; elite `envelope_pluck` still gets declick without named-probe gating.
 
 User ADSR attack is never overridden. Punch is guarded by tests vs pass #4 / rejected fake-14 ms pass.
 

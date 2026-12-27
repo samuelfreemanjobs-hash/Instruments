@@ -584,18 +584,17 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
             driveIn *= 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
             ++driveDeclickCounter;
         }
+        float onsetGain = 1.f;
         if (onsetBlendSamples > 1 && onsetBlendCounter < onsetBlendSamples)
         {
             const float t = float (onsetBlendCounter + 1) / float (onsetBlendSamples);
-            const float w = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
-            filtered = x * (1.f - w) + filtered * w;
-            driveIn = filtered * w;
+            onsetGain = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
             ++onsetBlendCounter;
         }
 
         const float envAmp = env.getNextSample();
         const float swellGain = 1.f + swellAmt * (0.35f + 0.55f * envAmp);
-        float y = saturateDrive (driveIn) * envAmp * velocity * patch.gain * swellGain;
+        float y = saturateDrive (driveIn) * envAmp * velocity * patch.gain * swellGain * onsetGain;
         if (! std::isfinite (y))
             y = 0.f;
 
