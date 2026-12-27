@@ -1,6 +1,4 @@
-latency_samples=4
-CPU: 414.11 us/block (512 samples @ 48000 Hz) = 3.882% realtime
-writeWav /agent/repos/Instruments/docs/elite-pass/MemphisGrit/quantize-imaging/phonk-stress-after.wav sr=48000 n=192000
-Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/quantize-imaging/phonk-stress-after.wav (192000 samples, peak 0.6684 linear)
-writeWav /agent/repos/Instruments/docs/elite-pass/MemphisGrit/quantize-imaging/lofi-540-after.wav sr=48000 n=192000
-Wrote /agent/repos/Instruments/docs/elite-pass/MemphisGrit/quantize-imaging/lofi-540-after.wav (192000 samples, peak 0.6680 linear)
+phonk_stress 48000:
+CPU: 403.42 us/block (512 samples @ 48000 Hz) = 3.782% realtime
+drive_only_lofi0:
+CPU: 330.56 us/block (512 samples @ 48000 Hz) = 3.099% realtime

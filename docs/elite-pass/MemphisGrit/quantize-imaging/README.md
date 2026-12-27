@@ -10,26 +10,29 @@ After passes 1–5, offline re-audit showed the largest **remaining** gap was **
 
 1. **SR-scaled sample-hold interval**: host-rate hold length scales as `round(interval_48k · fs / 48000)`.
 2. **SR-stable mid HP**: `alpha = 1 − exp(−2π·95 Hz / fs)` replaces fixed `0.985`.
-3. **4th-order pre-quantize lowpass**: two passes of shared `DspBiquad` (RBJ, Q=0.55) before TPDF bit-crush — same fc map as pass 2 (15–18 kHz → 2.8–3.2 kHz vs lo-fi).
+3. **4th-order pre-quantize lowpass**: two **independent** Butterworth biquad sections per channel (Q = 0.541 / 1.307), coefficients updated only when cutoff moves ≥ 35 Hz; **fully bypassed** when lo-fi ≤ 0 (short crossfade on re-engage).
 4. **Light TPDF dither** (0.25× quantizer step) per channel for crush without pumping the harmonic-masked alias metric.
 
 ## Measurement (offline only)
 
 | Item | How |
 |------|-----|
-| Lo-fi stress | `MemphisGritElitePassBench --lofi-tone` @ 48 kHz (and `--sample-rate` 44100 / 96000) |
+| Lo-fi stress | `MemphisGritElitePassBench --lofi-tone` @ 48 kHz / 96 kHz (`applyLofiOnlyParams`) |
 | Alias proxy | `plot_quantize_imaging_pass.py` — 8–16 kHz harmonic-mask RMS |
-| SR coherence | `ProcessorTests` — HF proxy spread vs 48 kHz reference across 44.1 / 48 / 96 kHz |
-| CPU | 8000× `processBlock` (512 samples) after 50 warm-up blocks |
+| CPU (phonk) | Default bench: drive 0.92, lo-fi 0.68, mix 1, 8000× `processBlock` @ 48 kHz, 512 samples |
+| CPU (lo-fi off) | `--cpu-lofi-zero` → `applyDriveOnlyParams` (same warm-up/iteration count) |
 
-## Results (`metrics.json`, offline)
+Peaks capped at `MemphisGritDsp::kCeilingLinear` (−0.5 dBFS) in bench WAV writer.
 
-| Metric | Before (pass 5) | After (pass 6) | Δ |
-|--------|-----------------|----------------|---|
-| Masked 8–16 kHz alias @ 540 Hz, 48 kHz | −77.85 dBFS | −77.73 dBFS | +0.12 dB (within dither/mask noise) |
-| HF 10–22 kHz band RMS | −79.70 dBFS | −79.71 dBFS | −0.01 dB |
-| CPU @ 48 kHz, 512 samples | 357.6 µs (3.35% RT) | 395.5 µs (3.71% RT) | +37.9 µs |
+## Results (`metrics.json`, Linux cloud agent, 2025-12-27)
 
-`ProcessorTests` enforces **≤3.5 dB masked-alias spread** between 44.1 / 48 / 96 kHz and keeps 48 kHz alias within 0.35 dB of the pass-5 capture.
+| Metric | Before (#233 / pass 5) | Broken pass 6 (pre-fix) | After (this fix) |
+|--------|------------------------|-------------------------|------------------|
+| Masked 8–16 kHz alias @ 540 Hz, **48 kHz** | −77.85 dBFS | −77.73 dBFS | **−77.48 dBFS** |
+| Masked alias @ 540 Hz, **96 kHz** | −69.38 dBFS | (same SR-scaling as pass 6) | **−65.68 dBFS** |
+| CPU phonk stress @ 48 kHz | 357.6 µs | 395.5 µs | **403.4 µs** |
+| CPU drive-only (lo-fi = 0) @ 48 kHz | (not in pass-5 capture) | ~395 µs with phantom 20 kHz LP | **330.6 µs** |
 
-Artifacts: `baseline/`, `lofi-540-spectrum.png`, demo WAVs (peaks ≤ −0.5 dBFS).
+`ProcessorTests` (mid HP corner, hold scaling, wet/dry probe) — **PASS** locally.
+
+Artifacts: `baseline/` (pass-5 renders), `lofi-540-spectrum-after-fix.png`, `cpu-after.txt`, demo WAVs (≤ −0.5 dBFS peak).

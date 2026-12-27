@@ -387,6 +387,7 @@ int main(int argc, char** argv) {
   }
   const char* wavPath = argv[1];
   bool cpuOnly = false;
+  bool cpuLofiZero = false;
   const char* tone1kPath = nullptr;
   const char* paramSweepPath = nullptr;
   const char* mixHalfPath = nullptr;
@@ -398,6 +399,8 @@ int main(int argc, char** argv) {
       gSampleRate = std::atof(argv[++i]);
     } else if (std::strcmp(argv[i], "--cpu-only") == 0) {
       cpuOnly = true;
+    } else if (std::strcmp(argv[i], "--cpu-lofi-zero") == 0) {
+      cpuLofiZero = true;
     } else if (std::strcmp(argv[i], "--tone-1k") == 0 && i + 1 < argc) {
       tone1kPath = argv[++i];
     } else if (std::strcmp(argv[i], "--param-sweep") == 0 && i + 1 < argc) {
@@ -418,9 +421,13 @@ int main(int argc, char** argv) {
   setBool(proc, MemphisGritAudioProcessor::kParamBypass, false);
   setParam(proc, MemphisGritAudioProcessor::kParamMix, 1.0f);
   setParam(proc, MemphisGritAudioProcessor::kParamDrive, 0.92f);
-  setParam(proc, MemphisGritAudioProcessor::kParamLofi, 0.68f);
-  setParam(proc, MemphisGritAudioProcessor::kParamMid, 0.82f);
-  setParam(proc, MemphisGritAudioProcessor::kParamOutputDb, -3.0f);
+  if (cpuLofiZero) {
+    applyDriveOnlyParams(proc);
+  } else {
+    setParam(proc, MemphisGritAudioProcessor::kParamLofi, 0.68f);
+    setParam(proc, MemphisGritAudioProcessor::kParamMid, 0.82f);
+    setParam(proc, MemphisGritAudioProcessor::kParamOutputDb, -3.0f);
+  }
 
   std::printf("latency_samples=%d\n", proc.getLatencySamples());
 

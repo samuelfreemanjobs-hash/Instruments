@@ -47,6 +47,7 @@ private:
   static float applyMidGrit(float x, float midNorm) noexcept;
 
   void runPostDecimationSample(float& sample, float lofi, int channel) noexcept;
+  void updateDecimLpCoeffs(int channel, float freqHz) noexcept;
   void delayDryToMatchWetLatency() noexcept;
 
   juce::AudioBuffer<float> dryBuffer_;
@@ -76,7 +77,9 @@ private:
   std::vector<int> holdIntervals_;
   std::vector<float> holdValues_;
   std::vector<float> hpState_;
-  std::vector<DspBiquad> decimBiquad_;
+  std::vector<DspBiquad> decimBiquad1_;
+  std::vector<DspBiquad> decimBiquad2_;
+  std::vector<float> decimFcCached_;
   std::vector<uint32_t> ditherState_;
   float hpSmoothAlpha_ = 0.985f;
   static constexpr float kMidHpHz = 95.0f;

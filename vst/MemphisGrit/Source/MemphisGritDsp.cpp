@@ -5,7 +5,11 @@
 namespace {
 constexpr float kSmoothMs = 12.0f;
 constexpr float kGainSmoothMs = 15.0f;
-constexpr float kDecimBiquadQ = 0.55f;
+constexpr float kDecimBwQ1 = 0.54119610f;
+constexpr float kDecimBwQ2 = 1.30656301f;
+constexpr float kDecimFcUpdateThresholdHz = 35.0f;
+constexpr float kLofiBypassThreshold = 1.0e-5f;
+constexpr float kLofiFilterFadeNorm = 0.004f;
 
 float tpdfDither(uint32_t& state) noexcept {
   state = state * 1664525u + 1013904223u;
@@ -43,14 +47,17 @@ void MemphisGritDsp::prepare(double sampleRate, int maxBlockSize, int numChannel
   holdIntervals_.assign(static_cast<size_t>(numChannels_), 1);
   holdValues_.assign(static_cast<size_t>(numChannels_), 0.0f);
   hpState_.assign(static_cast<size_t>(numChannels_), 0.0f);
-  decimBiquad_.assign(static_cast<size_t>(numChannels_), DspBiquad{});
+  decimBiquad1_.assign(static_cast<size_t>(numChannels_), DspBiquad{});
+  decimBiquad2_.assign(static_cast<size_t>(numChannels_), DspBiquad{});
+  decimFcCached_.assign(static_cast<size_t>(numChannels_), -1.0f);
   ditherState_.assign(static_cast<size_t>(numChannels_), 0u);
   const float sr = static_cast<float>(sampleRate_);
   hpSmoothAlpha_ =
       1.0f - std::exp(-juce::MathConstants<float>::twoPi * kMidHpHz / juce::jmax(sr, 1.0f));
   for (size_t ch = 0; ch < static_cast<size_t>(numChannels_); ++ch) {
-    decimBiquad_[ch].setLowpass(sr, 18000.0f, kDecimBiquadQ);
-    decimBiquad_[ch].reset();
+    updateDecimLpCoeffs(static_cast<int>(ch), 18000.0f);
+    decimBiquad1_[ch].reset();
+    decimBiquad2_[ch].reset();
     ditherState_[ch] = static_cast<uint32_t>(0xA511C7Du + static_cast<uint32_t>(ch) * 7919u);
   }
   holdXfadeLeft_.assign(static_cast<size_t>(numChannels_), 0);
@@ -82,9 +89,13 @@ void MemphisGritDsp::reset() {
   std::fill(holdIntervals_.begin(), holdIntervals_.end(), 1);
   std::fill(holdValues_.begin(), holdValues_.end(), 0.0f);
   std::fill(hpState_.begin(), hpState_.end(), 0.0f);
-  for (auto& bq : decimBiquad_) {
+  for (auto& bq : decimBiquad1_) {
     bq.reset();
   }
+  for (auto& bq : decimBiquad2_) {
+    bq.reset();
+  }
+  std::fill(decimFcCached_.begin(), decimFcCached_.end(), -1.0f);
   std::fill(holdXfadeLeft_.begin(), holdXfadeLeft_.end(), 0);
   std::fill(holdXfadeFrom_.begin(), holdXfadeFrom_.end(), 0.0f);
   dryLatencyDelay_.reset();
@@ -102,10 +113,25 @@ float MemphisGritDsp::softClip(float x, float drive) noexcept {
 }
 
 float MemphisGritDsp::decimLpHz(float lofiNorm) noexcept {
-  if (lofiNorm <= 1.0e-5f) {
-    return 20000.0f;
+  if (lofiNorm <= kLofiBypassThreshold) {
+    return 0.0f;
   }
   return juce::jmap(lofiNorm, 18000.0f, 2800.0f);
+}
+
+void MemphisGritDsp::updateDecimLpCoeffs(int channel, float freqHz) noexcept {
+  const size_t ch = static_cast<size_t>(juce::jmax(0, channel));
+  if (ch >= decimFcCached_.size()) {
+    return;
+  }
+  if (decimFcCached_[ch] >= 0.0f &&
+      std::abs(freqHz - decimFcCached_[ch]) < kDecimFcUpdateThresholdHz) {
+    return;
+  }
+  decimFcCached_[ch] = freqHz;
+  const float sr = static_cast<float>(sampleRate_);
+  decimBiquad1_[ch].setLowpass(sr, freqHz, kDecimBwQ1);
+  decimBiquad2_[ch].setLowpass(sr, freqHz, kDecimBwQ2);
 }
 
 float MemphisGritDsp::quantizeBits(float x, float lofiNorm, int channel) noexcept {
@@ -148,13 +174,17 @@ void MemphisGritDsp::runPostDecimationSample(float& sample, float lofi, int chan
   float& xfadeFrom = holdXfadeFrom_[static_cast<size_t>(channel)];
 
   const size_t ch = static_cast<size_t>(channel);
-  DspBiquad& bq = decimBiquad_[ch];
-  const float fc = decimLpHz(lofi);
-  bq.setLowpass(static_cast<float>(sampleRate_), fc, kDecimBiquadQ);
-
-  float x = bq.process(sample);
-  x = bq.process(x);
-  x = quantizeBits(x, lofi, channel);
+  float x = sample;
+  if (lofi > kLofiBypassThreshold) {
+    const float fc = decimLpHz(lofi);
+    updateDecimLpCoeffs(channel, fc);
+    const float filtered =
+        decimBiquad2_[ch].process(decimBiquad1_[ch].process(sample));
+    const float lpMix =
+        juce::jlimit(0.0f, 1.0f, (lofi - kLofiBypassThreshold) / kLofiFilterFadeNorm);
+    x = sample + lpMix * (filtered - sample);
+    x = quantizeBits(x, lofi, channel);
+  }
 
   if (holdCounter <= 0) {
     holdEvery = holdInterval(lofi);

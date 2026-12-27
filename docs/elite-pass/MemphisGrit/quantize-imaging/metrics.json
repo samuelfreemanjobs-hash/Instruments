@@ -3,8 +3,15 @@
   "before_lofi_alias_8_16k_dbfs": -77.85411188248791,
   "before_hf_10_22_dbfs": -79.69521028790166,
   "after_sample_rate_hz": 48000,
-  "after_lofi_alias_8_16k_dbfs": -77.73194973194629,
-  "after_hf_10_22_dbfs": -79.7068485245847,
-  "lofi_alias_8_16k_delta_db": 0.1221621505416266,
-  "hf_10_22_delta_db": -0.011638236683040759
+  "after_lofi_alias_8_16k_dbfs": -77.48282191470449,
+  "after_hf_10_22_dbfs": -79.59246009188396,
+  "lofi_alias_8_16k_delta_db": 0.3712899677834258,
+  "hf_10_22_delta_db": 0.10275019601769486,
+  "sr0_before_sample_rate_hz": 96000,
+  "sr0_before_lofi_alias_8_16k_dbfs": -69.3767047920596,
+  "sr0_before_hf_10_22_dbfs": -71.5036130610071,
+  "sr0_after_sample_rate_hz": 96000,
+  "sr0_after_lofi_alias_8_16k_dbfs": -65.67905263109041,
+  "sr0_after_hf_10_22_dbfs": -70.66837152203905,
+  "sr0_alias_delta_db": 3.6976521609691844
 }
