@@ -1,5 +1,5 @@
 {
-  "tag": "after",
+  "tag": "baseline",
   "cpu_ms_per_block_16voice": 2.99842,
   "cpu_note": "Wall-clock mean ms for 4000\u00d7512-sample RT processBlock calls @ 44.1 kHz, 16-note chord held.",
   "scenarios": [

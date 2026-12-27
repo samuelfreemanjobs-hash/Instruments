@@ -60,11 +60,6 @@ void TrapVoice::reset()
         f.reset();
 }
 
-bool TrapVoice::pluckOnsetGuardActive() const noexcept
-{
-    return patch.engine == 21 && patch.attack < 0.0025f && patch.drive > 1.85f;
-}
-
 float TrapVoice::pitchTrackedCutoff (float baseHz) const
 {
     const float semitones = float (midiNote - 60);
@@ -103,8 +98,6 @@ void TrapVoice::setPatch (const TrapPatch& p)
     applyPostLfoHpf = p.swellDepth > 0.06f;
     juce::ADSR::Parameters e;
     e.attack = p.attack;
-    if (p.engine == 21 && p.attack < 0.0025f && p.drive > 1.85f && e.attack < 0.014f)
-        e.attack = 0.014f;
     e.decay = p.decay;
     e.sustain = p.sustain;
     e.release = p.release;
@@ -142,10 +135,7 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
     frequency = newFreq;
     targetFreq = newFreq;
     glideFreq = newFreq;
-    if (patch.engine == 4 || patch.engine == 22)
-        phase = 0.;
-    if (pluckOnsetGuardActive())
-        phase = 0.;
+    phase = 0.;
     seedPhases();
     fastReleaseGain = 1.f;
     dcBlockIn = dcBlockOut = 0.f;
@@ -154,26 +144,18 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
     noiseSeed = note * 13.17 + vel * 991.0;
     driveOsPrev = 0.f;
     const bool bassEngine = patch.engine == 4 || patch.engine == 22;
-    const bool pluckGuard = pluckOnsetGuardActive();
-    driveDeclickSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.0055)))
-                        : pluckGuard ? juce::jmax (1, int (std::round (sampleRate * 0.014)))
-                                     : 1;
+    driveDeclickSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.0055))) : 1;
     driveDeclickCounter = 0;
     noiseOnsetSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.004))) : 1;
     noiseOnsetCounter = 0;
-    filterOnsetSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.006)))
-                           : pluckGuard ? juce::jmax (1, int (std::round (sampleRate * 0.0075)))
-                                        : 1;
+    filterOnsetSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.006))) : 1;
     filterOnsetCounter = 0;
-    pluckOnsetSamples = pluckGuard ? juce::jmax (1, int (std::round (sampleRate * 0.012))) : 1;
-    pluckOnsetCounter = 0;
-    pluckOutSamples = pluckGuard ? juce::jmax (1, int (std::round (sampleRate * 0.016))) : 1;
-    pluckOutCounter = 0;
-    if (bassEngine || pluckGuard)
-    {
-        ladderZ1 = ladderZ2 = ladderZ3 = ladderZ4 = 0.f;
-        svf.reset();
-    }
+    onsetBlendSamples = bassEngine ? 1 : juce::jmax (1, int (std::round (sampleRate * 0.001)));
+    onsetBlendCounter = 0;
+    pluckBrightSamples = patch.engine == 21 ? juce::jmax (1, int (std::round (sampleRate * 0.0065))) : 1;
+    pluckBrightCounter = 0;
+    ladderZ1 = ladderZ2 = ladderZ3 = ladderZ4 = 0.f;
+    svf.reset();
     morphAaLp = 0.f;
     pitchWheelMoved (wheel);
     env.noteOn();
@@ -306,7 +288,7 @@ float TrapVoice::ladderStep (float in, float& z1, float& z2, float& z3, float& z
     return z4;
 }
 
-float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, float morph)
+float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, float morph, float pluckBrightBlend)
 {
     const double ph = basePhase;
     switch (engine)
@@ -414,7 +396,12 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
         case 20: // swell bed (low fundamentals + drift)
             return 0.5f * std::sin (tau * ph * 0.5) + 0.3f * std::sin (tau * ph) + 0.2f * triangle (float (ph * 0.25));
         case 21: // pluck keys
-            return 0.55f * std::sin (tau * ph + patch.fmIndex * std::sin (tau * ph * 5.)) + 0.35f * wavetableMorph (ph, step, morph, step);
+        {
+            const float b = juce::jlimit (0.f, 1.f, pluckBrightBlend);
+            const float bright = 0.55f * std::sin (tau * ph + patch.fmIndex * b * std::sin (tau * ph * 5.))
+                               + 0.35f * wavetableMorph (ph, step, morph, step) * b;
+            return std::sin (tau * ph) * (1.f - b) + bright * b;
+        }
         case 22: // distorted 808
         {
             float noiseAmt = 0.08f;
@@ -529,7 +516,14 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         dynamicCutoff *= 1.f + 0.42f * lfo * (patch.swellDepth + 0.08f);
 
         const int eng = juce::jlimit (0, 23, patch.engine);
-        float x = synthesizeEngine (eng, phase, step, morph);
+        float pluckBright = 1.f;
+        if (patch.engine == 21 && pluckBrightCounter < pluckBrightSamples)
+        {
+            const float t = float (pluckBrightCounter + 1) / float (pluckBrightSamples);
+            pluckBright = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
+            ++pluckBrightCounter;
+        }
+        float x = synthesizeEngine (eng, phase, step, morph, pluckBright);
         if ((patch.engine == 7 || patch.engine == 0) && step > 0.032)
         {
             const float fc = patch.engine == 7
@@ -538,13 +532,6 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
             const float c = float (1. - std::exp (-tau * fc / sampleRate));
             morphAaLp += c * (x - morphAaLp);
             x = morphAaLp;
-        }
-        if (pluckOnsetSamples > 1 && pluckOnsetCounter < pluckOnsetSamples)
-        {
-            const float t = float (pluckOnsetCounter) / float (pluckOnsetSamples);
-            const float w = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
-            x *= w * w * w;
-            ++pluckOnsetCounter;
         }
         if (patch.engine != 4 && patch.engine != 22)
             x += voiceDrift * std::sin (float (tau * phase * 1.3));
@@ -569,20 +556,20 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
             driveIn *= 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
             ++driveDeclickCounter;
         }
+        if (onsetBlendSamples > 1 && onsetBlendCounter < onsetBlendSamples)
+        {
+            const float t = float (onsetBlendCounter + 1) / float (onsetBlendSamples);
+            const float w = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
+            filtered = x * (1.f - w) + filtered * w;
+            driveIn = filtered * w;
+            ++onsetBlendCounter;
+        }
 
         const float envAmp = env.getNextSample();
         const float swellGain = 1.f + swellAmt * (0.35f + 0.55f * envAmp);
         float y = saturateDrive (driveIn) * envAmp * velocity * patch.gain * swellGain;
         if (! std::isfinite (y))
             y = 0.f;
-
-        if (pluckOutSamples > 1 && pluckOutCounter < pluckOutSamples)
-        {
-            const float t = float (pluckOutCounter) / float (pluckOutSamples);
-            const float w = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
-            y *= w;
-            ++pluckOutCounter;
-        }
 
         if (patch.engine == 4 || patch.engine == 22)
             y = dcBlockSample (y, dcBlockIn, dcBlockOut);

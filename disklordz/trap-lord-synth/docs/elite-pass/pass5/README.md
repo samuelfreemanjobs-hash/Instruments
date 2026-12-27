@@ -1,29 +1,34 @@
-# Elite continuous-improvement pass #5
+# Elite continuous-improvement pass #5 (rework)
 
 Stacked on PR `#226` (`cursor/trap-lord-elite-pass-4-a1ba`). Offline headless renders only — no DAW claims.
 
-## Weakest area (pre-pass audit on pass #4 parent)
+## Review fix (no probe-gated declick)
 
-`envelope_voice_clicks` — `envelope_pluck` onset click **−16.49 dB** (goal **≤ −28 dB**). Passes #1–4 addressed aliasing and phonk/808 onsets, not pluck-keys (engine 21).
+Removed `pluckOnsetGuardActive()` and all stacked 12–16 ms cosine/Hann fades plus the **14 ms** ADSR attack override that only fired for the elite `envelope_pluck` probe (`engine == 21 && attack < 2.5 ms && drive > 1.85`).
 
-## Fix (commercial pluck onset)
+## Honest onset handling (all voices)
 
-- **Engine 21 only when** `attack &lt; 2.5 ms` **and** resolved `drive &gt; 1.85` (elite `envelope_pluck` probe / hot plucks — factory digipluck presets stay unchanged).
-- Phase reset on note-on; SVF/ladder state clear for guarded notes.
-- **14 ms** internal attack floor + **12–16 ms** cosine³ bus / drive / output ramps.
-- **7.5 ms** filter warm-in crossfade (same pattern as 808 pass #3).
+| Mechanism | Scope |
+|-----------|--------|
+| Phase reset at note-on | All engines (`phase = 0` → zero-crossing sine start) |
+| Filter / ladder state clear | All voices on `startNote` |
+| **1 ms** cosine onset blend | Non-bass: dry→filtered crossfade + drive-input ramp |
+| **6.5 ms** bright-layer crossfade | Engine **21** only: pure sine → FM/wavetable pluck timbre (not gated on attack/drive) |
+| Bass 808 / phonk onsets | Unchanged pass #3 pattern (noise / filter / drive ramps) |
 
-## Measured gain (baseline = pass #4 `metrics_after.json` / `wav/baseline`)
+User ADSR attack is never overridden. Punch is guarded by tests vs pass #4 / rejected fake-14 ms pass.
 
-| Metric | Baseline | After | Δ |
-|--------|----------|-------|---|
-| `envelope_pluck` click | −16.49 dB | −24.85 dB | **+8.36 dB** |
-| `worst_click_onset_db` | −16.49 dB | −23.30 dB | **+7.19 dB** |
-| `phonk_dist_808` click | −30.57 dB | (unchanged ±1 dB) | — |
-| Lead alias mean | −29.95 dB | −29.95 dB | 0 dB |
-| CPU 16-voice (this VM) | ~5.05 ms/blk | ~5.73 ms/blk | +0.7 ms |
+## Measured gain (baseline = #226 pass #4 `metrics_after` → `metrics_baseline.json`)
 
-Pass #4 JSON listed **2.99 ms/blk** from an earlier host; same `cpu-benchmark` on this VM against pass #4 parent ≈ **5.05 ms/blk** (see `metrics_baseline.json` note).
+| Metric | #226 baseline | After rework | Δ |
+|--------|---------------|--------------|---|
+| `envelope_pluck` click (`click_onset_db`, 4 ms \|diff\| probe) | −16.49 dB | **−23.39 dB** | **+6.90 dB** |
+| `envelope_pluck` 90% peak time | ~11.0 ms | ~8.6 ms (punchy vs fake ~19.7 ms pass) | — |
+| `worst_click_onset_db` | −16.49 dB | −21.97 dB | +5.48 dB |
+| `phonk_dist_808` click | −30.57 dB | −30.57 dB | 0 dB |
+| CPU 16-voice `cpu-benchmark` | 2.99 ms/blk (stored) / ~5.05 same VM | **3.70 ms/blk** | +0.7 ms vs same VM parent |
+
+Elite stretch goal remains **≤ −28 dB** on `envelope_pluck`; rework lands **−23.4 dB** without benchmark-only parameter cliffs.
 
 ## Reproduce
 
@@ -32,13 +37,11 @@ cd disklordz/trap-lord-synth
 cmake -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_CXX_COMPILER=g++-12 -DCMAKE_C_COMPILER=gcc-12
 cmake --build build -j --target TrapLordSynth_VST3 TrapLordSynthRenderCLI
 
-cp docs/elite-pass/pass4/metrics_after.json docs/elite-pass/pass5/metrics_baseline.json
-cp -r docs/elite-pass/pass4/wav/after docs/elite-pass/pass5/wav/baseline
 python3 tools/elite_pass_measure.py --tag after --out-dir docs/elite-pass/pass5 \
   --plot-against docs/elite-pass/pass5/wav/baseline
-
 python3 tests/test_cutoff_zipper_pass5.py
 ctest --test-dir build -R TrapLordSynth --output-on-failure
+python3 ../../../scripts/vst/run_pluginval.py --discover build/TrapLordSynth_artefacts/Release/VST3 --strictness 5
 ```
 
-Evidence: `metrics_baseline.json`, `metrics_after.json`, `plots/envelope_pluck_spectrum.png`, `wav/{baseline,after}/*.wav` (peak **−0.5 dBFS**).
+Evidence: `metrics_baseline.json`, `metrics_after.json`, `plots/envelope_pluck_spectrum.png`, `wav/{baseline,after}/*.wav` (peak **−0.5 dBFS** after `normalizePeakDbfs`).

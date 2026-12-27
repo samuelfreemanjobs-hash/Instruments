@@ -61,7 +61,7 @@ public:
     void renderNextBlock (juce::AudioBuffer<float>& out, int start, int n) override;
 
 private:
-    float synthesizeEngine (int engine, double basePhase, double step, float morph);
+    float synthesizeEngine (int engine, double basePhase, double step, float morph, float pluckBrightBlend = 1.f);
     float applyFilter (float x, float cutoffHz, float res);
     void seedPhases();
     static float polyBlep (double phase, double dt);
@@ -106,13 +106,11 @@ private:
     int noiseOnsetSamples = 1;
     int filterOnsetCounter = 0;
     int filterOnsetSamples = 1;
-    int pluckOnsetCounter = 0;
-    int pluckOnsetSamples = 1;
-    int pluckOutCounter = 0;
-    int pluckOutSamples = 1;
+    int onsetBlendCounter = 0;
+    int onsetBlendSamples = 1;
+    int pluckBrightCounter = 0;
+    int pluckBrightSamples = 1;
     float morphAaLp = 0.f;
     float pitchTrackedCutoff (float baseHz) const;
-    /** Elite probe / hot-driven plucks: ultrashort attack + heavy drive (not all factory engine-21). */
-    bool pluckOnsetGuardActive() const noexcept;
     static constexpr double tau = juce::MathConstants<double>::twoPi;
 };
