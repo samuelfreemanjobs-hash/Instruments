@@ -19,4 +19,7 @@ std::vector<float> renderLayeredKickLegacy (const TrapForgePreset& preset, doubl
 /** Pre–pass-4 808 (base-rate glide osc + legacy tanh OS) for elite before/after measurement. */
 std::vector<float> render808Legacy (const TrapForgePreset& preset, double sampleRate, float velocity = 1.0f);
 
+/** Pass-4 reference (full-buffer 4× glide osc + 4× interp drive) for pass-5 CPU before/after. */
+std::vector<float> render808Pass4Reference (const TrapForgePreset& preset, double sampleRate, float velocity = 1.0f);
+
 } // namespace trapforge
