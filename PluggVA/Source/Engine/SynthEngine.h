@@ -34,6 +34,11 @@ public:
         voices_.setPass4UnisonOscForMeasurement (enabled);
     }
 
+    void setPass5VoiceStealForMeasurement (bool pass5Path) noexcept
+    {
+        voices_.setPass5VoiceStealForMeasurement (pass5Path);
+    }
+
     void noteOn (int note, float velocity) noexcept
     {
         voices_.noteOn (note, velocity);

@@ -28,6 +28,12 @@ public:
         pass4UnisonOscPath_ = enabled;
     }
 
+    /** Pass #5 voice-steal hygiene (hard env reset, no steal crossfade) for offline A/B. */
+    void setPass5VoiceStealPath (bool enabled) noexcept
+    {
+        pass5VoiceStealPath_ = enabled;
+    }
+
     void prepare (double sampleRate) noexcept
     {
         sampleRate_ = sampleRate;
@@ -61,6 +67,9 @@ public:
         macroCutoffState_ = 0.68f;
         macroResState_ = 0.22f;
         macroDriveState_ = 0.15f;
+        stealCrossfadeSamples_ = 0;
+        stealAmpRampSamples_ = kAntiClickSamplesSteal;
+        lastMonoOut_ = 0.0f;
     }
 
     bool isActive() const noexcept { return active_; }
@@ -89,8 +98,26 @@ public:
 
         if (wasActive)
         {
-            ampEnv_.reset();
-            filtEnv_.reset();
+            if (pass5VoiceStealPath_)
+            {
+                ampEnv_.reset();
+                filtEnv_.reset();
+            }
+            else
+            {
+                stealCrossfadeSamples_ = kStealCrossfadeSamples;
+                for (auto& o : osc1Stack_)
+                    o.reset();
+                osc2_.reset();
+                filter_.reset();
+                driveStage_.reset();
+                ampEnv_.reset();
+                filtEnv_.reset();
+            }
+        }
+        else
+        {
+            stealCrossfadeSamples_ = 0;
         }
 
         if (legacyDriveResetOnStart_)
@@ -108,6 +135,9 @@ public:
         }
 
         antiClickSamples_ = 0;
+        stealAmpRampSamples_ = 0;
+        if (! pass5VoiceStealPath_ && wasActive && params_.smoothFilterCutoff)
+            stealAmpRampSamples_ = 0;
 
         ampEnv_.noteOn();
         filtEnv_.noteOn();
@@ -238,13 +268,31 @@ public:
         }
 
         float amp = ampEnv_.process() * velocity_;
-        if (params_.smoothFilterCutoff && antiClickSamples_ < kAntiClickSamples)
+        if (params_.smoothFilterCutoff)
         {
-            amp *= static_cast<float> (antiClickSamples_) / static_cast<float> (kAntiClickSamples);
-            ++antiClickSamples_;
+            if (stealAmpRampSamples_ < kAntiClickSamplesSteal && stealCrossfadeSamples_ > 0)
+            {
+                amp *= static_cast<float> (stealAmpRampSamples_) / static_cast<float> (kAntiClickSamplesSteal);
+                ++stealAmpRampSamples_;
+            }
+            else if (antiClickSamples_ < kAntiClickSamples)
+            {
+                amp *= static_cast<float> (antiClickSamples_) / static_cast<float> (kAntiClickSamples);
+                ++antiClickSamples_;
+            }
         }
 
         sample *= amp;
+
+        if (stealCrossfadeSamples_ > 0)
+        {
+            const float t = 1.0f - static_cast<float> (stealCrossfadeSamples_) / static_cast<float> (kStealCrossfadeSamples);
+            const float fadeOut = 1.0f - t;
+            sample = lastMonoOut_ * fadeOut + sample * t;
+            --stealCrossfadeSamples_;
+        }
+
+        lastMonoOut_ = sample;
 
         if (! ampEnv_.isActive())
             active_ = false;
@@ -321,8 +369,14 @@ private:
     float macroDriveState_ = 0.15f;
     bool legacyDriveResetOnStart_ = false;
     bool pass4UnisonOscPath_ = false;
+    bool pass5VoiceStealPath_ = false;
     static constexpr int kAntiClickSamples = 112;
+    static constexpr int kAntiClickSamplesSteal = 320;
+    static constexpr int kStealCrossfadeSamples = 240;
     int antiClickSamples_ = kAntiClickSamples;
+    int stealAmpRampSamples_ = kAntiClickSamplesSteal;
+    int stealCrossfadeSamples_ = 0;
+    float lastMonoOut_ = 0.0f;
 };
 
 } // namespace pluggva::engine

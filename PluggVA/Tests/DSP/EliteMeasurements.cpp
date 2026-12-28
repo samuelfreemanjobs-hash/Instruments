@@ -701,11 +701,12 @@ double noteOnClickDb (const pluggva::SynthParams& params, int midiNote, bool leg
     return maxSampleJumpDb (mono, 16);
 }
 
-double stealBurstMaxJumpDb (bool legacySteal, const pluggva::SynthParams& params)
+double stealBurstMaxJumpDb (bool legacySteal, bool pass5VoiceSteal, const pluggva::SynthParams& params)
 {
     pluggva::engine::SynthEngine engine;
     engine.prepare (kSr, 512);
     engine.setLegacyStealForMeasurement (legacySteal);
+    engine.setPass5VoiceStealForMeasurement (pass5VoiceSteal);
     engine.setParams (params);
 
     constexpr int kChunk = 1536;
@@ -780,11 +781,71 @@ double cutoffStepZipperHfPower (bool smoothMacro, int blocks = 96, int blockSize
     return avgHfBandPower (mono, s0, s1, 5200.0, 14000.0, 2048, 256);
 }
 
+std::vector<float> renderVoiceStealBurst (bool pass5VoiceSteal, const pluggva::SynthParams& params)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (kSr, 512);
+    engine.setLegacyStealForMeasurement (false);
+    engine.setPass5VoiceStealForMeasurement (pass5VoiceSteal);
+    engine.setParams (params);
+
+    constexpr int kChunk = 1536;
+    constexpr int kBursts = 20;
+    std::vector<float> mono;
+    mono.reserve (static_cast<std::size_t> (kChunk * kBursts));
+
+    for (int i = 0; i < kBursts; ++i)
+    {
+        engine.noteOn (36 + (i % 24), 0.95f);
+        std::vector<float> chunk (static_cast<std::size_t> (kChunk), 0.0f);
+        std::vector<float> r (static_cast<std::size_t> (kChunk), 0.0f);
+        engine.render (chunk.data(), r.data(), kChunk);
+        mono.insert (mono.end(), chunk.begin(), chunk.end());
+    }
+
+    return mono;
+}
+
+double voiceStealBurstHfClickPower (bool pass5VoiceSteal, const pluggva::SynthParams& params)
+{
+    const auto mono = renderVoiceStealBurst (pass5VoiceSteal, params);
+    const int win = static_cast<int> (kSr * 0.22);
+    const int start = static_cast<int> (mono.size()) - win * 6;
+    return avgHfBandPower (mono, std::max (0, start), static_cast<int> (mono.size()), 3500.0, 16000.0, 2048, 256);
+}
+
+double cpuMicrosecondsPerSampleStealBurst (const pluggva::SynthParams& params, bool pass5VoiceSteal,
+                                          int voicesFill, double seconds)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (kSr, 512);
+    engine.setLegacyStealForMeasurement (false);
+    engine.setPass5VoiceStealForMeasurement (pass5VoiceSteal);
+    engine.setParams (params);
+
+    for (int v = 0; v < voicesFill; ++v)
+        engine.noteOn (60 + (v % 10), 0.92f);
+
+    const int numSamples = static_cast<int> (seconds * kSr);
+    std::vector<float> l (static_cast<std::size_t> (numSamples));
+    std::vector<float> r (static_cast<std::size_t> (numSamples));
+
+    for (int i = 0; i < 48; ++i)
+        engine.noteOn (36 + (i % 24), 0.95f);
+
+    auto t0 = std::chrono::steady_clock::now();
+    engine.render (l.data(), r.data(), numSamples);
+    auto t1 = std::chrono::steady_clock::now();
+    const double us = std::chrono::duration<double, std::micro> (t1 - t0).count();
+    return us / static_cast<double> (numSamples);
+}
+
 double voiceStealStressJumpDb (bool legacySteal, const pluggva::SynthParams& params)
 {
     pluggva::engine::SynthEngine engine;
     engine.prepare (kSr, 512);
     engine.setLegacyStealForMeasurement (legacySteal);
+    engine.setPass5VoiceStealForMeasurement (false);
     engine.setParams (params);
 
     constexpr int kChunk = 2048;
@@ -1161,14 +1222,24 @@ int main (int argc, char** argv)
         stress.filterCutoff = 0.55f;
         stress.filterRes = 0.45f;
         stress.chorus = 0.0f;
+        stress.smoothFilterCutoff = true;
 
         const double cpuUs = cpuMicrosecondsPerSample (stress, 16, 3.0);
         const double clickDb = noteOnClickDb (stress, 60, false);
         const double clickLegacyHygiene = noteOnClickDb (stress, 60, true);
         const double noteOnHygieneDeltaDb = clickLegacyHygiene - clickDb;
-        const double stealJumpLegacy = stealBurstMaxJumpDb (true, stress);
-        const double stealJumpElite = stealBurstMaxJumpDb (false, stress);
-        const double stealJumpDeltaDb = stealJumpLegacy - stealJumpElite;
+        const double stealJumpLegacy = stealBurstMaxJumpDb (true, true, stress);
+        const double stealJumpPass5 = stealBurstMaxJumpDb (false, true, stress);
+        const double stealJumpPass6 = stealBurstMaxJumpDb (false, false, stress);
+        const double stealJumpDeltaDb = stealJumpLegacy - stealJumpPass5;
+        const double pass6StealJumpDeltaDb = stealJumpPass5 - stealJumpPass6;
+        const double pass6PrimaryDeltaDb = pass6StealJumpDeltaDb;
+        const double stealHfClickPass5 = voiceStealBurstHfClickPower (true, stress);
+        const double stealHfClickPass6 = voiceStealBurstHfClickPower (false, stress);
+        const double stealHfClickDeltaDb = 10.0 * std::log10 ((stealHfClickPass5 + 1e-18) / (stealHfClickPass6 + 1e-18));
+        const double cpuUsPass5Steal = cpuMicrosecondsPerSampleStealBurst (stress, true, 16, 2.5);
+        const double cpuUsPass6Steal = cpuMicrosecondsPerSampleStealBurst (stress, false, 16, 2.5);
+        const double pass6CpuRatioVsPass5Steal = cpuUsPass6Steal / std::max (cpuUsPass5Steal, 1.0e-6);
         const double stepZipLegacy = cutoffStepZipperHfPower (false);
         const double stepZipSmooth = cutoffStepZipperHfPower (true);
         const double edgeLegacy = cutoffStepBlockEdgeJump (false, 64, 64);
@@ -1292,10 +1363,27 @@ int main (int argc, char** argv)
         applyPeakCeiling (unisonAfterDemo, -0.5f);
         writeMonoWav (outDir + "/demo_after_unison_lead_pass5_os_mono.wav", unisonAfterDemo, kSr);
 
+        auto stealPass5Demo = renderVoiceStealBurst (true, stress);
+        applyPeakCeiling (stealPass5Demo, -0.5f);
+        writeMonoWav (outDir + "/demo_before_voice_steal_pass5_mono.wav", stealPass5Demo, kSr);
+        auto stealPass6Demo = renderVoiceStealBurst (false, stress);
+        applyPeakCeiling (stealPass6Demo, -0.5f);
+        writeMonoWav (outDir + "/demo_after_voice_steal_pass6_mono.wav", stealPass6Demo, kSr);
+
         std::ofstream report (outDir + "/measurements.json");
         report << "{\n"
-               << "  \"focus\": \"unison_hf_aliasing\",\n"
-               << "  \"pass\": \"elite_continuous_improvement_5\",\n"
+               << "  \"focus\": \"voice_steal_click_hygiene\",\n"
+               << "  \"pass\": \"elite_continuous_improvement_6\",\n"
+               << "  \"voice_steal_max_jump_db_pass5\": " << stealJumpPass5 << ",\n"
+               << "  \"voice_steal_max_jump_db_pass6\": " << stealJumpPass6 << ",\n"
+               << "  \"voice_steal_max_jump_delta_pass5_vs_pass6_db\": " << pass6StealJumpDeltaDb << ",\n"
+               << "  \"voice_steal_hf_click_power_pass5\": " << stealHfClickPass5 << ",\n"
+               << "  \"voice_steal_hf_click_power_pass6\": " << stealHfClickPass6 << ",\n"
+               << "  \"voice_steal_hf_click_delta_db\": " << stealHfClickDeltaDb << ",\n"
+               << "  \"pass6_primary_improvement_delta_db\": " << pass6PrimaryDeltaDb << ",\n"
+               << "  \"cpu_us_per_sample_16v_pass5_steal_burst\": " << cpuUsPass5Steal << ",\n"
+               << "  \"cpu_us_per_sample_16v_pass6_steal_burst\": " << cpuUsPass6Steal << ",\n"
+               << "  \"pass6_cpu_ratio_vs_pass5_steal_burst\": " << pass6CpuRatioVsPass5Steal << ",\n"
                << "  \"unison_stress_note\": " << kUnisonStressNote << ",\n"
                << "  \"unison_hf_alias_ratio_db_pass4\": " << unisonAliasPass4 << ",\n"
                << "  \"unison_hf_alias_ratio_db_elite\": " << unisonAliasElite << ",\n"
@@ -1345,7 +1433,7 @@ int main (int argc, char** argv)
                << "  \"note_on_hygiene_delta_db\": " << noteOnHygieneDeltaDb << ",\n"
                << "  \"pass3_primary_improvement_delta_db\": " << pass3PrimaryDeltaDb << ",\n"
                << "  \"voice_steal_max_jump_db_legacy\": " << stealJumpLegacy << ",\n"
-               << "  \"voice_steal_max_jump_db_elite\": " << stealJumpElite << ",\n"
+               << "  \"voice_steal_max_jump_db_elite\": " << stealJumpPass6 << ",\n"
                << "  \"voice_steal_max_jump_delta_db\": " << stealJumpDeltaDb << ",\n"
                << "  \"cutoff_step_hf_power_unsmoothed\": " << stepZipLegacy << ",\n"
                << "  \"cutoff_step_hf_power_smoothed\": " << stepZipSmooth << ",\n"
@@ -1384,8 +1472,11 @@ int main (int argc, char** argv)
                   << "cpu_us_per_sample=" << cpuUs << '\n'
                   << "note_on_click_jump_db=" << clickDb << '\n'
                   << "voice_steal_jump_legacy_db=" << stealJumpLegacy << '\n'
-                  << "voice_steal_jump_elite_db=" << stealJumpElite << '\n'
+                  << "voice_steal_jump_pass5_db=" << stealJumpPass5 << '\n'
+                  << "voice_steal_jump_pass6_db=" << stealJumpPass6 << '\n'
                   << "voice_steal_jump_delta_db=" << stealJumpDeltaDb << '\n'
+                  << "pass6_voice_steal_jump_delta_db=" << pass6StealJumpDeltaDb << '\n'
+                  << "pass6_hf_click_delta_db=" << stealHfClickDeltaDb << '\n'
                   << "cutoff_step_zipper_delta_db=" << cutoffStepZipperDeltaDb << '\n'
                   << "filter_self_osc_err_pct_pass3=" << filterErrPass3 << '\n'
                   << "filter_self_osc_err_pct_elite=" << filterErrElite << '\n'

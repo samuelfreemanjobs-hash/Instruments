@@ -149,6 +149,18 @@ def main() -> None:
             (400, 20000),
         ),
         (
+            "spectrum_voice_steal_before_after.png",
+            ELITE_DIR / "demo_before_voice_steal_pass5_mono.wav",
+            ELITE_DIR / "demo_after_voice_steal_pass6_mono.wav",
+            "Before (pass #5 hard voice retrigger)",
+            "After (pass #6 steal crossfade + amp ramp)",
+            "Plugg VA — 16-voice steal burst (phonk stress)",
+            "voice_steal_max_jump_db_pass5",
+            "voice_steal_max_jump_db_pass6",
+            "Max sample jump (lower better)",
+            (200, 16000),
+        ),
+        (
             "spectrum_filter_selfosc_before_after.png",
             ELITE_DIR / "demo_before_filter_selfosc_pass3_mono.wav",
             ELITE_DIR / "demo_after_filter_selfosc_tpt_mono.wav",
@@ -259,6 +271,11 @@ def main() -> None:
                 txt = (
                     f"{metric_label}: {metrics[key_b]:.1f} -> {metrics[key_a]:.1f} dB; "
                     f"osc-only alias floor +{metrics['pass5_primary_improvement_delta_db']:.1f} dB"
+                )
+            elif "voice_steal" in fname and "pass6_primary_improvement_delta_db" in metrics:
+                txt = (
+                    f"{metric_label}: {metrics[key_b]:.2f} -> {metrics[key_a]:.2f} dB; "
+                    f"pass6 +{metrics['pass6_primary_improvement_delta_db']:.2f} dB"
                 )
             else:
                 txt = f"{metric_label}: {metrics[key_b]:.1f} -> {metrics[key_a]:.1f}"
