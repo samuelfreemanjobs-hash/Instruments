@@ -1,11 +1,23 @@
 {
   "pass": 6,
   "focus": "filter_resonance_soft_limit",
+  "peak_gain_dB_before_44100": 13.7127,
+  "peak_gain_dB_before_48000": 13.7127,
+  "peak_gain_dB_before_96000": 13.7127,
+  "peak_gain_dB_after_44100": 12.6439,
+  "peak_gain_dB_after_48000": 12.6873,
+  "peak_gain_dB_after_96000": 12.9267,
   "peak_gain_spread_dB_before": 1.23978e-05,
   "peak_gain_spread_dB_after": 0.282785,
   "trap_hf_harsh_dB_before": -39.0079,
   "trap_hf_harsh_dB_after": -45.7147,
-  "cpu_paired_before_us": 7.70749,
-  "cpu_paired_after_us": 7.57935,
-  "cpu_paired_delta_percent": -1.66256
+  "cpu_method": "paired_BenchVoiceManager_16voice_3s_44100Hz_warmup20_iters51_median",
+  "cpu_warmup_runs": 20,
+  "cpu_measure_runs": 51,
+  "pass5_engine_baseline_us_per_sample": 7.40824,
+  "pass6_engine_median_us_per_sample": 7.35596,
+  "pass6_engine_delta_vs_pass5_baseline_percent": -0.70566,
+  "cpu_paired_filter_before_us": 7.75889,
+  "cpu_paired_filter_after_us": 7.31661,
+  "cpu_paired_filter_delta_percent": -5.70031
 }

@@ -1,6 +1,6 @@
 # WAVE-9090 elite sound pass evidence
 
-Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening. Pass 3 (stacked PR): **filter-envelope zipper** — stereo ZDF, coefficient slew, resonance smoothing. Pass 4 (stacked on #202): **destructive circuit anti-aliasing** — hold dezipper (mute-safe), improved 2× OS decimation, tiered destructive OS; phonk metrics gate **2.5–16 kHz** and **6–18 kHz** non-harmonic peaks vs fundamental. Pass 5 (stacked on pass 4): **analog tape drift** — pink wander, capstan rate modulation, per-voice LFO seeding, macro slew, filter-cutoff breathe; gates pitch peak-to-peak + std vs legacy macro at 0.75. Pass 6 (stacked on pass 5): **filter resonance soft limiting** — smooth-knee SVF integrator `tanh` feedback (stage 1 only), tames high-Q peak gain and trap squelch HF hash without SR-scaled drive; gates 44.1/48/96 kHz peak spread, resonance knee continuity, paired BenchVoice CPU, and 8–18 kHz residual.
+Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening. Pass 3 (stacked PR): **filter-envelope zipper** — stereo ZDF, coefficient slew, resonance smoothing. Pass 4 (stacked on #202): **destructive circuit anti-aliasing** — hold dezipper (mute-safe), improved 2× OS decimation, tiered destructive OS; phonk metrics gate **2.5–16 kHz** and **6–18 kHz** non-harmonic peaks vs fundamental. Pass 5 (stacked on pass 4): **analog tape drift** — pink wander, capstan rate modulation, per-voice LFO seeding, macro slew, filter-cutoff breathe; gates pitch peak-to-peak + std vs legacy macro at 0.75. Pass 6 (stacked on pass 5): **filter resonance soft limiting** — smooth-knee SVF integrator `tanh` feedback (stage 1 only), tames high-Q peak gain and trap squelch HF hash (pass 5 linear peak gain was already SR-flat ~0.00001 dB; spread is ~0.28 dB after). Gates resonance knee continuity, stable-median paired BenchVoice CPU vs pass 5 baseline, and 8–18 kHz residual improvement.
 
 Spectrum PNG plots the same harmonic-masked alias residual (not raw FFT).
 
@@ -45,7 +45,8 @@ ctest --test-dir build -R Wave9090FilterResonance
 | `audio/tape-drift-lofi-after.wav` | Lo-fi trap layer (pass 5 tape), peak −0.5 dBFS |
 | `wave9090-pass6-audit.txt` | Pass 6 weakest-area audit (resonance / self-osc) |
 | `wave9090-filter-resonance-report.txt` | Pass 6 peak-gain SR spread + trap HF metrics |
-| `wave9090-pass6-metrics.json` | Pass 6 before/after JSON (peak spread, HF, paired CPU) |
+| `wave9090-pass6-metrics.json` | Pass 6 before/after JSON (per-SR peaks, spread, HF, stable CPU) |
+| `wave9090-pass6-cpu-bench.txt` | Pass 6 median CPU (warm-up 20, 51 iters) vs frozen pass 5 baseline |
 | `wave9090-filter-res-harsh-spectrum.json` | Downsampled trap HF residual curves + peak metrics (plot source) |
 | `wave9090-filter-resonance-spectrum.png` | Trap squelch HF residual (non-harmonic vs fund) |
 | `audio/trap-res-squelch-before.wav` | High-Q trap pluck (pass 5 linear SVF), peak −0.5 dBFS |
