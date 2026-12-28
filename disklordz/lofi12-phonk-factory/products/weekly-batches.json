@@ -59,6 +59,47 @@
         }
       ],
       "notes": "Modes rotated: memphis_underground + phonk_rare (W50 used memphis_vintage_drums + phonk_trap)."
+    },
+    {
+      "weekOf": "2026-12-28",
+      "isoWeek": "2026-W52",
+      "branch": "cursor/phonk-weekly-2026-12-28-w52",
+      "factoryCodebase": "cursor/phonk-kit-factory-products-0ecc (nine modes + Fusion macros)",
+      "kits": [
+        {
+          "sku": "DL-DF-W52-CANDIDATE-DARK-CORRIDOR",
+          "workingName": "Dark Corridor Session",
+          "factoryMode": "memphis_dark",
+          "seed": 20261228501,
+          "fusionSeed": 20261228501,
+          "fusionMacros": {
+            "memphis_phonk_blend": 0.15664557373251875,
+            "drive": 0.32221327175162395,
+            "vintage_character": 0.4966609623813544,
+            "transient_aggression": 0.30477269977916466,
+            "low_frequency_weight": 0.6851008911642038,
+            "metallic_character": 0.22869770987038415,
+            "density_swing": 0.5292253992447221
+          }
+        },
+        {
+          "sku": "DL-DF-W52-CANDIDATE-OG-STANDARD",
+          "workingName": "OG Standard Session",
+          "factoryMode": "phonk_og",
+          "seed": 20261228502,
+          "fusionSeed": 20261228502,
+          "fusionMacros": {
+            "memphis_phonk_blend": 0.6770598003929844,
+            "drive": 0.646632257938392,
+            "vintage_character": 0.48943555720084886,
+            "transient_aggression": 0.5663602483001978,
+            "low_frequency_weight": 0.5331396800794576,
+            "metallic_character": 0.47245062035505275,
+            "density_swing": 0.6639655507545204
+          }
+        }
+      ],
+      "notes": "Modes rotated: memphis_dark + phonk_og (W51 used memphis_underground + phonk_rare)."
     }
   ]
 }

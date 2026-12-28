@@ -179,6 +179,26 @@
       "seed": 20261221502,
       "candidateOnly": true,
       "weekOf": "2026-12-21"
+    },
+    {
+      "sku": "DL-DF-W52-CANDIDATE-DARK-CORRIDOR",
+      "title": "Dark Corridor Session — Weekly Candidate (2026-W52)",
+      "type": "full_kit",
+      "factoryMode": "memphis_dark",
+      "kitSize": "full",
+      "seed": 20261228501,
+      "candidateOnly": true,
+      "weekOf": "2026-12-28"
+    },
+    {
+      "sku": "DL-DF-W52-CANDIDATE-OG-STANDARD",
+      "title": "OG Standard Session — Weekly Candidate (2026-W52)",
+      "type": "full_kit",
+      "factoryMode": "phonk_og",
+      "kitSize": "full",
+      "seed": 20261228502,
+      "candidateOnly": true,
+      "weekOf": "2026-12-28"
     }
   ]
 }
