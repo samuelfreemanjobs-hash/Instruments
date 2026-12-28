@@ -1,0 +1,53 @@
+{
+  "pass": "open_hat_transient_decay_ci6",
+  "stacked_on_branch": "cursor/drum-factory-hat-transient-pass5-e8ec",
+  "stacked_on_pr": 236,
+  "branch": "cursor/drum-factory-open-hat-pass6-6d12",
+  "sample_rate_hz": 48000,
+  "weakest_area_fixed": "open_hat_attack_zipper_and_sustain_tail_into_tape",
+  "baseline_rationale": "Among non-snare/closed-hat gates, open hat had the highest attack max step (0.552 vs closed 0.528) and the loosest export tail (-38.3 dBFS last-128) on the same MemphisPhonkEliteMeasure harness.",
+  "gate_metrics": {
+    "open_hat_hf_15k_22k_rel_db": { "better": "more_negative" },
+    "open_hat_attack_max_sample_step_first_256": { "better": "lower" },
+    "open_hat_tail_click_dbfs_last_128": { "better": "more_negative" }
+  },
+  "before": {
+    "source": "metrics_pass6_before_raw.json (parent pass #5 head)",
+    "open_hat_hf_15k_22k_rel_db": -60.6954,
+    "open_hat_attack_max_sample_step_first_256": 0.551947,
+    "open_hat_tail_click_dbfs": -38.25108,
+    "cpu_percent_per_loop_48k": 0.645247
+  },
+  "after": {
+    "source": "metrics_pass6_after_raw.json",
+    "open_hat_hf_15k_22k_rel_db": -75.624802,
+    "open_hat_attack_max_sample_step_first_256": 0.477402,
+    "open_hat_tail_click_dbfs": -44.5084,
+    "cpu_percent_per_loop_48k": 0.652075
+  },
+  "attack_step_without_slew_cap_verified": 0.477402,
+  "engineering": [
+    "Open-hat-only slower onset (9.2 kHz), softer metal/noise mix, pre-tape tanh bus + 8.8 kHz LPF",
+    "Longer pre/post cassette ramps (3.4 ms / 5.5 ms); lower tape drive + 6.2 kHz pre-tanh guard",
+    "42 ms export tail cosine fade (vs 20 ms) for 320 ms open-hat length",
+    "ctest @ 48 kHz: open hat HF < -52 dB rel, max step < 0.54, tail peak < -28 dBFS"
+  ],
+  "artifacts": {
+    "spectrum": "spectrum_open_hat_pass6_before_after.png",
+    "waveform_onset": "waveform_open_hat_onset_pass6.png",
+    "wav_before": "wav_pass6_before/",
+    "wav_after": "wav_pass6_after/"
+  },
+  "regression_checks": {
+    "closed_hat_hf_15k_22k_rel_db": -60.974236,
+    "closed_hat_attack_max_sample_step_first_256": 0.527574,
+    "snare_hf_15k_22k_rel_db": -58.174725,
+    "kick_pitch_error_hz": 0.329266,
+    "peak_ceiling_dbfs": -0.543538
+  },
+  "claims": {
+    "daw_tested": false,
+    "pluginval_strictness_5": "local xvfb on push",
+    "windows_vst3_artifact": "memphis-phonk-factory-vst workflow"
+  }
+}

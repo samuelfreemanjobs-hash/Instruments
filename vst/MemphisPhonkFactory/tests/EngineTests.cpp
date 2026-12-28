@@ -57,6 +57,16 @@ int main() {
                                                22000.0f) < -52.0f,
          "closed hat 15-22 kHz alias band below -52 dB rel (pass #5 gate)");
 
+  const auto openHat = engine.generateHihat(0.32f, true);
+  EXPECT(!openHat.empty(), "open hat should have samples");
+  EXPECT(peak(openHat) <= kCeilingLin + 1.0e-4f, "open hat peak <= -0.5 dBFS export ceiling");
+  const float openHatStep = VoiceSpectralChecks::maxSampleStepFirst(openHat);
+  EXPECT(openHatStep < 0.54f, "open hat transient max step (first 256) below 0.54 (pass #6 gate)");
+  EXPECT(VoiceSpectralChecks::bandEnergyRelDb(openHat, engine.getSampleRate(), 15000.0f,
+                                               22000.0f) < -52.0f,
+         "open hat 15-22 kHz alias band below -52 dB rel (pass #6 gate)");
+  EXPECT(tailPeak(openHat) < 0.04f, "open hat tail faded below -28 dBFS (last 128 samples)");
+
   const auto snare = engine.generateSnare();
   EXPECT(!snare.empty(), "snare should have samples");
   EXPECT(peak(snare) <= kCeilingLin + 1.0e-4f, "snare peak <= -0.5 dBFS export ceiling");

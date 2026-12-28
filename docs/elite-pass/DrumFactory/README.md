@@ -90,6 +90,19 @@ Evidence: `metrics_pass5.json`, `spectrum_hat_pass5_before_after.png` (incl. del
 
 Engine: pre/post-FX onset ramps on hat bus, softer metal tanh blend, pre-tanh 7.2 kHz cassette guard, export slew cap.
 
+## Open-hat transient + decay pass (PR stacked on #236 — elite CI #6)
+
+| Open hat gate (48 kHz offline) | Before (pass #5 head) | After |
+|--------------------------------|------------------------|-------|
+| 15–22 kHz alias (rel dB) | **−60.70** | **−75.62** |
+| Max sample step (first 256) | **0.552** | **0.477** |
+| Tail energy (last 128, dBFS) | **−38.25** | **−44.51** |
+| CPU % / 2-bar loop | 0.645 | 0.652 |
+
+Evidence: `metrics_pass6.json`, `spectrum_open_hat_pass6_before_after.png`, `waveform_open_hat_onset_pass6.png`, `wav_pass6_before/` / `wav_pass6_after/`.
+
+Engine: open-hat-only slower onset, pre-tape soft bus, longer cassette ramps, 42 ms tail fade, export slew guard.
+
 ## Not claimed here
 
 - Not DAW-tested (offline export engine + ctest only)
