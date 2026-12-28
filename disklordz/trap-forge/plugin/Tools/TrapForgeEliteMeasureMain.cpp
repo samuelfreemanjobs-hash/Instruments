@@ -5,10 +5,12 @@
 #include <juce_audio_formats/juce_audio_formats.h>
 #include <juce_core/juce_core.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdlib>
 #include <iostream>
 #include <string>
+#include <vector>
 
 namespace
 {
@@ -93,26 +95,53 @@ void printSnareBandMetrics (const std::vector<float>& snareMono, double sampleRa
                                                            950.0f));
 }
 
+using Render808Fn = std::vector<float> (*) (const trapforge::TrapForgePreset&, double, float);
+
+std::vector<float> render808ForMeasure (const trapforge::TrapForgePreset& p, double sampleRate, float velocity)
+{
+    return trapforge::renderDrumMono (p, sampleRate, velocity);
+}
+
 double measure808OnlyCpuPct (const trapforge::TrapForgePreset& glide808,
                              double sampleRate,
                              int blockSize,
-                             bool useLegacy808)
+                             Render808Fn renderFn)
 {
-    constexpr int kGlideIters = 1200;
-    const auto t0 = std::chrono::steady_clock::now();
+    constexpr int kWarmupRenders = 80;
+    constexpr int kTimedBatches = 40;
+    constexpr int kRendersPerBatch = 50;
+
     double acc = 0.0;
-    for (int i = 0; i < kGlideIters; ++i)
+    for (int i = 0; i < kWarmupRenders; ++i)
     {
-        const auto mono = useLegacy808 ? trapforge::render808Legacy (glide808, sampleRate, 1.0f)
-                                       : trapforge::renderDrumMono (glide808, sampleRate, 1.0f);
+        const auto mono = renderFn (glide808, sampleRate, 1.0f);
         for (float s : mono)
             acc += std::abs (s);
     }
-    const auto t1 = std::chrono::steady_clock::now();
-    const double nsPerRender =
-        std::chrono::duration<double, std::nano> (t1 - t0).count() / static_cast<double> (kGlideIters);
+
     const double blockBudgetNs = static_cast<double> (blockSize) / sampleRate * 1.0e9;
-    return (nsPerRender / blockBudgetNs) * 100.0;
+    std::vector<double> batchCpuPct;
+    batchCpuPct.reserve (static_cast<std::size_t> (kTimedBatches));
+
+    for (int b = 0; b < kTimedBatches; ++b)
+    {
+        const auto t0 = std::chrono::steady_clock::now();
+        for (int i = 0; i < kRendersPerBatch; ++i)
+        {
+            const auto mono = renderFn (glide808, sampleRate, 1.0f);
+            for (float s : mono)
+                acc += std::abs (s);
+        }
+        const auto t1 = std::chrono::steady_clock::now();
+        const double nsPerRender =
+            std::chrono::duration<double, std::nano> (t1 - t0).count() / static_cast<double> (kRendersPerBatch);
+        batchCpuPct.push_back ((nsPerRender / blockBudgetNs) * 100.0);
+    }
+
+    std::sort (batchCpuPct.begin(), batchCpuPct.end());
+    const double median = batchCpuPct[static_cast<std::size_t> (batchCpuPct.size() / 2)];
+    (void) acc;
+    return median;
 }
 
 double measureKickOnlyCpuPct (const trapforge::TrapForgePreset& kick,
@@ -185,11 +214,14 @@ int main (int argc, char** argv)
     const bool pass3KickMeasure = outDir.contains ("pass3-kick");
     const bool pass2SnareMeasure = outDir.contains ("pass2-snare-spectral");
     const bool pass4GlideMeasure = outDir.contains ("pass4-808-glide");
+    const bool pass5CpuMeasure = outDir.contains ("pass5-cpu");
     auto kickMono = (baselineTag && pass3KickMeasure)
                         ? trapforge::renderLayeredKickLegacy (kick, sampleRate, 1.0f)
                         : trapforge::renderDrumMono (kick, sampleRate, 1.0f);
     auto glideMono = (baselineTag && pass4GlideMeasure)
                          ? trapforge::render808Legacy (glide808, sampleRate, 1.0f)
+                     : (baselineTag && pass5CpuMeasure)
+                         ? trapforge::render808Pass4Reference (glide808, sampleRate, 1.0f)
                          : trapforge::renderDrumMono (glide808, sampleRate, 1.0f);
     auto snareMono =
         (baselineTag && pass2SnareMeasure)
@@ -236,7 +268,14 @@ int main (int argc, char** argv)
     const double kickOnlyCpuPct =
         pass3KickMeasure ? measureKickOnlyCpuPct (kick, sampleRate, blockSize, baselineTag) : 0.0;
     const double glide808OnlyCpuPct =
-        pass4GlideMeasure ? measure808OnlyCpuPct (glide808, sampleRate, blockSize, baselineTag) : 0.0;
+        (pass4GlideMeasure || pass5CpuMeasure)
+            ? measure808OnlyCpuPct (glide808,
+                                    sampleRate,
+                                    blockSize,
+                                    (baselineTag && pass4GlideMeasure) ? trapforge::render808Legacy
+                                    : (baselineTag && pass5CpuMeasure) ? trapforge::render808Pass4Reference
+                                                                       : render808ForMeasure)
+            : 0.0;
 
     const juce::File dir (outDir);
     dir.createDirectory();
@@ -270,7 +309,7 @@ int main (int argc, char** argv)
     printJsonLine ("snare_only_cpu_pct_48k_512", snareOnlyCpuPct);
     if (pass3KickMeasure)
         printJsonLine ("kick_only_cpu_pct_48k_512", kickOnlyCpuPct);
-    if (pass4GlideMeasure)
+    if (pass4GlideMeasure || pass5CpuMeasure)
         printJsonLine ("glide808_only_cpu_pct_48k_512", glide808OnlyCpuPct);
     std::cout << "  \"tx_drive_applied_in_render\": 1\n";
     std::cout << "}\n";

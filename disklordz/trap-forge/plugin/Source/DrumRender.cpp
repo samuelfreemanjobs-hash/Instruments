@@ -102,9 +102,9 @@ void applyTxAndNormalizePeak (std::vector<float>& mono, const TrapForgePreset& p
     normalizeToOutputCeiling (mono, p);
 }
 
-void applyTxAndNormalizePeakInterpolatedOs (std::vector<float>& mono, const TrapForgePreset& p, int osFactor)
+void applyTxInterpolatedOsInPlace (float* samples, int count, const TrapForgePreset& p, int osFactor, float prevIn)
 {
-    if (mono.empty() || osFactor < 1)
+    if (count <= 0 || osFactor < 1)
         return;
 
     const float driveNorm = p.drive;
@@ -112,10 +112,10 @@ void applyTxAndNormalizePeakInterpolatedOs (std::vector<float>& mono, const Trap
     const float denorm = 1.0f / (1.0f + driveNorm * 4.5f);
     const float invOs = 1.0f / static_cast<float> (osFactor);
 
-    float prev = 0.0f;
-    for (float& s : mono)
+    float prev = prevIn;
+    for (int i = 0; i < count; ++i)
     {
-        const float x1 = s;
+        const float x1 = samples[i];
         float accum = 0.0f;
         for (int k = 0; k < osFactor; ++k)
         {
@@ -123,10 +123,17 @@ void applyTxAndNormalizePeakInterpolatedOs (std::vector<float>& mono, const Trap
             const float x = prev + t * (x1 - prev);
             accum += std::tanh (x * gain) / denorm;
         }
-        s = accum * invOs;
+        samples[i] = accum * invOs;
         prev = x1;
     }
+}
 
+void applyTxAndNormalizePeakInterpolatedOs (std::vector<float>& mono, const TrapForgePreset& p, int osFactor)
+{
+    if (mono.empty() || osFactor < 1)
+        return;
+
+    applyTxInterpolatedOsInPlace (mono.data(), static_cast<int> (mono.size()), p, osFactor, 0.0f);
     normalizeToOutputCeiling (mono, p);
 }
 
@@ -257,14 +264,38 @@ std::vector<float> legacyRender808 (const TrapForgePreset& p, double sr, float v
     return mono;
 }
 
-std::vector<float> render808 (const TrapForgePreset& p, double sr, float velocity)
+void render808FullOsInto (const TrapForgePreset& p,
+                          double sr,
+                          float velocity,
+                          std::vector<float>& mono,
+                          int driveOsFactor);
+
+std::vector<float> render808Pass4ReferenceImpl (const TrapForgePreset& p, double sr, float velocity)
 {
-    constexpr int kOs = 4;
-    const double srOs = sr * static_cast<double> (kOs);
+    std::vector<float> mono;
+    render808FullOsInto (p, sr, velocity, mono, 4);
+    return mono;
+}
+
+namespace detail
+{
+thread_local std::vector<float> g808OsScratch;
+}
+
+void render808FullOsInto (const TrapForgePreset& p,
+                          double sr,
+                          float velocity,
+                          std::vector<float>& mono,
+                          int driveOsFactor)
+{
+    constexpr int kOscOs = 4;
+    const double srOs = sr * static_cast<double> (kOscOs);
     const float dur = 1.8f;
     const int n = static_cast<int> (std::ceil (dur * sr));
-    const int nOs = n * kOs;
-    std::vector<float> osMono (static_cast<std::size_t> (nOs), 0.0f);
+    const int nOs = n * kOscOs;
+
+    mono.resize (static_cast<std::size_t> (n));
+    detail::g808OsScratch.resize (static_cast<std::size_t> (nOs));
 
     const float f0 = p.rootHz;
     const float glideT = p.glideMs / 1000.0f;
@@ -273,11 +304,13 @@ std::vector<float> render808 (const TrapForgePreset& p, double sr, float velocit
     float prevFreq = f0;
     const float invSrOs = 1.0f / static_cast<float> (srOs);
     const float twoPiOverSrOs = (2.0f * juce::MathConstants<float>::pi) * invSrOs;
+    const float gateT = dur * 0.95f;
 
+    float* const osData = detail::g808OsScratch.data();
     for (int i = 0; i < nOs; ++i)
     {
         const float t = static_cast<float> (i) * invSrOs;
-        const float ae = adsr (t, p.ampAttack, p.ampDecay, p.ampSustain, p.ampRelease, dur * 0.95f);
+        const float ae = adsr (t, p.ampAttack, p.ampDecay, p.ampSustain, p.ampRelease, gateT);
         float freq = f0;
         if (glideT > 0.0f && std::abs (target - f0) > 0.01f)
         {
@@ -287,18 +320,23 @@ std::vector<float> render808 (const TrapForgePreset& p, double sr, float velocit
         const float instFreq = 0.5f * (freq + prevFreq);
         phase += twoPiOverSrOs * instFreq;
         prevFreq = freq;
-        osMono[static_cast<std::size_t> (i)] = std::sin (phase) * ae * velocity;
+        osData[i] = std::sin (phase) * ae * velocity;
     }
 
-    std::vector<float> mono (static_cast<std::size_t> (n), 0.0f);
+    float* const monoData = mono.data();
     for (int i = 0; i < n; ++i)
     {
-        const std::size_t b = static_cast<std::size_t> (i * kOs);
-        mono[static_cast<std::size_t> (i)] =
-            0.25f * (osMono[b] + osMono[b + 1] + osMono[b + 2] + osMono[b + 3]);
+        const int b = i * kOscOs;
+        monoData[i] = 0.25f * (osData[b] + osData[b + 1] + osData[b + 2] + osData[b + 3]);
     }
 
-    applyTxAndNormalizePeakInterpolatedOs (mono, p, 4);
+    applyTxAndNormalizePeakInterpolatedOs (mono, p, driveOsFactor);
+}
+
+std::vector<float> render808Adaptive (const TrapForgePreset& p, double sr, float velocity)
+{
+    std::vector<float> mono;
+    render808FullOsInto (p, sr, velocity, mono, 2);
     return mono;
 }
 
@@ -425,6 +463,11 @@ std::vector<float> render808Legacy (const TrapForgePreset& p, double sr, float v
     return legacyRender808 (p, sr, velocity);
 }
 
+std::vector<float> render808Pass4Reference (const TrapForgePreset& p, double sr, float velocity)
+{
+    return render808Pass4ReferenceImpl (p, sr, velocity);
+}
+
 std::vector<float> renderSnareLegacyFlatNoise (const TrapForgePreset& p, double sr, float velocity)
 {
     const float dur = 0.32f;
@@ -446,7 +489,7 @@ std::vector<float> renderDrumMono (const TrapForgePreset& preset, double sampleR
 {
     switch (preset.category)
     {
-        case DrumCategory::sub808: return render808 (preset, sampleRate, velocity);
+        case DrumCategory::sub808: return render808Adaptive (preset, sampleRate, velocity);
         case DrumCategory::snare:
         case DrumCategory::clap: return renderSnare (preset, sampleRate, velocity);
         case DrumCategory::kick:

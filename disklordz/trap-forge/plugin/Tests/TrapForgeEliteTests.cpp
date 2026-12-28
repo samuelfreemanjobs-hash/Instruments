@@ -45,12 +45,15 @@ int main()
     const auto snare = findPreset (presets, "SOUTHSIDE_SNARE");
 
     auto glideLegacy = trapforge::render808Legacy (glide808, sampleRate, 1.0f);
+    auto glidePass4 = trapforge::render808Pass4Reference (glide808, sampleRate, 1.0f);
     auto glideNew = trapforge::renderDrumMono (glide808, sampleRate, 1.0f);
     enforceEvidencePeakDbfs (glideLegacy, kEvidencePeakDbfs);
     enforceEvidencePeakDbfs (glideNew, kEvidencePeakDbfs);
 
     const float aliasLegacy =
         trapforge::elite::fundamentalToAliasRatioDb (glideLegacy, sampleRate, 60.0f, 180.0f, 6000.0f);
+    const float aliasPass4 =
+        trapforge::elite::fundamentalToAliasRatioDb (glidePass4, sampleRate, 60.0f, 180.0f, 6000.0f);
     const float aliasNew =
         trapforge::elite::fundamentalToAliasRatioDb (glideNew, sampleRate, 60.0f, 180.0f, 6000.0f);
 
@@ -59,6 +62,14 @@ int main()
     {
         std::cerr << "808 glide alias gate failed: legacy=" << aliasLegacy << " new=" << aliasNew
                   << " (need new at least " << kMinGlideAliasImprovementDb << " dB more negative)\n";
+        return EXIT_FAILURE;
+    }
+
+    constexpr float kMaxAliasRegressionVsPass4Db = 1.0f;
+    if (aliasNew > aliasPass4 + kMaxAliasRegressionVsPass4Db)
+    {
+        std::cerr << "808 pass-5 alias regression vs pass-4: pass4=" << aliasPass4 << " new=" << aliasNew
+                  << " (allowed at most +" << kMaxAliasRegressionVsPass4Db << " dB vs pass-4)\n";
         return EXIT_FAILURE;
     }
 
