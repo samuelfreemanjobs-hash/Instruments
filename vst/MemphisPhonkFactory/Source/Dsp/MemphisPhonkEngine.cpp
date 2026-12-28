@@ -54,9 +54,9 @@ void normalizePeakLocal(std::vector<float> &data, float targetPeak) {
   }
 }
 
-void finalizeOneShot(std::vector<float> &data, double sampleRate) {
+void finalizeOneShot(std::vector<float> &data, double sampleRate, float tailFadeMs = 20.0f) {
   removeDcInPlace(data);
-  fadeTailToZero(data, sampleRate);
+  fadeTailToZero(data, sampleRate, tailFadeMs);
   removeDcInPlace(data);
   normalizePeakLocal(data, kOneShotCeilingLin * 0.995f);
 }
@@ -315,33 +315,47 @@ std::vector<float> MemphisPhonkEngine::generateHihat(float duration, bool openHa
   }
   filterLowpass(metal, 4800.0f, 2);
 
+  const float onsetHz = openHat ? 9200.0f : 14000.0f;
+  const float metalMix = openHat ? 0.34f : 0.42f;
+  const float noiseMix = openHat ? 0.86f : 0.92f;
+  const float decay = openHat ? 7.5f : 48.0f;
+
   std::vector<float> hat(static_cast<size_t>(n), 0.0f);
   for (size_t i = 0; i < hat.size(); ++i) {
     const float t = static_cast<float>(i) / static_cast<float>(sampleRate_);
-    const float decay = openHat ? 7.5f : 48.0f;
-    // Slightly slower onset than snare wire — reduces cassette zipper without dulling the tick.
-    const float onset = 1.0f - std::exp(-t * 14000.0f);
+    const float onset = 1.0f - std::exp(-t * onsetHz);
     const float env = onset * std::exp(-t * decay);
-    const float metalSoft = std::tanh(metal[i] * 1.05f);
-    hat[i] = (metalSoft * 0.42f + noise[i] * 0.92f) * env;
+    const float metalSoft = std::tanh(metal[i] * (openHat ? 0.98f : 1.05f));
+    hat[i] = (metalSoft * metalMix + noise[i] * noiseMix) * env;
   }
-  filterLowpass(hat, 10200.0f, 2);
-  const int preFxFade = std::max(8, static_cast<int>(sampleRate_ * 0.0018)); // 1.8 ms pre-saturation
+  filterLowpass(hat, openHat ? 9800.0f : 10200.0f, 2);
+  const double preFxFadeMs = openHat ? 0.0034 : 0.0018;
+  const int preFxFade = std::max(8, static_cast<int>(sampleRate_ * preFxFadeMs));
   for (int i = 0; i < preFxFade && i < n; ++i) {
     const float g = static_cast<float>(i) / static_cast<float>(preFxFade - 1);
     const float win = 0.5f - 0.5f * std::cos(static_cast<float>(kPi) * g);
     hat[static_cast<size_t>(i)] *= win;
   }
-  auto out = cassetteFx(std::move(hat), 1.68f, 16, settings_.hissLevel, 11000.0f, 7200.0f);
-  const int attackFade =
-      std::max(16, static_cast<int>(sampleRate_ * 0.0035)); // 3.5 ms cosine fade-in (post-FX)
+  if (openHat) {
+    // Gentle bus softening before tape — open hats stay louder longer so saturation zippers more.
+    for (float &x : hat) {
+      x = std::tanh(x * 1.08f) * 0.94f;
+    }
+    filterLowpass(hat, 8800.0f, 2);
+  }
+  const float tapeDrive = openHat ? 1.48f : 1.68f;
+  const float tapeLpf = openHat ? 10200.0f : 11000.0f;
+  const float tapePreTanh = openHat ? 6200.0f : 7200.0f;
+  auto out = cassetteFx(std::move(hat), tapeDrive, 16, settings_.hissLevel, tapeLpf, tapePreTanh);
+  const double postAttackMs = openHat ? 0.0055 : 0.0035;
+  const int attackFade = std::max(16, static_cast<int>(sampleRate_ * postAttackMs));
   for (int i = 0; i < attackFade && i < static_cast<int>(out.size()); ++i) {
     const float g = static_cast<float>(i) / static_cast<float>(attackFade - 1);
     const float win = 0.5f - 0.5f * std::cos(static_cast<float>(kPi) * g);
     out[static_cast<size_t>(i)] *= win;
   }
-  finalizeOneShot(out, sampleRate_);
-  limitMaxSampleStepFirst(out, 256, 0.62f);
+  finalizeOneShot(out, sampleRate_, openHat ? 42.0f : 20.0f);
+  limitMaxSampleStepFirst(out, 256, openHat ? 0.54f : 0.62f);
   normalizePeakLocal(out, kOneShotCeilingLin * 0.995f);
   return out;
 }

@@ -227,11 +227,13 @@ int main(int argc, char **argv) {
   const auto kick = engine.generateKick();
   const auto snare = engine.generateSnare();
   const auto hat = engine.generateHihat(0.09f, false);
+  const auto openHat = engine.generateHihat(0.32f, true);
   const auto cow = engine.generateCowbell();
 
   const auto km = analyzeVoice(kick, sr);
   const auto sm = analyzeVoice(snare, sr);
   const auto hm = analyzeVoice(hat, sr);
+  const auto ohm = analyzeVoice(openHat, sr);
   const auto cm = analyzeVoice(cow, sr);
 
   const float kickFund = KickPitchMeasure::estimateFundamentalHz(kick, sr);
@@ -240,6 +242,8 @@ int main(int argc, char **argv) {
   const float kickAttackStep = maxAttackStep(kick);
   const float snareAttackStep = maxAttackStep(snare);
   const float hatAttackStep = maxAttackStep(hat);
+  const float openHatAttackStep = maxAttackStep(openHat);
+  const float cowAttackStep = maxAttackStep(cow);
 
   float kickPeakSpreadDb = 0.0f;
   float worstKickPeakDb = -120.0f;
@@ -287,6 +291,10 @@ int main(int argc, char **argv) {
                                      sr);
     MemphisPhonkEngine::writeMonoWav(juce::File(outDir).getChildFile("demo_hat.wav"), trim(hat),
                                      sr);
+    MemphisPhonkEngine::writeMonoWav(juce::File(outDir).getChildFile("demo_open_hat.wav"),
+                                     trim(openHat), sr);
+    MemphisPhonkEngine::writeMonoWav(juce::File(outDir).getChildFile("demo_cowbell.wav"),
+                                     trim(cow), sr);
     MemphisPhonkEngine::writeMonoWav(juce::File(outDir).getChildFile("demo_snare.wav"), trim(snare),
                                      sr);
     const auto loop = engine.generateDrumLoop(140.0f, 2, 0.12f, DrumPattern::memphisClassic());
@@ -314,6 +322,9 @@ int main(int argc, char **argv) {
                            "\"closed_hat\":{\"peak_dbfs\":" + std::to_string(hm.peak_dbfs) +
                            ",\"hf_15k_22k_rel_db\":" + std::to_string(hm.hf_15k_22k_dbfs) +
                            ",\"tail_click_dbfs\":" + std::to_string(hm.tail_click_dbfs) + "}," +
+                           "\"open_hat\":{\"peak_dbfs\":" + std::to_string(ohm.peak_dbfs) +
+                           ",\"hf_15k_22k_rel_db\":" + std::to_string(ohm.hf_15k_22k_dbfs) +
+                           ",\"tail_click_dbfs\":" + std::to_string(ohm.tail_click_dbfs) + "}," +
                            "\"cowbell\":{\"peak_dbfs\":" + std::to_string(cm.peak_dbfs) +
                            ",\"hf_15k_22k_rel_db\":" + std::to_string(cm.hf_15k_22k_dbfs) +
                            ",\"tail_click_dbfs\":" + std::to_string(cm.tail_click_dbfs) + "}" +
@@ -333,7 +344,9 @@ int main(int argc, char **argv) {
                            "\"attack_max_sample_step_first_256\":{" +
                            "\"kick\":" + std::to_string(kickAttackStep) + ",\"snare\":" +
                            std::to_string(snareAttackStep) + ",\"closed_hat\":" +
-                           std::to_string(hatAttackStep) + "}" + "}";
+                           std::to_string(hatAttackStep) + ",\"open_hat\":" +
+                           std::to_string(openHatAttackStep) + ",\"cowbell\":" +
+                           std::to_string(cowAttackStep) + "}" + "}";
 
   std::cout << json << '\n';
   if (!jsonPath.empty()) {
