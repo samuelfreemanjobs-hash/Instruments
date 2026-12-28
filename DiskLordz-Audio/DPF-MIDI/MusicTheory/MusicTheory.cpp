@@ -33,6 +33,45 @@ int degreeToPc(int rootPc, ScaleType scale, int degree1Based)
     return (rootPc + steps[static_cast<size_t>(idx)] + 12) % 12;
 }
 
+int spreadAwareTopCeiling(float spread01)
+{
+    spread01 = std::clamp(spread01, 0.0f, 1.0f);
+    return 72 + static_cast<int>(std::round(spread01 * 12.0f)); // E5 at spread 0, ~F5 at full
+}
+
+/** Pull notes into [floor, ceiling] by octave shifts (pitch class preserved). */
+void fitVoicingToRegister(std::vector<int>& notes, int floorMidi, int ceilingMidi)
+{
+    for (int& n : notes)
+    {
+        while (n > ceilingMidi)
+            n -= 12;
+        while (n < floorMidi)
+            n += 12;
+    }
+}
+
+/** After register fit, separate colliding duplicate MIDI while keeping pitch classes. */
+void dedupeVoicingMidi(std::vector<int>& notes, int floorMidi, int ceilingMidi)
+{
+    if (notes.size() < 2)
+        return;
+    std::sort(notes.begin(), notes.end());
+    for (size_t i = 1; i < notes.size(); ++i)
+    {
+        if (notes[i] != notes[i - 1])
+            continue;
+        while (notes[i] <= notes[i - 1] && notes[i] - 12 >= floorMidi)
+            notes[i] -= 12;
+        if (notes[i] == notes[i - 1])
+        {
+            while (notes[i] <= notes[i - 1] && notes[i] + 12 <= ceilingMidi)
+                notes[i] += 12;
+        }
+    }
+    std::sort(notes.begin(), notes.end());
+}
+
 std::array<int, 4> chordSemitoneSteps(ChordQuality q)
 {
     switch (q)
@@ -108,15 +147,18 @@ std::vector<int> buildVoicedChord(int rootPc,
     }
 
     spread01 = std::clamp(spread01, 0.0f, 1.0f);
-    const int widenPerVoice =
-        static_cast<int>(std::round(spread01 * 7.0f)); // ~0–7 semitones between upper voices at spread=1
+    // Spread knob: legacy target is up to +12 semitones at spread=1, plus +12·i per upper voice.
+    // Quantize the +12·spread term to whole octaves so register octave-shifts never turn chord tones
+    // into foreign pitch classes (partial semitone widen broke harmony above the trap ceiling).
+    const int legacySpreadSemitones = static_cast<int>(std::round(spread01 * 12.0f));
+    const int extraSpreadOctaves = (legacySpreadSemitones / 12) * 12;
     for (size_t i = 1; i < notes.size(); ++i)
-        notes[i] += static_cast<int>(i) * widenPerVoice;
+        notes[i] += extraSpreadOctaves + static_cast<int>(i) * 12;
 
-    const int topCeiling =
-        72 + static_cast<int>(std::round(spread01 * 12.0f)); // dark trap default cap ~E5
-    for (int& n : notes)
-        n = std::clamp(n, 24, topCeiling);
+    constexpr int kVoicingFloor = 24;
+    const int topCeiling = spreadAwareTopCeiling(spread01);
+    fitVoicingToRegister(notes, kVoicingFloor, topCeiling);
+    dedupeVoicingMidi(notes, kVoicingFloor, topCeiling);
 
     return notes;
 }
@@ -228,7 +270,7 @@ std::vector<int> buildProgressionVoicing(int rootPc,
     spread01 = std::clamp(spread01, 0.0f, 1.0f);
     constexpr int kBassLow = 40;
     constexpr int kBassHigh = 64;
-    const int topCeiling = 72 + static_cast<int>(std::round(spread01 * 12.0f));
+    const int topCeiling = spreadAwareTopCeiling(spread01);
 
     const bool hasPrev = previousMidi != nullptr && !previousMidi->empty();
 
@@ -239,6 +281,8 @@ std::vector<int> buildProgressionVoicing(int rootPc,
     {
         auto candidate = shiftVoicingOctaves(close, shift);
         deMuddyLowCluster(candidate);
+        fitVoicingToRegister(candidate, kBassLow, topCeiling);
+        dedupeVoicingMidi(candidate, kBassLow, topCeiling);
         if (!voicingInRegister(candidate, kBassLow, topCeiling))
             continue;
         if (!trapRegisterOk(candidate, kBassLow, kBassHigh, topCeiling))
@@ -256,6 +300,8 @@ std::vector<int> buildProgressionVoicing(int rootPc,
         best = close;
 
     deMuddyLowCluster(best);
+    fitVoicingToRegister(best, kBassLow, topCeiling);
+    dedupeVoicingMidi(best, kBassLow, topCeiling);
     return best;
 }
 

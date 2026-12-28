@@ -1,8 +1,8 @@
 {
   "plugin": "CHORD ENGINE",
   "pass": "elite-continuous-improvement-5",
-  "date_utc": "2026-12-27",
-  "base_branch": "cursor/chord-engine-elite-pass4-legato-d6ca",
+  "date_utc": "2026-12-28",
+  "base_branch": "origin/cursor/chord-engine-elite-pass4-legato-d6ca",
   "stack_parent_pr": 225,
   "conditions": {
     "spread": 0.35,
@@ -15,7 +15,7 @@
   "weakest_area": {
     "subsystem": "Trap/phonk progression voicing register",
     "diagnosis": "[measured] Parent spread stacked upper voices to MIDI 96; progression bank audition sat in piano-treble, not dark low-mid trap register",
-    "fix": "Close spread widening + trap register caps + buildProgressionVoicing octave lead vs previous step"
+    "fix": "Legacy spread mapping (+12 at full, octave stack) with octave-quantized partial widen; register ceiling via octave shifts (not MIDI clamp); buildProgressionVoicing voice-leading; ChordEngine_VoicingContractTests matrix"
   },
   "before_parent_branch": {
     "progression_max_midi_note": 96.0,
@@ -34,7 +34,7 @@
     "hf_energy_ratio_db_midi84": -6.835,
     "chord_step_switch_click_dbfs": -15.126,
     "chord_step_switch_click_dbfs_hard": -13.068,
-    "cpu_percent_8_voice": 1.2374
+    "cpu_percent_8_voice": 0.7082
   },
   "after_this_pr": {
     "progression_max_midi_note": 76.0,
@@ -53,7 +53,7 @@
     "hf_energy_ratio_db_midi84": -6.835,
     "chord_step_switch_click_dbfs": -15.126,
     "chord_step_switch_click_dbfs_hard": -13.068,
-    "cpu_percent_8_voice": 1.2374
+    "cpu_percent_8_voice": 0.7082
   },
   "delta": {
     "alias_peak_dbfs_midi72": 0.0,

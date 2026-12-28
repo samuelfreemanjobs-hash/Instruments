@@ -105,6 +105,7 @@ jobs:
           cmake --build DiskLordz-Audio/Build/Linux -j"$(nproc)" \
             --target ChordEngine_VST3 \
               ChordEngine_MusicTheoryTests \
+              ChordEngine_VoicingContractTests \
               ChordEngine_VoicingMetrics \
               ChordEngine_HostMidiTests \
               ChordEngine_PreviewSynthMetrics

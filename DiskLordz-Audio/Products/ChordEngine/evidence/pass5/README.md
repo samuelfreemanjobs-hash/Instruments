@@ -8,7 +8,7 @@ Passes #1–#4 hardened preview timbre, envelopes, and legato progression switch
 
 ## Fix
 
-- `buildVoicedChord` — close-position spread (semitone widen, not +12-per-voice stack); trap top ceiling scales with spread
+- `buildVoicedChord` — legacy spread mapping restored (`+12·spread` widen at full knob, octave stack per upper voice); partial spread quantizes widen to whole octaves so ceiling octave-shifts never corrupt chord tones; trap top ceiling scales with spread (E5 at 0)
 - `buildProgressionVoicing` — octave-shift voice-leading vs previous step; trap register guard + de-muddy low clusters
 - `PluginProcessor::notesForStep` — uses progression voicing with `heldNotes_` reference
 
