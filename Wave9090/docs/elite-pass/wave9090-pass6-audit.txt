@@ -1,0 +1,15 @@
+# WAVE-9090 elite continuous-improvement audit (pass 6)
+
+| Area | Status after passes 1–5 | Pass 6 action |
+|------|-------------------------|---------------|
+| Oscillator / mips aliasing | Strong (C8 >90 dB suppression) | No change |
+| Filter stability / zipper | ZDF slew + stereo; pluck metrics gated | No change |
+| **Filter resonance / self-osc** | **Linear integrator feedback; peak gain already SR-flat (~0.00001 dB spread)** | **Tanh soft-limited SVF feedback (lowers Q peak, tames trap HF)** |
+| Voice / envelope clicks | isRendering + fade-in; retrigger −11 dB | No change |
+| Parameter smoothing | Cutoff/drive/crush/wtPos smoothed | No change |
+| Destructive HF alias | Pass 4 dezipper + tiered OS | No change |
+| Analog drift / tape | Pass 5 wander + breathe | No change |
+| CPU (16-voice bench) | ~7.41 µs/sample pass 5 | Gated ≤4% regression vs pass 5 |
+| Preset depth (trap/phonk) | 512 factory + seeds | No change |
+
+Weakest remaining measurable area picked: **high-Q resonance peak level and trap squelch HF hash** (DSP spec promised tanh-limited resonance but multimode was linear). Pass 6 intentionally trades a slightly wider peak-gain SR spread (~0.28 dB) for softer limiting and less 8–18 kHz harshness — not SR invariance (pass 5 linear was already ~0.000012 dB spread at 44.1/48/96 kHz).

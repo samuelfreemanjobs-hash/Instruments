@@ -16,7 +16,11 @@
 namespace wave9090::test::bench
 {
 
-template <typename DestructiveStageT, typename Oversampler2xT, typename OsPolicy, typename TapeT = dsp::TapeWobble>
+template <typename DestructiveStageT,
+          typename Oversampler2xT,
+          typename OsPolicy,
+          typename TapeT = dsp::TapeWobble,
+          typename FilterT = dsp::ZdfMultimode>
 class BenchVoice final
 {
 public:
@@ -33,10 +37,10 @@ public:
         prepareOs_(destructOs3_, sampleRate);
         filterL_.prepare (sampleRate);
         filterR_.prepare (sampleRate);
-        filterL_.setMode (dsp::ZdfMultimode::Mode::lowPass24);
-        filterR_.setMode (dsp::ZdfMultimode::Mode::lowPass24);
+        filterL_.setMode (FilterT::Mode::lowPass24);
+        filterR_.setMode (FilterT::Mode::lowPass24);
         noiseLp_.prepare (sampleRate);
-        noiseLp_.setMode (dsp::ZdfMultimode::Mode::lowPass12);
+        noiseLp_.setMode (FilterT::Mode::lowPass12);
         tape_.prepare (sampleRate);
         dcBlocker_.prepare (sampleRate);
         ampEnv_.setSampleRate (sampleRate);
@@ -142,7 +146,7 @@ public:
         filtEnv_.setParams (p.filtAttack, p.filtDecay, p.filtSustain, p.filtRelease, 1.0f);
         pitchEnv_.setParams (p.pitchEnvAttack, p.pitchEnvDecay, 0.0f, p.pitchEnvRelease, 1.0f);
         tape_.setMacro (p.tapeWobble);
-        const auto filtMode = static_cast<dsp::ZdfMultimode::Mode> (std::clamp (p.filterMode, 0, 5));
+        const auto filtMode = static_cast<typename FilterT::Mode> (std::clamp (p.filterMode, 0, 5));
         filterL_.setMode (filtMode);
         filterR_.setMode (filtMode);
         wtPosSmoother_.setTarget (p.wtPosition);
@@ -363,9 +367,9 @@ private:
     bool quadDistort_ = false;
     bool octDistort_ = false;
 
-    dsp::ZdfMultimode filterL_{};
-    dsp::ZdfMultimode filterR_{};
-    dsp::ZdfMultimode noiseLp_{};
+    FilterT filterL_{};
+    FilterT filterR_{};
+    FilterT noiseLp_{};
     DestructiveStageT destruct_{};
     Oversampler2xT destructOs_{};
     Oversampler2xT destructOs2_{};
