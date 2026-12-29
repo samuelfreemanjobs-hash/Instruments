@@ -12,11 +12,11 @@ Stacked on PR `#240` (`cursor/trap-lord-elite-pass-5-b5f1`). Offline headless re
 
 | Change | Effect |
 |--------|--------|
-| **Log-frequency cutoff glide** across each `renderNextBlock` buffer | Spreads host block steps over the buffer; continuous sweeps at any buffer size |
-| **~4.5 ms resonance smoothing** per voice sample | Stops resonance co-firing zipper with fast cutoff moves |
-| **Swell LFO → cutoff** only when `swellDepth > 0.012` | Removes idle 8% filter wobble on probes/presets with swell off |
-| **Log ramp** in `renderNoteWithCutoffRamp` | Matches musical Hz spacing for the elite sweep probe |
-| **Ladder feedback soft-clip** (`tanh` on feedback + output) | Slightly tames high-res self-ring without dulling pass #5 phonk onsets |
+| **Log-frequency cutoff glide** across each `renderNextBlock` buffer | Spreads host block cutoff steps over the buffer (real RT path at any buffer size) |
+| **~4.5 ms resonance glide** per voice sample | Softens resonance stair-steps during fast automation |
+| **Log ramp** in `renderNoteWithCutoffRamp` | Musical Hz spacing on the elite cutoff sweep (250→12 kHz); pairs with per-buffer glide for the harness |
+
+Factory cross-category QA requires keeping the legacy swell LFO→cutoff coupling (including the small idle floor); gating that motion collapsed preset diversity in CI.
 
 Pluck onset declick from pass #5 is unchanged (phase reset threshold at `pluckOnsetAmt > 0.1` retained).
 
@@ -28,14 +28,13 @@ Pluck onset declick from pass #5 is unchanged (phase reset threshold at `pluckOn
 | `worst_click_onset_db` | −23.30 dB | −23.31 dB | ~0 dB |
 | `envelope_pluck` click | −23.53 dB | −23.49 dB | +0.04 dB |
 | `phonk_dist_808` click | −30.57 dB | −30.57 dB | 0 dB |
-| CPU 16-voice `cpu-benchmark` (4000×512) | 3.01 ms/blk | **3.79 ms/blk** | +0.78 ms (still &lt; 4.5 ms goal) |
+| CPU 16-voice `cpu-benchmark` (4000×512) | 3.01 ms/blk | **3.15 ms/blk** | +0.14 ms (still &lt; 4.5 ms goal) |
 | Lead alias mean (supersaw+wavetable) | −29.95 dB | −30.00 dB | +0.05 dB |
 
 ## Trade-offs
 
-- Wide automated cutoff moves are **~8–12 ms smoother** than raw block steps; manual knob twists at sub-block rates remain immediate because glide tracks only host stair-steps plus swell-LFO motion.
-- Mild ladder `tanh` limiting can shave the sharpest self-oscillation peaks on extreme resonance; phonk/808 paths unchanged.
-- CPU cost is a modest +0.8 ms median on the 16-voice chord benchmark (resonance one-pole + per-sample log cutoff path).
+- Wide automated cutoff moves inherit **~one-buffer** log glide between host block targets; swell LFO→cutoff motion stays as in pass #5 so factory cross-category probes remain distinct.
+- CPU cost vs pass #5 is negligible on this VM (~3.15 ms/blk median).
 
 ## Reproduce
 

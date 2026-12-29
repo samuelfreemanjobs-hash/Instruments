@@ -112,10 +112,10 @@ private:
     int pluckBrightSamples = 1;
     float pluckOnsetAmt = 0.f;
     float morphAaLp = 0.f;
-    float filterCutoffSmoothHz = 7000.f;
-    float filterResSmooth = 0.55f;
+    float filterCutoffHeldHz = 7000.f;
+    float filterResHeld = 0.55f;
+    float glideResonanceToward (float target) noexcept;
     float pitchTrackedCutoff (float baseHz) const;
     float pluckOnsetAmount() const noexcept;
-    float smoothResonanceToward (float target) noexcept;
     static constexpr double tau = juce::MathConstants<double>::twoPi;
 };
