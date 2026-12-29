@@ -643,7 +643,9 @@ bool TrapLordSynthAudioProcessor::renderNoteWithCutoffRamp (int midiNote,
     {
         const int len = juce::jmin (512, total - pos);
         const float t = float (pos) / float (juce::jmax (1, total - 1));
-        const float cut = startCutoffHz + (endCutoffHz - startCutoffHz) * t;
+        const float logA = std::log (juce::jmax (20.f, startCutoffHz));
+        const float logB = std::log (juce::jmax (20.f, endCutoffHz));
+        const float cut = std::exp (logA + (logB - logA) * t);
         if (auto* cutoff = state.getParameter ("cutoff"))
             cutoff->setValueNotifyingHost (cutoff->convertTo0to1 (cut));
 
