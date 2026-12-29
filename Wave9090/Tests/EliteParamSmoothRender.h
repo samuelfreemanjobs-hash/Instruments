@@ -1,7 +1,7 @@
 #pragma once
 
-#include "ElitePhonk808Render.h"
 #include "EliteFilterResRender.h"
+#include "Engine/SynthParams.h"
 #include "Engine/VoiceManager.h"
 
 #include <cmath>
@@ -9,6 +9,31 @@
 
 namespace wave9090::test
 {
+
+inline SynthParams makePhonk808Params() noexcept
+{
+    SynthParams p;
+    p.wtPosition = 0.12f;
+    p.filterCutoff = 0.3f;
+    p.filterRes = 0.15f;
+    p.filterDestructive = true;
+    p.drive = 0.55f;
+    p.crush = 0.3f;
+    p.subLevel = 1.0f;
+    p.detuneCents = 8.0f;
+    p.stereoWidth = 0.25f;
+    p.tapeWobble = 0.22f;
+    p.ampAttack = 0.002f;
+    p.ampDecay = 0.38f;
+    p.ampSustain = 0.92f;
+    p.ampRelease = 0.28f;
+    p.filtAttack = 0.004f;
+    p.filtDecay = 0.55f;
+    p.filtSustain = 0.35f;
+    p.filtRelease = 0.45f;
+    p.filtEnvAmt = 0.35f;
+    return p;
+}
 
 struct ParamAutomationZipperMetrics
 {
@@ -123,13 +148,13 @@ std::vector<float> renderBlockRateSubAutomation (double sampleRate, int numSampl
 
 } // namespace detail
 
-using Pass6MacroFilterVoice = bench::BenchVoice<dsp::DestructiveStage,
-                                                dsp::Oversampler2x,
-                                                bench::CurrentOsPolicy,
-                                                dsp::TapeWobble,
-                                                dsp::ZdfMultimode,
-                                                false>;
-using Pass6MacroVoiceManager = bench::BenchVoiceManager<Pass6MacroFilterVoice>;
+using Pass6MacroFilterVoice = wave9090::test::bench::BenchVoice<dsp::DestructiveStage,
+                                                                  dsp::Oversampler2x,
+                                                                  wave9090::test::bench::CurrentOsPolicy,
+                                                                  dsp::TapeWobble,
+                                                                  dsp::ZdfMultimode,
+                                                                  false>;
+using Pass6MacroVoiceManager = wave9090::test::bench::BenchVoiceManager<Pass6MacroFilterVoice>;
 
 template <typename VoiceManagerT>
 ParamAutomationZipperMetrics measureResAutomationZipper (double sampleRate)
