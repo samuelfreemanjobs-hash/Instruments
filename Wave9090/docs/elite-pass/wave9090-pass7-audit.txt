@@ -1,0 +1,16 @@
+# WAVE-9090 elite continuous-improvement audit (pass 7)
+
+| Area | Status after passes 1–6 | Pass 7 action |
+|------|-------------------------|---------------|
+| Oscillator / mips aliasing | Strong (C8 >90 dB suppression) | No change |
+| Filter stability / zipper | Cutoff/drive/crush/wtPos + SVF coeff slew | No change |
+| **Parameter smoothing (remaining knobs)** | **Sub level stepped at 64-sample host blocks → phonk 808 layer clicks** | **16 ms per-voice sub `ParamSmoother`** |
+| Resonance automation | SVF `rSmooth` helps; tanh drive still tracks raw `filterRes` (left for pass 8) | No change |
+| Voice / envelope clicks | isRendering + fade-in; retrigger −11 dB | No change |
+| Destructive HF alias | Pass 4 tiered OS | No change |
+| Filter resonance / self-osc | Pass 6 tanh soft-limit | No change |
+| Analog drift / tape | Pass 5 wander + breathe | No change |
+| CPU (16-voice bench) | ~7.31 µs/sample pass 6 | Gated ≤4% regression vs pass 6 baseline |
+| Preset depth (trap/phonk) | 512 factory + seeds | No change |
+
+Weakest remaining measurable area picked: **phonk/sub block automation zipper** on the 808 sine layer (`subLevel` was the only high-level macro still applied without per-sample smoothing). Square-wave 64-sample host updates produced >3 dB lower max sample-step vs sustain on the harness; resonance rides remain dominated by existing SVF coefficient slew.

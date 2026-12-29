@@ -18,6 +18,7 @@
 #include "DSP/ZdfMultimodePr192.h"
 #include "DSP/ZdfMultimodePass5.h"
 #include "EliteFilterResRender.h"
+#include "EliteParamSmoothRender.h"
 
 #include <array>
 #include <chrono>
@@ -45,6 +46,8 @@ float midiToHz (int n)
 
 /** Frozen from pass 5 commit `e7d93605` (stable single-run bench; do not overwrite in repo). */
 constexpr double kPass5EngineBaselineUsPerSample = 7.40824;
+/** Frozen pass 6 engine median (`Wave9090EliteMeasurements` on pass 6 branch). */
+constexpr double kPass6EngineBaselineUsPerSample = 7.314494;
 constexpr int kCpuBenchWarmupRuns = 20;
 constexpr int kCpuBenchMeasureRuns = 51;
 
@@ -1224,6 +1227,85 @@ int main()
     {
         std::cerr << "Pass 6 CPU regression paired=" << pass6PairedDeltaPct << "% engine="
                   << pass6EngineDeltaVsPass5Pct << "%\n";
+        return EXIT_FAILURE;
+    }
+
+    const auto subZipBefore = wave9090::test::measureSubAutomationZipper<wave9090::test::Pass6MacroVoiceManager> (sr);
+    const auto subZipAfter = wave9090::test::measureSubAutomationZipper<wave9090::engine::VoiceManager> (sr);
+    const double subDiffImproveDb = subZipBefore.diffRmsVsSignalRmsDb - subZipAfter.diffRmsVsSignalRmsDb;
+    const double subJumpImproveDb = subZipBefore.maxJumpVsSustainRmsDb - subZipAfter.maxJumpVsSustainRmsDb;
+
+    constexpr int kPass7DemoSamples = static_cast<int> (sr * 2.0);
+    auto subDemoBefore = wave9090::test::renderSubAutomationDemo<wave9090::test::Pass6MacroVoiceManager> (sr, kPass7DemoSamples);
+    auto subDemoAfter = wave9090::test::renderSubAutomationDemo<wave9090::engine::VoiceManager> (sr, kPass7DemoSamples);
+    normalizePeak (subDemoBefore, -0.5f);
+    normalizePeak (subDemoAfter, -0.5f);
+    writeWavMono16 (repoEvidenceDir + "/audio/phonk-sub-automation-before.wav", subDemoBefore, static_cast<int> (sr));
+    writeWavMono16 (repoEvidenceDir + "/audio/phonk-sub-automation-after.wav", subDemoAfter, static_cast<int> (sr));
+
+    wave9090::engine::VoiceManager pass7EngineCpu;
+    const double pass7EngineMedianUs = medianUsPerSampleBench (pass7EngineCpu, sr, benchSamples);
+    const double pass7EngineDeltaVsPass6Pct =
+        (pass7EngineMedianUs - kPass6EngineBaselineUsPerSample) / kPass6EngineBaselineUsPerSample * 100.0;
+
+    std::ofstream p7Out (outDir + "/wave9090-param-smooth-report.txt");
+    std::ofstream p7Repo (repoEvidenceDir + "/wave9090-param-smooth-report.txt");
+    auto p7Line = [&] (const std::string& line)
+    {
+        p7Out << line;
+        p7Repo << line;
+        std::cout << line;
+    };
+    p7Line ("# WAVE-9090 elite pass 7 — phonk sub block automation zipper (pass6 macro vs sub smoother)\n");
+    p7Line ("automation_block_samples=64 sub_smoother_ms=18\n");
+    p7Line ("sub_diff_rms_vs_signal_dB_BEFORE=" + std::to_string (subZipBefore.diffRmsVsSignalRmsDb) + '\n');
+    p7Line ("sub_diff_rms_vs_signal_dB_AFTER=" + std::to_string (subZipAfter.diffRmsVsSignalRmsDb) + '\n');
+    p7Line ("sub_max_jump_vs_sustain_dB_BEFORE=" + std::to_string (subZipBefore.maxJumpVsSustainRmsDb) + '\n');
+    p7Line ("sub_max_jump_vs_sustain_dB_AFTER=" + std::to_string (subZipAfter.maxJumpVsSustainRmsDb) + '\n');
+    p7Line ("sub_diff_improve_dB=" + std::to_string (subDiffImproveDb) + '\n');
+    p7Line ("sub_jump_improve_dB=" + std::to_string (subJumpImproveDb) + '\n');
+    p7Line ("pass7_cpu_method=VoiceManager_16voice_3s_44100Hz_warmup20_iters51_median\n");
+    p7Line ("pass6_engine_baseline_us_per_sample=" + std::to_string (kPass6EngineBaselineUsPerSample) + '\n');
+    p7Line ("pass7_engine_median_us_per_sample=" + std::to_string (pass7EngineMedianUs) + '\n');
+    p7Line ("pass7_engine_delta_vs_pass6_baseline_percent=" + std::to_string (pass7EngineDeltaVsPass6Pct) + '\n');
+
+    const auto writePass7CpuBench = [&] (const std::string& path)
+    {
+        std::ofstream f (path);
+        f << "# WAVE-9090 elite pass 7 CPU (stable median bench)\n";
+        f << "method=VoiceManager_16voice_3s_44100Hz_warmup20_iters51_median\n";
+        f << "warmup_runs=" << kCpuBenchWarmupRuns << " measure_runs=" << kCpuBenchMeasureRuns << '\n';
+        f << "pass6_engine_baseline_us_per_sample=" << kPass6EngineBaselineUsPerSample << '\n';
+        f << "pass7_engine_median_us_per_sample=" << pass7EngineMedianUs << '\n';
+        f << "pass7_engine_delta_vs_pass6_baseline_percent=" << pass7EngineDeltaVsPass6Pct << '\n';
+    };
+    writePass7CpuBench (outDir + "/wave9090-pass7-cpu-bench.txt");
+    writePass7CpuBench (repoEvidenceDir + "/wave9090-pass7-cpu-bench.txt");
+
+    const auto writePass7Json = [&] (std::ofstream& j)
+    {
+        j << "{\n  \"pass\": 7,\n  \"focus\": \"sub_level_param_smoothing\",\n";
+        j << "  \"sub_diff_rms_vs_signal_dB_before\": " << subZipBefore.diffRmsVsSignalRmsDb << ",\n";
+        j << "  \"sub_diff_rms_vs_signal_dB_after\": " << subZipAfter.diffRmsVsSignalRmsDb << ",\n";
+        j << "  \"sub_diff_improve_dB\": " << subDiffImproveDb << ",\n";
+        j << "  \"sub_jump_improve_dB\": " << subJumpImproveDb << ",\n";
+        j << "  \"pass6_engine_baseline_us_per_sample\": " << kPass6EngineBaselineUsPerSample << ",\n";
+        j << "  \"pass7_engine_median_us_per_sample\": " << pass7EngineMedianUs << ",\n";
+        j << "  \"pass7_engine_delta_vs_pass6_percent\": " << pass7EngineDeltaVsPass6Pct << "\n}\n";
+    };
+    std::ofstream pass7Json (outDir + "/wave9090-pass7-metrics.json");
+    std::ofstream pass7JsonRepo (repoEvidenceDir + "/wave9090-pass7-metrics.json");
+    writePass7Json (pass7Json);
+    writePass7Json (pass7JsonRepo);
+
+    if (subDiffImproveDb < 1.4 || subJumpImproveDb < 3.0)
+    {
+        std::cerr << "Pass 7 sub zipper diff=" << subDiffImproveDb << " jump=" << subJumpImproveDb << '\n';
+        return EXIT_FAILURE;
+    }
+    if (pass7EngineDeltaVsPass6Pct > 4.0)
+    {
+        std::cerr << "Pass 7 CPU regression vs pass6=" << pass7EngineDeltaVsPass6Pct << "%\n";
         return EXIT_FAILURE;
     }
 

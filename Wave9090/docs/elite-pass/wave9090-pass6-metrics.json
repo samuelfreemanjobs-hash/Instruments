@@ -15,9 +15,9 @@
   "cpu_warmup_runs": 20,
   "cpu_measure_runs": 51,
   "pass5_engine_baseline_us_per_sample": 7.40824,
-  "pass6_engine_median_us_per_sample": 7.35596,
-  "pass6_engine_delta_vs_pass5_baseline_percent": -0.70566,
-  "cpu_paired_filter_before_us": 7.75889,
-  "cpu_paired_filter_after_us": 7.31661,
-  "cpu_paired_filter_delta_percent": -5.70031
+  "pass6_engine_median_us_per_sample": 7.31717,
+  "pass6_engine_delta_vs_pass5_baseline_percent": -1.22936,
+  "cpu_paired_filter_before_us": 7.68522,
+  "cpu_paired_filter_after_us": 7.35535,
+  "cpu_paired_filter_delta_percent": -4.29219
 }

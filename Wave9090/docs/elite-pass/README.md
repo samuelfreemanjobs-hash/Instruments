@@ -2,6 +2,8 @@
 
 Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **click-free voices** — release-tail retrigger + pluginval hardening. Pass 3 (stacked PR): **filter-envelope zipper** — stereo ZDF, coefficient slew, resonance smoothing. Pass 4 (stacked on #202): **destructive circuit anti-aliasing** — hold dezipper (mute-safe), improved 2× OS decimation, tiered destructive OS; phonk metrics gate **2.5–16 kHz** and **6–18 kHz** non-harmonic peaks vs fundamental. Pass 5 (stacked on pass 4): **analog tape drift** — pink wander, capstan rate modulation, per-voice LFO seeding, macro slew, filter-cutoff breathe; gates pitch peak-to-peak + std vs legacy macro at 0.75. Pass 6 (stacked on pass 5): **filter resonance soft limiting** — smooth-knee SVF integrator `tanh` feedback (stage 1 only), tames high-Q peak gain and trap squelch HF hash (pass 5 linear peak gain was already SR-flat ~0.00001 dB; spread is ~0.28 dB after). Gates resonance knee continuity, stable-median paired BenchVoice CPU vs pass 5 baseline, and 8–18 kHz residual improvement.
 
+Pass 7 (stacked on pass 6): **sub level parameter smoothing** — 18 ms per-voice smoother so 64-sample host automation no longer steps the phonk 808 sine layer. Gates ≥1.4 dB `diffRMS/signal` and ≥3 dB max-jump vs sustain improvement on block sub sweeps, plus ≤4% CPU vs frozen pass 6 engine median.
+
 Spectrum PNG plots the same harmonic-masked alias residual (not raw FFT).
 
 See also `wave9090-pluginval-investigation.txt` and `wave9090-filter-quality-report.txt`.
@@ -18,6 +20,8 @@ python3 Wave9090/Tests/plot_destruct_aliasing.py
 python3 Wave9090/Tests/plot_tape_drift.py
 python3 Wave9090/Tests/plot_filter_resonance.py
 ctest --test-dir build -R Wave9090FilterResonance
+ctest --test-dir build -R Wave9090ParamSmooth
+python3 Wave9090/Tests/plot_param_smooth.py
 ```
 
 ## Artifacts in this folder
@@ -51,6 +55,13 @@ ctest --test-dir build -R Wave9090FilterResonance
 | `wave9090-filter-resonance-spectrum.png` | Trap squelch HF residual (non-harmonic vs fund) |
 | `audio/trap-res-squelch-before.wav` | High-Q trap pluck (pass 5 linear SVF), peak −0.5 dBFS |
 | `audio/trap-res-squelch-after.wav` | High-Q trap pluck (pass 6 soft-limited SVF), peak −0.5 dBFS |
+| `wave9090-pass7-audit.txt` | Pass 7 weakest-area audit (res/sub automation zipper) |
+| `wave9090-param-smooth-report.txt` | Block-rate resonance & sub automation metrics |
+| `wave9090-pass7-metrics.json` | Pass 7 before/after JSON (zipper + CPU) |
+| `wave9090-pass7-cpu-bench.txt` | Pass 7 median CPU vs frozen pass 6 baseline |
+| `wave9090-param-smooth-waveform.png` | Phonk sub automation \|Δsample\| before vs after (plot script uses sub demo) |
+| `audio/phonk-sub-automation-before.wav` | Phonk 808 + block sub sweep (pass 6 macro), peak −0.5 dBFS |
+| `audio/phonk-sub-automation-after.wav` | Same with pass 7 sub smoother, peak −0.5 dBFS |
 
 ## Ported from stale PR #157 (not merged)
 

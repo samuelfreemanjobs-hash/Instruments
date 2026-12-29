@@ -46,10 +46,12 @@ public:
         cutoffSmoother_.prepare (sampleRate);
         driveSmoother_.prepare (sampleRate);
         crushSmoother_.prepare (sampleRate);
+        subSmoother_.prepare (sampleRate);
         wtPosSmoother_.setTimeMs (12.0f);
         cutoffSmoother_.setTimeMs (12.0f);
         driveSmoother_.setTimeMs (6.0f);
         crushSmoother_.setTimeMs (6.0f);
+        subSmoother_.setTimeMs (18.0f);
     }
 
     void reset() noexcept
@@ -102,6 +104,7 @@ public:
         const float velCut = 0.35f + 0.65f * velocity_;
         const float cut0 = std::clamp (params_.filterCutoff * velCut, 0.0f, 1.0f);
         cutoffSmoother_.reset (cut0);
+        subSmoother_.reset (params_.subLevel);
         filterL_.snapTo (cut0, params_.filterRes);
         filterR_.snapTo (cut0, params_.filterRes);
         filterL_.resetIntegrators();
@@ -147,6 +150,7 @@ public:
         filterR_.setMode (filtMode);
         wtPosSmoother_.setTarget (p.wtPosition);
         cutoffSmoother_.setTarget (p.filterCutoff);
+        subSmoother_.setTarget (p.subLevel);
         driveSmoother_.setTarget (p.drive);
         crushSmoother_.setTarget (p.crush);
     }
@@ -208,7 +212,8 @@ public:
             oscRs *= unisonGain_;
 
             subPhase_ += subPhaseInc_;
-            const float sub = bank_->sampleSineContext (subPhase_, subMorph_) * params_.subLevel * 0.55f;
+            const float subLevel = subSmoother_.process();
+            const float sub = bank_->sampleSineContext (subPhase_, subMorph_) * subLevel * 0.55f;
             oscLs += sub * 0.7071f;
             oscRs += sub * 0.7071f;
 
@@ -369,6 +374,7 @@ private:
     dsp::ParamSmoother cutoffSmoother_{};
     dsp::ParamSmoother driveSmoother_{};
     dsp::ParamSmoother crushSmoother_{};
+    dsp::ParamSmoother subSmoother_{};
     dsp::AdsrEnvelope ampEnv_{};
     dsp::AdsrEnvelope filtEnv_{};
     dsp::AdsrEnvelope pitchEnv_{};

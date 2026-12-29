@@ -75,6 +75,16 @@ target_include_directories (Wave9090FilterResonanceTests PRIVATE Source ${CMAKE_
 target_compile_features (Wave9090FilterResonanceTests PRIVATE cxx_std_20)
 add_test (NAME Wave9090FilterResonance COMMAND Wave9090FilterResonanceTests)
 
+add_executable (Wave9090ParamSmoothTests
+    Tests/DSP/ParamSmoothTests.cpp
+    Source/Presets/FactoryPresets.cpp
+    Source/Presets/ActiveAgentSeeds.cpp
+    Source/DSP/WavetableBank.cpp
+)
+target_include_directories (Wave9090ParamSmoothTests PRIVATE Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
+target_compile_features (Wave9090ParamSmoothTests PRIVATE cxx_std_20)
+add_test (NAME Wave9090ParamSmooth COMMAND Wave9090ParamSmoothTests)
+
 target_include_directories (Wave9090Tests PRIVATE Source)
 target_compile_features (Wave9090Tests PRIVATE cxx_std_20)
 
