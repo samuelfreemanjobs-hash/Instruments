@@ -30,6 +30,23 @@ python3 scripts/measure_pitch_glide_pass.py \
   --wav-dir evidence/elite-pitch-glide-pass/wavs
 ```
 
+## Glide onset anti-alias (PR #242 hold fix)
+
+**Cause:** At note-on the portamento starts sharp (high `inst_hz`) while band-limiting used the **settled** pitch (8th-percentile over the full render). Rich square/saw harmonics during the first ~35 ms folded / burst in the HF band.
+
+**Fix:** Lookahead instantaneous-pitch cap + short **808-only** morph taper into full brightness (glide span unchanged).
+
+| Probe (35 ms window) | Before fold dB | After fold dB | Δ |
+|----------------------|----------------|---------------|---|
+| fast_808 @ 44.1 kHz | −35.43 | −36.53 | **−1.10 dB** |
+| fast_808 @ 96 kHz | −34.91 | −36.00 | **−1.09 dB** |
+| slow_808 @ 44.1 kHz | −36.51 | −36.35 | +0.16 dB |
+| high_memphis @ 44.1 kHz | −13.29 | −13.29 | 0 |
+
+Harness: `scripts/measure_glide_onset_pass.py` vs legacy percentile renderer and 4× reference.
+
+CPU median (fast_808, 44.1 kHz): **131.7 ms → 134.6 ms** (+2.1%).
+
 ## CI / VST
 
 - SynthForge: `.github/workflows/synth-forge.yml`

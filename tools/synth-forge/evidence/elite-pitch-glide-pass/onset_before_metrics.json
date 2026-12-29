@@ -1,0 +1,10 @@
+{
+  "phase": "before_glide_onset_fix",
+  "weakness": "Pass #4 glide: rich harmonics at portamento onset fold when cap tracks settled (8th-pct) pitch.",
+  "onset_probe_fast_808_44k": {
+    "inst_hz_at_onset": 70.34,
+    "fold_db_legacy_percentile_bl": -35.43,
+    "glide_span_hz": 11.31
+  },
+  "note": "Legacy path = 8th-percentile harmonic cap + full morph through glide onset (pre-antialias fix)."
+}
