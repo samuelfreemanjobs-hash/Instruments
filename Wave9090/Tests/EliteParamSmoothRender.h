@@ -10,7 +10,16 @@
 namespace wave9090::test
 {
 
-inline SynthParams makePhonk808Params() noexcept
+struct ParamAutomationZipperMetrics
+{
+    double diffRmsVsSignalRmsDb = 0.0;
+    double maxJumpVsSustainRmsDb = 0.0;
+};
+
+namespace detail
+{
+
+inline SynthParams makePhonk808SubAutomationParams() noexcept
 {
     SynthParams p;
     p.wtPosition = 0.12f;
@@ -34,15 +43,6 @@ inline SynthParams makePhonk808Params() noexcept
     p.filtEnvAmt = 0.35f;
     return p;
 }
-
-struct ParamAutomationZipperMetrics
-{
-    double diffRmsVsSignalRmsDb = 0.0;
-    double maxJumpVsSustainRmsDb = 0.0;
-};
-
-namespace detail
-{
 
 inline double rmsOfRange (const std::vector<float>& x, std::size_t i0, std::size_t i1)
 {
@@ -121,7 +121,7 @@ std::vector<float> renderBlockRateSubAutomation (double sampleRate, int numSampl
 {
     VoiceManagerT voices;
     voices.prepare (sampleRate);
-    SynthParams p = makePhonk808Params();
+    SynthParams p = makePhonk808SubAutomationParams();
     p.subLevel = 0.55f;
     voices.setParams (p);
     voices.noteOn (36, 0.96f);
