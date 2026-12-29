@@ -3,7 +3,7 @@
   "sample_rate_hz": 48000.0,
   "block_size": 512,
   "bpm": 120.0,
-  "weakest_area_fixed": "oldest-voice steal micro-fade tail",
+  "weakest_area_fixed": "repitch FIR priming on hat-roll voice restarts",
   "before": {
     "timing": {
       "host_phase_error_samples_max": 0.0,
@@ -15,9 +15,10 @@
       "trigger_click_peak_dbfs": -15.890958786010742,
       "gain_zipper_hf_peak_dbfs": -30.271690368652344,
       "alias_peak_dbfs_relative": -20.063182830810547,
-      "voice_steal_click_peak_dbfs": -4.43697452545166
+      "hat_roll_onset_alias_dbfs_relative": -52.11870193481445,
+      "voice_steal_click_peak_dbfs": -37.13501739501953
     },
-    "cpu_microseconds_per_block_median": 2.0
+    "cpu_microseconds_per_block_median": 3.0
   },
   "after": {
     "timing": {
@@ -27,10 +28,11 @@
       "internal_onset_jitter_ms_max": 0.0
     },
     "audio": {
-      "trigger_click_peak_dbfs": -15.890958786010742,
-      "gain_zipper_hf_peak_dbfs": -30.271690368652344,
-      "alias_peak_dbfs_relative": -20.063182830810547,
-      "voice_steal_click_peak_dbfs": -37.13501739501953
+      "trigger_click_peak_dbfs": -16.211830139160156,
+      "gain_zipper_hf_peak_dbfs": -30.853302001953125,
+      "alias_peak_dbfs_relative": -20.23044776916504,
+      "hat_roll_onset_alias_dbfs_relative": -64.5977783203125,
+      "voice_steal_click_peak_dbfs": -37.66191482543945
     },
     "cpu_microseconds_per_block_median": 2.0
   },

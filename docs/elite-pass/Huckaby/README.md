@@ -64,3 +64,25 @@ Artifacts: `metrics.json`, `metrics_compare.png`, spectrum PNGs, `demo_trap_hat_
 - Voice steal (pass #3): **measured** (continuous DC steal harness; not DAW poly stress).
 - Musicality of factory MIDI banks: **inferred** from pattern rules in `MidiPatternLibrary.cpp`; not human A/B judged.
 - DAW manual testing: **not performed** (offline harness only).
+
+## Pass #4 (stacked on Pass #3 / PR #235)
+
+| Metric | Before (PR #235 head) | After (FIR priming + presets) |
+|--------|------------------------|-------------------------------|
+| Hat-roll onset alias (2× hats, rel dBFS) | −52.1 | **−64.6** (~**12 dB** cleaner) |
+| Trigger attack click (2nd-diff peak) | −15.9 | −16.2 |
+| Steady-state repitch alias (rel dBFS) | −20.1 | −20.2 |
+| Factory MIDI seeds per track (max) | 14 | **16** |
+| CPU median µs/block @ 48 kHz | 2–3 | 3 |
+
+**Weakest area fixed:** repitch FIR **boundary / priming** on fast hat-roll voice restarts (folded spur during the first bar of 16ths).
+
+**Fix:** prime Kaiser FIR history on voice start; clamp filtered history at sample 0; linear filtered reads during attack; smootherstep 4.5 ms envelopes; lower anti-alias threshold **1.008**; four extra curated phonk/trap/underground factory patterns per core track.
+
+`before-pass4` metrics: `bash scripts/huckaby_elite_pass_capture_pass3_before.sh docs/elite-pass/Huckaby`
+
+```bash
+./build/HuckabyPatternEngine/HuckabyPatternEngine_EliteMeasure docs/elite-pass/Huckaby before-pass4
+./build/HuckabyPatternEngine/HuckabyPatternEngine_EliteMeasure docs/elite-pass/Huckaby post-pass4
+python3 scripts/huckaby_elite_pass_plots.py
+```
