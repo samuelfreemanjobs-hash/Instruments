@@ -20,7 +20,8 @@ template <typename DestructiveStageT,
           typename Oversampler2xT,
           typename OsPolicy,
           typename TapeT = dsp::TapeWobble,
-          typename FilterT = dsp::ZdfMultimode>
+          typename FilterT = dsp::ZdfMultimode,
+          bool SmoothResSub = true>
 class BenchVoice final
 {
 public:
@@ -50,6 +51,11 @@ public:
         cutoffSmoother_.prepare (sampleRate);
         driveSmoother_.prepare (sampleRate);
         crushSmoother_.prepare (sampleRate);
+        if constexpr (SmoothResSub)
+        {
+            subSmoother_.prepare (sampleRate);
+            subSmoother_.setTimeMs (18.0f);
+        }
         wtPosSmoother_.setTimeMs (12.0f);
         cutoffSmoother_.setTimeMs (12.0f);
         driveSmoother_.setTimeMs (6.0f);
@@ -106,6 +112,8 @@ public:
         const float velCut = 0.35f + 0.65f * velocity_;
         const float cut0 = std::clamp (params_.filterCutoff * velCut, 0.0f, 1.0f);
         cutoffSmoother_.reset (cut0);
+        if constexpr (SmoothResSub)
+            subSmoother_.reset (params_.subLevel);
         filterL_.snapTo (cut0, params_.filterRes);
         filterR_.snapTo (cut0, params_.filterRes);
         filterL_.resetIntegrators();
@@ -151,6 +159,8 @@ public:
         filterR_.setMode (filtMode);
         wtPosSmoother_.setTarget (p.wtPosition);
         cutoffSmoother_.setTarget (p.filterCutoff);
+        if constexpr (SmoothResSub)
+            subSmoother_.setTarget (p.subLevel);
         driveSmoother_.setTarget (p.drive);
         crushSmoother_.setTarget (p.crush);
     }
@@ -212,7 +222,8 @@ public:
             oscRs *= unisonGain_;
 
             subPhase_ += subPhaseInc_;
-            const float sub = bank_->sampleSineContext (subPhase_, subMorph_) * params_.subLevel * 0.55f;
+            const float subLevel = SmoothResSub ? subSmoother_.process() : params_.subLevel;
+            const float sub = bank_->sampleSineContext (subPhase_, subMorph_) * subLevel * 0.55f;
             oscLs += sub * 0.7071f;
             oscRs += sub * 0.7071f;
 
@@ -380,6 +391,7 @@ private:
     dsp::ParamSmoother cutoffSmoother_{};
     dsp::ParamSmoother driveSmoother_{};
     dsp::ParamSmoother crushSmoother_{};
+    dsp::ParamSmoother subSmoother_{};
     dsp::AdsrEnvelope ampEnv_{};
     dsp::AdsrEnvelope filtEnv_{};
     dsp::AdsrEnvelope pitchEnv_{};

@@ -1,0 +1,12 @@
+# WAVE-9090 elite pass 7 — phonk sub block automation zipper (pass6 macro vs sub smoother)
+automation_block_samples=64 sub_smoother_ms=18
+sub_diff_rms_vs_signal_dB_BEFORE=-27.123056
+sub_diff_rms_vs_signal_dB_AFTER=-28.568223
+sub_max_jump_vs_sustain_dB_BEFORE=-7.684469
+sub_max_jump_vs_sustain_dB_AFTER=-10.917008
+sub_diff_improve_dB=1.445167
+sub_jump_improve_dB=3.232538
+pass7_cpu_method=VoiceManager_16voice_3s_44100Hz_warmup20_iters51_median
+pass6_engine_baseline_us_per_sample=7.314494
+pass7_engine_median_us_per_sample=7.327238
+pass7_engine_delta_vs_pass6_baseline_percent=0.174230

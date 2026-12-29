@@ -1,0 +1,11 @@
+{
+  "pass": 7,
+  "focus": "sub_level_param_smoothing",
+  "sub_diff_rms_vs_signal_dB_before": -27.1231,
+  "sub_diff_rms_vs_signal_dB_after": -28.5682,
+  "sub_diff_improve_dB": 1.44517,
+  "sub_jump_improve_dB": 3.23254,
+  "pass6_engine_baseline_us_per_sample": 7.31449,
+  "pass7_engine_median_us_per_sample": 7.32724,
+  "pass7_engine_delta_vs_pass6_percent": 0.17423
+}
