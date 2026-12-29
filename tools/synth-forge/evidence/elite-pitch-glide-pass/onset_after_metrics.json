@@ -1,0 +1,157 @@
+{
+  "phase": "after_glide_onset_fix",
+  "weakness": "Glide onset alias: harmonic cap from 8th-percentile pitch while onset is sharper.",
+  "measurement": {
+    "onset_window_ms": 35,
+    "note": "fold_db = non-harmonic HF energy / total in onset window vs inst_hz at t=0."
+  },
+  "onset_probe": {
+    "slow_808": {
+      "44100": {
+        "inst_hz_at_onset": 60.45,
+        "fold_db_legacy_percentile_bl": -36.51,
+        "fold_db_fixed_onset_antialias": -36.35,
+        "fold_db_oversampled_reference": -35.97
+      },
+      "48000": {
+        "inst_hz_at_onset": 60.45,
+        "fold_db_legacy_percentile_bl": -36.83,
+        "fold_db_fixed_onset_antialias": -36.65,
+        "fold_db_oversampled_reference": -36.33
+      },
+      "96000": {
+        "inst_hz_at_onset": 60.45,
+        "fold_db_legacy_percentile_bl": -36.43,
+        "fold_db_fixed_onset_antialias": -36.25,
+        "fold_db_oversampled_reference": -36.12
+      },
+      "glide_span_hz_44k": 3.91
+    },
+    "fast_808": {
+      "44100": {
+        "inst_hz_at_onset": 70.34,
+        "fold_db_legacy_percentile_bl": -35.43,
+        "fold_db_fixed_onset_antialias": -36.53,
+        "fold_db_oversampled_reference": -36.47
+      },
+      "48000": {
+        "inst_hz_at_onset": 70.34,
+        "fold_db_legacy_percentile_bl": -35.3,
+        "fold_db_fixed_onset_antialias": -36.41,
+        "fold_db_oversampled_reference": -36.36
+      },
+      "96000": {
+        "inst_hz_at_onset": 70.34,
+        "fold_db_legacy_percentile_bl": -34.91,
+        "fold_db_fixed_onset_antialias": -36.0,
+        "fold_db_oversampled_reference": -35.99
+      },
+      "glide_span_hz_44k": 11.31
+    },
+    "high_memphis": {
+      "44100": {
+        "inst_hz_at_onset": 815.94,
+        "fold_db_legacy_percentile_bl": -13.29,
+        "fold_db_fixed_onset_antialias": -13.29,
+        "fold_db_oversampled_reference": -13.19
+      },
+      "48000": {
+        "inst_hz_at_onset": 815.94,
+        "fold_db_legacy_percentile_bl": -13.23,
+        "fold_db_fixed_onset_antialias": -13.23,
+        "fold_db_oversampled_reference": -13.15
+      },
+      "96000": {
+        "inst_hz_at_onset": 815.94,
+        "fold_db_legacy_percentile_bl": -13.18,
+        "fold_db_fixed_onset_antialias": -13.18,
+        "fold_db_oversampled_reference": -13.15
+      },
+      "glide_span_hz_44k": 48.66
+    }
+  },
+  "cpu_median_44k_fast_808": {
+    "median_ms_legacy": 131.714,
+    "median_ms_fixed": 134.55
+  },
+  "bank_preview_gate": {
+    "categories_tested": 10,
+    "failures": 0,
+    "rows": [
+      {
+        "category": "xd_trap_808",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -7.38,
+        "centroid_hz": 80.0
+      },
+      {
+        "category": "xd_dark_trap_pad",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -4.9,
+        "centroid_hz": 604.6
+      },
+      {
+        "category": "xd_phonk_cowbell",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -1.51,
+        "centroid_hz": 1706.6
+      },
+      {
+        "category": "xd_pluck",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -1.51,
+        "centroid_hz": 819.0
+      },
+      {
+        "category": "phonk_reese",
+        "synth_id": "minilogue_xd",
+        "pass": true,
+        "peak_dbfs": -14.41,
+        "centroid_hz": 1877.4
+      },
+      {
+        "category": "sub_808",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -4.49,
+        "centroid_hz": 141.5
+      },
+      {
+        "category": "dark_trap_pad",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -5.24,
+        "centroid_hz": 431.5
+      },
+      {
+        "category": "phonk_cowbell",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -1.51,
+        "centroid_hz": 4002.9
+      },
+      {
+        "category": "memphis_lead",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -1.88,
+        "centroid_hz": 3959.4
+      },
+      {
+        "category": "fm_pluck",
+        "synth_id": "zenology",
+        "pass": true,
+        "peak_dbfs": -4.84,
+        "centroid_hz": 4223.9
+      }
+    ],
+    "ok": true
+  },
+  "plots": [
+    "glide_onset_spectrum.png"
+  ]
+}

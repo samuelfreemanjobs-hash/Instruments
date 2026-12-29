@@ -141,6 +141,55 @@ def test_pitch_glide_moves_808_early_pitch():
     assert abs(m0["spectral_centroid_hz"] - m1["spectral_centroid_hz"]) > 6.0
 
 
+def test_glide_onset_fold_improves_vs_legacy_cap():
+    from synth_forge.glide_onset_metrics import (
+        glide_onset_fold_db,
+        instantaneous_hz_series,
+        oversampled_reference_render,
+        render_with_legacy_percentile_bl,
+    )
+    from synth_forge.preview_dsp import synthesize_preview
+
+    rate = 44100
+    params = SynthParameters(
+        category="sub_808",
+        pitch_glide=0.58,
+        osc1_wave=0.75,
+        amp_attack=0.004,
+        filter_cutoff=0.88,
+        master_volume=0.85,
+        lfo_depth=0.0,
+        lfo_rate=0.0,
+    )
+    f0 = 55.0
+    duration = 1.0
+    n = int(rate * duration)
+    inst_series = instantaneous_hz_series(params, n, rate, fundamental_hz=f0)
+    inst0 = float(inst_series[0])
+    legacy = render_with_legacy_percentile_bl(params, duration, rate, f0)
+    fixed = synthesize_preview(
+        params, duration, rate, fundamental_hz=f0, apply_pitch_glide=True
+    )
+    fold_legacy = glide_onset_fold_db(
+        legacy, rate, inst_hz_start=inst0, inst_hz_series=inst_series, window_ms=35
+    )
+    fold_fixed = glide_onset_fold_db(
+        fixed, rate, inst_hz_start=inst0, inst_hz_series=inst_series, window_ms=35
+    )
+    ref = oversampled_reference_render(params, duration, rate, f0)
+    fold_ref = glide_onset_fold_db(
+        ref, rate, inst_hz_start=inst0, inst_hz_series=inst_series, window_ms=35
+    )
+    assert fold_legacy - fold_fixed > 0.5
+    assert fold_fixed <= fold_ref + 2.5
+    from synth_forge.preview_dsp import _pitch_ratio_series, pitch_glide_probe_metrics
+
+    span = pitch_glide_probe_metrics(
+        f0 * _pitch_ratio_series(int(rate * 0.8), rate, 0.58, "sub_808"), rate
+    )["pitch_glide_span_hz"]
+    assert span > 5.0
+
+
 def test_phonk_cowbell_alias_energy_bounded():
     from scipy.fft import rfft
 

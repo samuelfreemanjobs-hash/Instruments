@@ -5,6 +5,7 @@ from __future__ import annotations
 import math
 
 import numpy as np
+from scipy.ndimage import maximum_filter1d
 from scipy.signal import lfilter
 
 from synth_forge.models import SynthParameters
@@ -99,15 +100,15 @@ def pitch_glide_probe_metrics(
     }
 
 
-def bandlimited_wave(phase: np.ndarray, morph: float, f0: float, rate: int) -> np.ndarray:
-    """Sine (0) → saw (0.5) → square (1) via additive series capped below Nyquist."""
+def _bandlimited_wave_segment(phase: np.ndarray, morph: float, f0: float, rate: int) -> np.ndarray:
     morph = max(0.0, min(1.0, morph))
     out = np.sin(phase).astype(np.float64)
     nyq = rate * 0.5
-    max_h = max(1, int(nyq / max(f0, 20.0)) - 1)
-    max_h = min(max_h, 96)
+    harm_cap = max(1, int(nyq / max(f0, 20.0)) - 1)
+    morph_cpu = 96 if morph < 0.4 else 128
+    max_h = harm_cap if harm_cap <= morph_cpu else min(harm_cap, morph_cpu)
     if morph <= 0.05:
-        return out.astype(np.float32)
+        return out
 
     ks = np.arange(2, max_h + 1, dtype=np.float64)
     saw = out + np.sum(np.sin(ks[:, None] * phase[None, :]) / ks[:, None], axis=0)
@@ -123,8 +124,109 @@ def bandlimited_wave(phase: np.ndarray, morph: float, f0: float, rate: int) -> n
     else:
         t = (morph - 0.5) * 2.0
         mixed = (1.0 - t) * saw + t * sq
+    return mixed
+
+
+def bandlimited_wave(phase: np.ndarray, morph: float, f0: float, rate: int) -> np.ndarray:
+    """Sine (0) → saw (0.5) → square (1) via additive series capped below Nyquist."""
+    mixed = _bandlimited_wave_segment(phase, morph, f0, rate)
     peak = np.max(np.abs(mixed)) + 1e-9
     return (mixed / peak).astype(np.float32)
+
+
+def bandlimited_wave_time_varying(
+    phase: np.ndarray,
+    morph: float,
+    inst_hz: np.ndarray,
+    rate: int,
+    *,
+    block: int = 128,
+) -> np.ndarray:
+    """Band-limited osc with harmonic cap from peak instantaneous pitch per block."""
+    n = len(phase)
+    if n == 0:
+        return np.array([], dtype=np.float32)
+    inst = inst_hz.astype(np.float64)
+    if len(inst) != n:
+        raise ValueError("inst_hz length must match phase")
+    out = np.empty(n, dtype=np.float64)
+    step = max(16, int(block))
+    look = max(step // 2, 8)
+    for i in range(0, n, step):
+        j = min(n, i + step)
+        i0 = max(0, i - look)
+        j0 = min(n, j + look)
+        f_peak = float(np.max(inst[i0:j0]))
+        seg = _bandlimited_wave_segment(phase[i:j], morph, max(f_peak, 20.0), rate)
+        out[i:j] = seg
+    peak = np.max(np.abs(out)) + 1e-9
+    return (out / peak).astype(np.float32)
+
+
+def _inst_hz_lookahead_cap(inst_hz: np.ndarray, rate: int, *, glide: float) -> np.ndarray:
+    """Peak-tracking cap so glide onsets are not band-limited at settled (lower) pitch."""
+    if glide <= 0.02:
+        return inst_hz
+    win = max(64, int(0.012 * rate))
+    return maximum_filter1d(inst_hz.astype(np.float64), size=win, mode="nearest")
+
+
+def _render_oscillator_mix(
+    params: SynthParameters,
+    n: int,
+    rate: int,
+    *,
+    fundamental_hz: float,
+    pitch_glide: float,
+    pitch_ratio: np.ndarray,
+) -> np.ndarray:
+    f0 = fundamental_hz
+    cat = params.category.lower()
+    inst = f0 * pitch_ratio
+    inst_bl = _inst_hz_lookahead_cap(inst, rate, glide=pitch_glide)
+    phase = _integrated_phase(f0, pitch_ratio, rate)
+    phase2 = _integrated_phase(f0 * (1.0 + params.detune * 0.06), pitch_ratio, rate)
+    inst2 = f0 * (1.0 + params.detune * 0.06) * pitch_ratio
+    inst2_bl = _inst_hz_lookahead_cap(inst2, rate, glide=pitch_glide)
+    morph1 = params.osc1_wave
+    morph2 = min(1.0, params.osc2_wave * 1.1)
+    use_onset_morph_taper = pitch_glide > 0.02 and morph1 > 0.5 and any(
+        k in cat for k in ("808", "sub", "trap_808", "xd_trap")
+    )
+    if use_onset_morph_taper:
+        onset_n = min(n, max(128, int(0.048 * rate)))
+        morph_on1 = min(morph1, 0.26 + morph1 * 0.30)
+        morph_on2 = min(morph2, 0.26 + morph2 * 0.30)
+        o1_on = bandlimited_wave_time_varying(
+            phase[:onset_n], morph_on1, inst_bl[:onset_n], rate, block=128
+        )
+        o1_body = bandlimited_wave_time_varying(
+            phase[onset_n:], morph1, inst_bl[onset_n:], rate, block=128
+        )
+        o1 = np.concatenate([o1_on, o1_body])
+        o2_on = bandlimited_wave_time_varying(
+            phase2[:onset_n], morph_on2, inst2_bl[:onset_n], rate, block=128
+        )
+        o2_body = bandlimited_wave_time_varying(
+            phase2[onset_n:], morph2, inst2_bl[onset_n:], rate, block=128
+        )
+        o2 = np.concatenate([o2_on, o2_body])
+        xfade = max(16, int(0.0025 * rate))
+        if xfade < onset_n and (len(o1) - onset_n) >= xfade:
+            ramp = np.linspace(1.0, 0.0, xfade, dtype=np.float32)
+            o1[onset_n - xfade : onset_n] *= ramp
+            o1[onset_n : onset_n + xfade] *= 1.0 - ramp
+            o2[onset_n - xfade : onset_n] *= ramp
+            o2[onset_n : onset_n + xfade] *= 1.0 - ramp
+    else:
+        o1 = bandlimited_wave_time_varying(phase, morph1, inst_bl, rate, block=128)
+        o2 = bandlimited_wave_time_varying(phase2, morph2, inst2_bl, rate, block=128)
+    mix = (o1 + o2 * params.osc2_wave) * 0.5
+    if any(k in cat for k in ("808", "sub", "trap_808")):
+        sub_phase = _integrated_phase(f0 * 0.5, pitch_ratio, rate)
+        sub = np.sin(sub_phase).astype(np.float32)
+        mix = mix * 0.55 + sub * 0.45
+    return mix.astype(np.float32)
 
 
 def _lfo_hz(rate_norm: float) -> float:
@@ -276,20 +378,9 @@ def synthesize_preview(
     f0 = fundamental_hz
     glide = params.pitch_glide if apply_pitch_glide else 0.0
     pitch_ratio = _pitch_ratio_series(n, rate, glide, params.category)
-    inst_hz = f0 * pitch_ratio
-    phase = _integrated_phase(f0, pitch_ratio, rate)
-    phase2 = _integrated_phase(f0 * (1.0 + params.detune * 0.06), pitch_ratio, rate)
-    f0_bl = float(np.percentile(inst_hz, 8))
-    inst_hz2 = f0 * (1.0 + params.detune * 0.06) * pitch_ratio
-    f0_bl2 = float(np.percentile(inst_hz2, 8))
-    osc1 = bandlimited_wave(phase, params.osc1_wave, max(f0_bl, 20.0), rate)
-    osc2 = bandlimited_wave(phase2, min(1.0, params.osc2_wave * 1.1), max(f0_bl2, 20.0), rate)
-    mix = (osc1 + osc2 * params.osc2_wave) * 0.5
-    cat = params.category.lower()
-    if any(k in cat for k in ("808", "sub", "trap_808")):
-        sub_phase = _integrated_phase(f0 * 0.5, pitch_ratio, rate)
-        sub = np.sin(sub_phase).astype(np.float32)
-        mix = mix * 0.55 + sub * 0.45
+    mix = _render_oscillator_mix(
+        params, n, rate, fundamental_hz=f0, pitch_glide=glide, pitch_ratio=pitch_ratio
+    )
 
     env = adsr_envelope(
         n,
