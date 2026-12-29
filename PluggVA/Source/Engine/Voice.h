@@ -47,6 +47,7 @@ public:
         filtEnv_.setSampleRate (sampleRate);
         cutoffSmoothCoeff_ = 1.0f - std::exp (-1.0f / (0.018f * static_cast<float> (sampleRate_)));
         macroSmoothCoeff_ = 1.0f - std::exp (-1.0f / (0.040f * static_cast<float> (sampleRate_)));
+        updateStealSampleCounts();
     }
 
     void reset() noexcept
@@ -67,8 +68,10 @@ public:
         macroCutoffState_ = 0.68f;
         macroResState_ = 0.22f;
         macroDriveState_ = 0.15f;
-        stealCrossfadeSamples_ = 0;
-        stealAmpRampSamples_ = kAntiClickSamplesSteal;
+        stealCrossfadeRemaining_ = 0;
+        inStealHygiene_ = false;
+        stealAmpRampProgress_ = 0;
+        stealStartSample_ = 0.0f;
         lastMonoOut_ = 0.0f;
     }
 
@@ -105,7 +108,10 @@ public:
             }
             else
             {
-                stealCrossfadeSamples_ = kStealCrossfadeSamples;
+                stealStartSample_ = lastMonoOut_;
+                stealCrossfadeRemaining_ = stealCrossfadeSamplesTotal_;
+                stealAmpRampProgress_ = 0;
+                inStealHygiene_ = params_.smoothFilterCutoff;
                 for (auto& o : osc1Stack_)
                     o.reset();
                 osc2_.reset();
@@ -117,7 +123,8 @@ public:
         }
         else
         {
-            stealCrossfadeSamples_ = 0;
+            stealCrossfadeRemaining_ = 0;
+            inStealHygiene_ = false;
         }
 
         if (legacyDriveResetOnStart_)
@@ -134,10 +141,8 @@ public:
             filtEnvCvState_ = 0.0f;
         }
 
-        antiClickSamples_ = 0;
-        stealAmpRampSamples_ = 0;
-        if (! pass5VoiceStealPath_ && wasActive && params_.smoothFilterCutoff)
-            stealAmpRampSamples_ = 0;
+        if (! wasActive)
+            antiClickSamples_ = 0;
 
         ampEnv_.noteOn();
         filtEnv_.noteOn();
@@ -270,26 +275,33 @@ public:
         float amp = ampEnv_.process() * velocity_;
         if (params_.smoothFilterCutoff)
         {
-            if (stealAmpRampSamples_ < kAntiClickSamplesSteal && stealCrossfadeSamples_ > 0)
+            if (inStealHygiene_)
             {
-                amp *= static_cast<float> (stealAmpRampSamples_) / static_cast<float> (kAntiClickSamplesSteal);
-                ++stealAmpRampSamples_;
+                if (stealAmpRampProgress_ < stealAmpRampSamplesTotal_)
+                {
+                    amp *= static_cast<float> (stealAmpRampProgress_) / static_cast<float> (stealAmpRampSamplesTotal_);
+                    ++stealAmpRampProgress_;
+                }
+                else
+                {
+                    inStealHygiene_ = false;
+                }
             }
-            else if (antiClickSamples_ < kAntiClickSamples)
+            else if (antiClickSamples_ < antiClickSamplesTotal_)
             {
-                amp *= static_cast<float> (antiClickSamples_) / static_cast<float> (kAntiClickSamples);
+                amp *= static_cast<float> (antiClickSamples_) / static_cast<float> (antiClickSamplesTotal_);
                 ++antiClickSamples_;
             }
         }
 
         sample *= amp;
 
-        if (stealCrossfadeSamples_ > 0)
+        if (stealCrossfadeRemaining_ > 0 && stealCrossfadeSamplesTotal_ > 0)
         {
-            const float t = 1.0f - static_cast<float> (stealCrossfadeSamples_) / static_cast<float> (kStealCrossfadeSamples);
+            const float t = 1.0f - static_cast<float> (stealCrossfadeRemaining_) / static_cast<float> (stealCrossfadeSamplesTotal_);
             const float fadeOut = 1.0f - t;
-            sample = lastMonoOut_ * fadeOut + sample * t;
-            --stealCrossfadeSamples_;
+            sample = stealStartSample_ * fadeOut + sample * t;
+            --stealCrossfadeRemaining_;
         }
 
         lastMonoOut_ = sample;
@@ -343,6 +355,20 @@ private:
         currentFreq_ += (targetFreq_ - currentFreq_) * std::min (1.0f, coef);
     }
 
+    void updateStealSampleCounts() noexcept
+    {
+        const auto msToSamples = [this] (float ms) noexcept {
+            return std::max (1, static_cast<int> (std::lround (ms * 0.001f * sampleRate_)));
+        };
+        antiClickSamplesTotal_ = msToSamples (kAntiClickMs);
+        stealAmpRampSamplesTotal_ = msToSamples (kStealAmpRampMs);
+        stealCrossfadeSamplesTotal_ = msToSamples (kStealCrossfadeMs);
+    }
+
+    static constexpr float kAntiClickMs = 2.54f;
+    static constexpr float kStealAmpRampMs = 7.26f;
+    static constexpr float kStealCrossfadeMs = 5.44f;
+
     double sampleRate_ = 44100.0;
     SynthParams params_{};
     bool active_ = false;
@@ -370,12 +396,14 @@ private:
     bool legacyDriveResetOnStart_ = false;
     bool pass4UnisonOscPath_ = false;
     bool pass5VoiceStealPath_ = false;
-    static constexpr int kAntiClickSamples = 112;
-    static constexpr int kAntiClickSamplesSteal = 320;
-    static constexpr int kStealCrossfadeSamples = 240;
-    int antiClickSamples_ = kAntiClickSamples;
-    int stealAmpRampSamples_ = kAntiClickSamplesSteal;
-    int stealCrossfadeSamples_ = 0;
+    int antiClickSamplesTotal_ = 112;
+    int stealAmpRampSamplesTotal_ = 320;
+    int stealCrossfadeSamplesTotal_ = 240;
+    int antiClickSamples_ = 0;
+    int stealAmpRampProgress_ = 0;
+    int stealCrossfadeRemaining_ = 0;
+    bool inStealHygiene_ = false;
+    float stealStartSample_ = 0.0f;
     float lastMonoOut_ = 0.0f;
 };
 
