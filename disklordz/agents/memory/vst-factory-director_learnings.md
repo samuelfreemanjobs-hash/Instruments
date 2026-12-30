@@ -171,3 +171,13 @@ Factory, plugin (APC/DPCS), design-system and JUCE work. Format and rules: [MEMO
 - **evidence:** PR #130 repo_health.sh local run; git status clean only after checkout
 - **confidence:** executed
 - **status:** active
+
+### L-0018 · Wave9090 mip bank must be heap-backed
+- **date:** 2026-12-12
+- **area:** wave9090
+- **when:** elite pass 114-wave bank
+- **lesson:** 114 waves x 11 mips is about 10MB; on-stack WavetableBank overflows thread stack.
+- **do:** Allocate mip and legacy tables with unique_ptr in WavetableBank constructor
+- **evidence:** Segfault before heap fix
+- **confidence:** executed
+- **status:** active
