@@ -1,3 +1,4 @@
+#include "DrumVoice.h"
 #include "EliteMeasureCommon.h"
 #include "MidiPatternLibrary.h"
 
@@ -31,7 +32,11 @@ struct Metrics final
     double triggerClickPeakDbfs { -120.0 };
     double gainZipperHFPeakDbfs { -120.0 };
     double aliasPeakDbfs { -120.0 };
+    double hatRollOnsetAliasDbfs { -120.0 };
     double voiceStealClickPeakDbfs { -120.0 };
+    double attackPeakDbfsAt1msHost44100 { -120.0 };
+    double attackPeakDbfsAt1msHost48000 { -120.0 };
+    double attackPeakDbfsAt1msHost96000 { -120.0 };
     double cpuMicrosPerBlockMedian { 0.0 };
     int patternFactoryTracksSeeded { 0 };
 };
@@ -367,6 +372,132 @@ void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
     m.aliasPeakDbfs = linearToDbfs(aliasMag / juce::jmax(fundMag, 1.0e-9f));
 }
 
+double measureAttackPeakAt1ms(double hostHz, double fileHz) noexcept
+{
+    auto sample = huckaby::measure::makeRepitchAliasProbe(fileHz, 7000.0f, 20500.0f, 0.9f);
+    huckaby::DrumVoice voice;
+    voice.setHostSampleRate(hostHz);
+    voice.trigger(std::move(sample), 1.0f);
+
+    const int total = juce::jmax(8, static_cast<int>(std::llround(hostHz * 0.005)));
+    const int oneMs = juce::jmax(1, static_cast<int>(std::llround(hostHz * 0.001)));
+
+    juce::AudioBuffer<float> out(1, total);
+    out.clear();
+    voice.renderNextBlock(out, 0, total, hostHz);
+
+    float peak = 0.0f;
+    for (int i = 0; i < juce::jmin(oneMs, total); ++i)
+        peak = juce::jmax(peak, std::abs(out.getSample(0, i)));
+
+    return static_cast<double>(linearToDbfs(peak));
+}
+
+void measureHostRateOnsetPeaks(Metrics& m) noexcept
+{
+    m.attackPeakDbfsAt1msHost44100 = measureAttackPeakAt1ms(44100.0, 48000.0);
+    m.attackPeakDbfsAt1msHost48000 = measureAttackPeakAt1ms(48000.0, 48000.0);
+    m.attackPeakDbfsAt1msHost96000 = measureAttackPeakAt1ms(96000.0, 48000.0);
+}
+
+void measureHatRollOnsetAlias(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
+{
+    setParamNormalized(processor, "internal_transport", 1.0f);
+    setParamNormalized(processor, "internal_play", 1.0f);
+    setParamNormalized(processor, "master_gain_db", 1.0f);
+    if (auto* bpmP = processor.getApvts().getParameter("internal_bpm"))
+        bpmP->setValueNotifyingHost(bpmP->convertTo0to1(140.0f));
+
+    processor.resetTransportCounters();
+    processor.prepareToPlay(kSampleRate, kBlockSize);
+    processor.setPatternBits(0, 0xffffu);
+
+    constexpr double kFileRate = 96000.0;
+    constexpr float kSourceFundHz = 7000.0f;
+    constexpr float kSourceHfHz = 20500.0f;
+    processor.assignSampleForTest(
+        0, 0, huckaby::measure::makeRepitchAliasProbe(kFileRate, kSourceFundHz, kSourceHfHz, 0.9f));
+
+    const int fftOrder = 12;
+    const int fftSize = 1 << fftOrder;
+    juce::dsp::FFT fft(fftOrder);
+    std::vector<float> timeDomain(static_cast<size_t>(fftSize * 2), 0.0f);
+    std::vector<float> accum(static_cast<size_t>(fftSize), 0.0f);
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+    juce::MidiBuffer midi;
+
+    for (int block = 0; block < 256; ++block)
+    {
+        buffer.clear();
+        processor.processBlock(buffer, midi);
+
+        if (block >= 12 && block < 48)
+        {
+            for (int i = 0; i < fftSize && i < kBlockSize; ++i)
+                accum[static_cast<size_t>(i)] += std::abs(buffer.getSample(0, i));
+        }
+    }
+
+    for (int i = 0; i < fftSize; ++i)
+        timeDomain[static_cast<size_t>(i)] = accum[static_cast<size_t>(i)];
+
+    fft.performFrequencyOnlyForwardTransform(timeDomain.data());
+
+    const double outputFundHz = static_cast<double>(kSourceFundHz) * (kFileRate / kSampleRate);
+    const double repitch = kFileRate / kSampleRate;
+    const double foldbackHz = kSampleRate - repitch * static_cast<double>(kSourceHfHz);
+    const int fundBin = static_cast<int>(std::round(outputFundHz * static_cast<double>(fftSize) / kSampleRate));
+    const int aliasBin = static_cast<int>(std::round(foldbackHz * static_cast<double>(fftSize) / kSampleRate));
+
+    float fundMag = 0.0f;
+    float aliasMag = 0.0f;
+    for (int b = 0; b < fftSize / 2; ++b)
+    {
+        const float mag = timeDomain[static_cast<size_t>(b)];
+        if (std::abs(b - fundBin) <= 2)
+            fundMag = juce::jmax(fundMag, mag);
+        if (std::abs(b - aliasBin) <= 2)
+            aliasMag = juce::jmax(aliasMag, mag);
+    }
+
+    m.hatRollOnsetAliasDbfs = linearToDbfs(aliasMag / juce::jmax(fundMag, 1.0e-9f));
+}
+
+juce::AudioBuffer<float> renderVoiceOnsetBuffer(double hostHz, double fileHz, double seconds = 0.25)
+{
+    auto sample = huckaby::measure::makeRepitchAliasProbe(fileHz, 7000.0f, 20500.0f, 0.9f);
+    huckaby::DrumVoice voice;
+    voice.setHostSampleRate(hostHz);
+    voice.trigger(std::move(sample), 1.0f);
+
+    const int n = juce::jmax(64, static_cast<int>(std::llround(hostHz * seconds)));
+    juce::AudioBuffer<float> out(1, n);
+    out.clear();
+    voice.renderNextBlock(out, 0, n, hostHz);
+    return out;
+}
+
+void writeMonoWav(const juce::File& wavFile, double sampleRate, const juce::AudioBuffer<float>& mono)
+{
+    wavFile.getParentDirectory().createDirectory();
+    if (wavFile.existsAsFile())
+        wavFile.deleteFile();
+
+    std::unique_ptr<juce::FileOutputStream> stream(wavFile.createOutputStream());
+    if (stream == nullptr)
+        return;
+
+    juce::WavAudioFormat format;
+    std::unique_ptr<juce::AudioFormatWriter> writer(
+        format.createWriterFor(stream.get(), sampleRate, 1, 16, {}, 0));
+    if (writer == nullptr)
+        return;
+
+    stream.release();
+    writer->writeFromFloatArrays(mono.getArrayOfReadPointers(), 1, mono.getNumSamples());
+}
+
 float normalizePeak(juce::AudioBuffer<float>& mono, float ceilingLinear)
 {
     float peak = 0.0f;
@@ -501,7 +632,7 @@ void renderTrapHatDemoWav(const juce::File& wavFile)
 
 int factoryMidiSeedsPerTrackMax() noexcept
 {
-    return huckaby::kFactoryPatternSeedsPerTrack + 2;
+    return huckaby::kFactoryPatternSeedsPerTrack + huckaby::kFactoryCuratedGenrePatternsPerTrack;
 }
 
 void writeJson(const juce::File& file, const char* phase, const Metrics& m)
@@ -523,17 +654,29 @@ void writeJson(const juce::File& file, const char* phase, const Metrics& m)
     audio->setProperty("trigger_click_peak_dbfs", m.triggerClickPeakDbfs);
     audio->setProperty("gain_zipper_hf_peak_dbfs", m.gainZipperHFPeakDbfs);
     audio->setProperty("alias_peak_dbfs_relative", m.aliasPeakDbfs);
+    audio->setProperty("hat_roll_onset_alias_dbfs_relative", m.hatRollOnsetAliasDbfs);
     audio->setProperty("voice_steal_click_peak_dbfs", m.voiceStealClickPeakDbfs);
+    audio->setProperty("attack_peak_dbfs_at_1ms_host_44100", m.attackPeakDbfsAt1msHost44100);
+    audio->setProperty("attack_peak_dbfs_at_1ms_host_48000", m.attackPeakDbfsAt1msHost48000);
+    audio->setProperty("attack_peak_dbfs_at_1ms_host_96000", m.attackPeakDbfsAt1msHost96000);
     root->setProperty("audio", audio.get());
 
     root->setProperty("cpu_microseconds_per_block_median", m.cpuMicrosPerBlockMedian);
-    root->setProperty("pattern_factory_midis_per_track_max", factoryMidiSeedsPerTrackMax());
-    if (juce::String(phase) == "post-pass3")
+    int factoryMidiMax = factoryMidiSeedsPerTrackMax();
+    if (juce::String(phase) == "before-pass4")
+        factoryMidiMax = huckaby::kFactoryPatternSeedsPerTrack + 2;
+    root->setProperty("pattern_factory_midis_per_track_max", factoryMidiMax);
+    if (juce::String(phase) == "post-pass4")
+        root->setProperty("weakest_area_fixed", "trap/phonk factory MIDI depth (voice matches PR #235)");
+    else if (juce::String(phase) == "post-pass3")
         root->setProperty("weakest_area_fixed", "oldest-voice steal micro-fade tail");
     else if (juce::String(phase) == "post" || juce::String(phase) == "post-pass2")
         root->setProperty("weakest_area_fixed", "Kaiser FIR pre-decimation repitch + de-click voice");
     if (juce::String(phase) == "before-pass2")
         root->setProperty("baseline_reference", "cursor/huckaby-elite-pass-sound-0e6c (PR #181) linear voice");
+    if (juce::String(phase) == "before-pass4")
+        root->setProperty("baseline_reference",
+                          "cursor/huckaby-elite-pass-3-voice-steal-43a3 (PR #235) pass #3 head");
     if (juce::String(phase) == "before-pass3")
         root->setProperty("baseline_reference", "cursor/huckaby-elite-pass-2-sound-86aa (PR #217) hard voice steal");
 
@@ -580,6 +723,11 @@ int main(int argc, char** argv)
     }
     {
         huckaby::HuckabyAudioProcessor processor;
+        measureHatRollOnsetAlias(processor, metrics);
+    }
+    measureHostRateOnsetPeaks(metrics);
+    {
+        huckaby::HuckabyAudioProcessor processor;
         measureVoiceStealClick(processor, metrics);
     }
 
@@ -587,8 +735,32 @@ int main(int argc, char** argv)
     const auto jsonPath = outDir.getChildFile(juce::String("metrics_") + phase + ".json");
     writeJson(jsonPath, phase, metrics);
 
-    if (juce::String(phase) == "post-pass3")
+    if (juce::String(phase) == "post-pass4")
+    {
+        renderTrapHatDemoWav(outDir.getChildFile("demo_trap_hat_roll_after.wav"));
+
+        const float ceiling = juce::Decibels::decibelsToGain(-0.5f);
+        struct HostDemo
+        {
+            double hz;
+            const char* name;
+        };
+        const HostDemo demos[] = {
+            { 44100.0, "demo_onset_host44100.wav" },
+            { 48000.0, "demo_onset_host48000.wav" },
+            { 96000.0, "demo_onset_host96000.wav" },
+        };
+        for (const auto& d : demos)
+        {
+            auto buf = renderVoiceOnsetBuffer(d.hz, 48000.0);
+            normalizePeak(buf, ceiling);
+            writeMonoWav(outDir.getChildFile(d.name), d.hz, buf);
+        }
+    }
+    else if (juce::String(phase) == "post-pass3")
         renderTrapHatDemoWav(outDir.getChildFile("demo_voice_steal_after.wav"));
+    else if (juce::String(phase) == "before-pass4")
+        renderTrapHatDemoWav(outDir.getChildFile("demo_trap_hat_roll_before.wav"));
     else if (juce::String(phase) == "post" || juce::String(phase) == "post-pass2")
         renderTrapHatDemoWav(outDir.getChildFile("demo_trap_hat_roll_after.wav"));
   else if (juce::String(phase) == "before-pass3")
@@ -600,6 +772,7 @@ int main(int argc, char** argv)
     std::cout << "trigger_click_peak_dbfs=" << metrics.triggerClickPeakDbfs << '\n';
     std::cout << "gain_zipper_hf_peak_dbfs=" << metrics.gainZipperHFPeakDbfs << '\n';
     std::cout << "alias_peak_dbfs_relative=" << metrics.aliasPeakDbfs << '\n';
+    std::cout << "hat_roll_onset_alias_dbfs_relative=" << metrics.hatRollOnsetAliasDbfs << '\n';
     std::cout << "voice_steal_click_peak_dbfs=" << metrics.voiceStealClickPeakDbfs << '\n';
     std::cout << "cpu_us_per_block_median=" << metrics.cpuMicrosPerBlockMedian << '\n';
     std::cout << "wrote " << jsonPath.getFullPathName() << '\n';
@@ -607,7 +780,11 @@ int main(int argc, char** argv)
     bool pass = metrics.hostPhaseErrorMsMax < 0.05 && metrics.internalOnsetJitterMsMax < 0.05;
 
     const juce::String phaseStr(phase);
-    if (phaseStr == "post-pass3")
+    if (phaseStr == "post-pass4")
+    {
+        pass = pass && metrics.voiceStealClickPeakDbfs <= -35.0 && metrics.aliasPeakDbfs <= -18.0;
+    }
+    else if (phaseStr == "post-pass3")
     {
         pass = pass && metrics.voiceStealClickPeakDbfs <= -35.0 && metrics.aliasPeakDbfs <= -18.0;
     }

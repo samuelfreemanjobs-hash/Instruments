@@ -99,6 +99,7 @@ def metrics_bar(before: dict, after: dict, out_path: Path) -> None:
         "onset jitter (ms)",
         "trigger click (dBFS)",
         "alias (rel dBFS)",
+        "hat-roll onset alias",
         "zipper HF (dBFS)",
         "voice steal (dBFS)",
     ]
@@ -107,6 +108,7 @@ def metrics_bar(before: dict, after: dict, out_path: Path) -> None:
         before["timing"]["internal_onset_jitter_ms_max"],
         before["audio"]["trigger_click_peak_dbfs"],
         before["audio"]["alias_peak_dbfs_relative"],
+        before["audio"].get("hat_roll_onset_alias_dbfs_relative", -120.0),
         before["audio"]["gain_zipper_hf_peak_dbfs"],
         before["audio"].get("voice_steal_click_peak_dbfs", -120.0),
     ]
@@ -115,6 +117,7 @@ def metrics_bar(before: dict, after: dict, out_path: Path) -> None:
         after["timing"]["internal_onset_jitter_ms_max"],
         after["audio"]["trigger_click_peak_dbfs"],
         after["audio"]["alias_peak_dbfs_relative"],
+        after["audio"].get("hat_roll_onset_alias_dbfs_relative", -120.0),
         after["audio"]["gain_zipper_hf_peak_dbfs"],
         after["audio"].get("voice_steal_click_peak_dbfs", -120.0),
     ]
@@ -186,8 +189,12 @@ def main() -> int:
     out_dir = repo / "docs" / "elite-pass" / "Huckaby"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    before_path = out_dir / "metrics_before-pass3.json"
-    after_path = out_dir / "metrics_post-pass3.json"
+    before_path = out_dir / "metrics_before-pass4.json"
+    after_path = out_dir / "metrics_post-pass4.json"
+    if not before_path.exists():
+        before_path = out_dir / "metrics_before-pass3.json"
+    if not after_path.exists():
+        after_path = out_dir / "metrics_post-pass3.json"
     if not before_path.exists():
         before_path = out_dir / "metrics_before-pass2.json"
     if not after_path.exists():
@@ -228,7 +235,19 @@ def main() -> int:
 
     demo_steal_after = out_dir / "demo_voice_steal_after.wav"
     demo_steal_before = out_dir / "demo_voice_steal_before.wav"
-    if demo_steal_after.exists() and demo_steal_before.exists():
+    pass4_before = out_dir / "metrics_before-pass4.json"
+    use_hat_roll_evidence = pass4_before.exists() and demo_hat.exists() and demo_before.exists()
+
+    if use_hat_roll_evidence:
+        spectrum_pair_png(
+            demo_before,
+            demo_hat,
+            out_dir / "spectrum_before_hat_roll.png",
+            out_dir / "spectrum_after_hat_roll.png",
+            before_title="Trap hat roll (before, PR #235 pass #3 FIR onset)",
+            after_title="Trap hat roll (after, pass #4 FIR priming)",
+        )
+    elif demo_steal_after.exists() and demo_steal_before.exists():
         spectrum_pair_png(
             demo_steal_before,
             demo_steal_after,

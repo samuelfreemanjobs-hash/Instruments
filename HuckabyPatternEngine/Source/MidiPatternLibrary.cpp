@@ -73,6 +73,13 @@ void seedTrapPhonkFactoryPresets(const juce::File& folder, int trackIndex)
             writeNamed("phonk_808_two_step.mid", phonk808, 16);
             uint64_t drift = (1ull << 0) | (1ull << 3) | (1ull << 6) | (1ull << 9) | (1ull << 12) | (1ull << 15);
             writeNamed("phonk_808_drift.mid", drift, 16);
+            uint64_t memphis = (1ull << 0) | (1ull << 7) | (1ull << 8) | (1ull << 15);
+            vel[7] = 0.68f;
+            writeNamed("phonk_memphis_skip.mid", memphis, 16);
+            uint64_t ghost = (1ull << 0) | (1ull << 4) | (1ull << 8) | (1ull << 12);
+            vel[4] = 0.55f;
+            vel[12] = 0.58f;
+            writeNamed("phonk_808_ghost_notes.mid", ghost, 16);
             break;
         }
         case 1: {
@@ -87,6 +94,16 @@ void seedTrapPhonkFactoryPresets(const juce::File& folder, int trackIndex)
             writeNamed("trap_hat_roll.mid", trapHats, 16);
             uint64_t tripletFill = (1ull << 0) | (1ull << 2) | (1ull << 3) | (1ull << 5) | (1ull << 6) | (1ull << 8);
             writeNamed("trap_hat_triplet.mid", tripletFill, 16);
+            uint64_t drill32 = 0;
+            for (int s = 0; s < 16; ++s)
+                if ((s % 2) == 0 || (s % 7) == 3)
+                    drill32 |= (1ull << s);
+            vel.fill(0.62f);
+            writeNamed("drill_hat_32nds.mid", drill32, 16);
+            uint64_t offbeat = (1ull << 2) | (1ull << 6) | (1ull << 10) | (1ull << 14);
+            vel[2] = 0.9f;
+            vel[6] = 0.75f;
+            writeNamed("phonk_hat_offbeat.mid", offbeat, 16);
             break;
         }
         case 2: {
@@ -94,11 +111,25 @@ void seedTrapPhonkFactoryPresets(const juce::File& folder, int trackIndex)
             vel[4] = 0.92f;
             vel[12] = 0.85f;
             writeNamed("trap_snare_backbeat.mid", snare, 16);
+            uint64_t clapStack = (1ull << 4) | (1ull << 5) | (1ull << 12) | (1ull << 13);
+            vel[5] = 0.7f;
+            vel[13] = 0.65f;
+            writeNamed("trap_clap_stack.mid", clapStack, 16);
+            uint64_t rim = (1ull << 2) | (1ull << 4) | (1ull << 11) | (1ull << 12);
+            vel[2] = 0.5f;
+            vel[11] = 0.48f;
+            writeNamed("underground_rim_ghost.mid", rim, 16);
             break;
         }
         case 3: {
             uint64_t perc = (1ull << 7) | (1ull << 11) | (1ull << 14);
             writeNamed("underground_perc_stabs.mid", perc, 16);
+            uint64_t tomb = (1ull << 3) | (1ull << 7) | (1ull << 9) | (1ull << 15);
+            writeNamed("phonk_tomb_fill.mid", tomb, 16);
+            uint64_t fx = (1ull << 0) | (1ull << 8) | (1ull << 10) | (1ull << 14);
+            vel[0] = 0.8f;
+            vel[10] = 0.72f;
+            writeNamed("trap_fx_rise_hits.mid", fx, 16);
             break;
         }
         default:
