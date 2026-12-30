@@ -82,5 +82,9 @@ void Wave9090AudioProcessorEditor::resized()
 
 Wave9090AudioProcessorEditor::~Wave9090AudioProcessorEditor()
 {
+    // Detach async UI callbacks before child controls are destroyed (pluginval GUI stress).
+    presetBox_.onChange = nullptr;
+    sliderAttachments_.clear();
+    circuitAttachment_.reset();
     setLookAndFeel (nullptr);
 }

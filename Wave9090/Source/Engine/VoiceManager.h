@@ -69,7 +69,7 @@ private:
     Voice* findFreeVoice() noexcept
     {
         for (auto& v : voices_)
-            if (! v.isActive())
+            if (! v.isRendering())
                 return &v;
         return nullptr;
     }
@@ -80,7 +80,7 @@ private:
         float quietest = 1.0e9f;
         for (auto& v : voices_)
         {
-            if (! v.isActive())
+            if (! v.isRendering())
                 return &v;
             const float level = v.ampLevel();
             if (level < quietest)

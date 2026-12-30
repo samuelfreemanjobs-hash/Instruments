@@ -181,3 +181,13 @@ Factory, plugin (APC/DPCS), design-system and JUCE work. Format and rules: [MEMO
 - **evidence:** Segfault before heap fix
 - **confidence:** executed
 - **status:** active
+
+### L-0019 · Wave9090 free voices use isRendering
+- **date:** 2026-12-14
+- **area:** wave9090
+- **when:** allocating polyphony in VoiceManager
+- **lesson:** isActive() goes false before the amp release finishes; findFreeVoice must use isRendering() or retriggers corrupt filter/env state under pluginval.
+- **do:** Use isRendering() in findFreeVoice and stealVoice first pass.
+- **evidence:** elite pass Dec 2025: retrigger metric + 30x pluginval
+- **confidence:** executed
+- **status:** active

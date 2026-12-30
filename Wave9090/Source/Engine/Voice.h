@@ -41,7 +41,7 @@ public:
         driveSmoother_.prepare (sampleRate);
         crushSmoother_.prepare (sampleRate);
         wtPosSmoother_.setTimeMs (12.0f);
-        cutoffSmoother_.setTimeMs (8.0f);
+        cutoffSmoother_.setTimeMs (12.0f);
         driveSmoother_.setTimeMs (6.0f);
         crushSmoother_.setTimeMs (6.0f);
     }
@@ -90,16 +90,21 @@ public:
         scanPhase_ = 0.0;
 
         applyParams (p);
+        filter_.reset();
+        noiseLp_.reset();
         destruct_.reset();
         destructOs_.reset();
         destructOs2_.reset();
-        fadeInTotal_ = static_cast<int> (sampleRate_ * 0.004);
+        fadeInTotal_ = static_cast<int> (sampleRate_ * 0.0055);
         fadeInSamples_ = fadeInTotal_;
         ampEnv_.noteOn();
         filtEnv_.noteOn();
         pitchEnv_.noteOn();
         active_ = true;
         controlCountdown_ = 0;
+        refreshControlRateState();
+        rebuildMorphForFreq (currentFreq_, params_.wtPosition);
+        controlCountdown_ = kControlInterval - 1;
     }
 
     void stop (bool allowTail) noexcept
@@ -130,7 +135,7 @@ public:
 
     void renderBlock (float* outL, float* outR, int numSamples) noexcept
     {
-        if (! isRendering())
+        if (! isRendering() || bank_ == nullptr)
             return;
 
         const float velAmp = 0.18f + 0.82f * std::pow (velocity_, 0.75f);
