@@ -735,6 +735,32 @@ double stealBurstMaxJumpDbAtSr (double sampleRate, bool legacySteal, bool pass5V
     return worst;
 }
 
+double stealFadeEndWindowJumpDbAtSr (double sampleRate, bool pass5VoiceSteal, const pluggva::SynthParams& params)
+{
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (sampleRate, 512);
+    engine.setLegacyStealForMeasurement (false);
+    engine.setPass5VoiceStealForMeasurement (pass5VoiceSteal);
+    engine.setParams (params);
+
+    constexpr int kChunk = 1536;
+    const std::size_t rampEnd = static_cast<std::size_t> (std::lround (7.26e-3 * sampleRate));
+    const std::size_t win0 = rampEnd > 24 ? rampEnd - 24 : 0;
+    const std::size_t win1 = rampEnd + static_cast<std::size_t> (std::lround (2.5e-3 * sampleRate));
+
+    double worst = 0.0;
+    for (int i = 0; i < 20; ++i)
+    {
+        engine.noteOn (36 + (i % 24), 0.95f);
+        std::vector<float> mono (static_cast<std::size_t> (kChunk), 0.0f);
+        std::vector<float> r (static_cast<std::size_t> (kChunk), 0.0f);
+        engine.render (mono.data(), r.data(), kChunk);
+        if (i >= 15)
+            worst = std::max (worst, maxSampleJumpDbInRange (mono, win0, win1));
+    }
+    return worst;
+}
+
 double stealHandoffWindowJumpDbAtSr (double sampleRate, bool pass5VoiceSteal, const pluggva::SynthParams& params)
 {
     pluggva::engine::SynthEngine engine;
@@ -744,7 +770,7 @@ double stealHandoffWindowJumpDbAtSr (double sampleRate, bool pass5VoiceSteal, co
     engine.setParams (params);
 
     constexpr int kChunk = 1536;
-    const std::size_t xfadeEnd = static_cast<std::size_t> (std::lround (5.44e-3 * sampleRate));
+    const std::size_t xfadeEnd = static_cast<std::size_t> (std::lround (7.26e-3 * sampleRate));
     const std::size_t win0 = xfadeEnd > 20 ? xfadeEnd - 20 : 0;
     const std::size_t win1 = xfadeEnd + static_cast<std::size_t> (std::lround (4.0e-3 * sampleRate));
 
@@ -1309,12 +1335,42 @@ int main (int argc, char** argv)
         const double stealHfClickPass5 = voiceStealBurstHfClickPower (true, stress);
         const double stealHfClickPass6 = voiceStealBurstHfClickPower (false, stress);
         const double stealHfClickDeltaDb = 10.0 * std::log10 ((stealHfClickPass5 + 1e-18) / (stealHfClickPass6 + 1e-18));
+        const double stealJumpPass5_48 = stealBurstMaxJumpDbAtSr (48000.0, false, true, stress);
+        const double stealJumpPass5_96 = stealBurstMaxJumpDbAtSr (96000.0, false, true, stress);
         const double stealJumpPass6_48 = stealBurstMaxJumpDbAtSr (48000.0, false, false, stress);
         const double stealJumpPass6_96 = stealBurstMaxJumpDbAtSr (96000.0, false, false, stress);
+        const double stealHfClickPass5_48 = voiceStealBurstHfClickPowerAtSr (48000.0, true, stress);
+        const double stealHfClickPass5_96 = voiceStealBurstHfClickPowerAtSr (96000.0, true, stress);
         const double stealHfClickPass6_48 = voiceStealBurstHfClickPowerAtSr (48000.0, false, stress);
         const double stealHfClickPass6_96 = voiceStealBurstHfClickPowerAtSr (96000.0, false, stress);
+        const double stealFadeEndPass5 = stealFadeEndWindowJumpDbAtSr (kSr, true, stress);
+        const double stealFadeEndPass6 = stealFadeEndWindowJumpDbAtSr (kSr, false, stress);
+        const double stealFadeEndPass5_48 = stealFadeEndWindowJumpDbAtSr (48000.0, true, stress);
+        const double stealFadeEndPass6_48 = stealFadeEndWindowJumpDbAtSr (48000.0, false, stress);
+        const double stealFadeEndPass5_96 = stealFadeEndWindowJumpDbAtSr (96000.0, true, stress);
+        const double stealFadeEndPass6_96 = stealFadeEndWindowJumpDbAtSr (96000.0, false, stress);
         const double stealHandoffPass6_48 = stealHandoffWindowJumpDbAtSr (48000.0, false, stress);
         const double stealHandoffPass6_96 = stealHandoffWindowJumpDbAtSr (96000.0, false, stress);
+
+        auto pass6BeatsPass5AtSr = [] (double maxJump5, double maxJump6, double hf5, double hf6, double fade5, double fade6) noexcept {
+            constexpr double kJumpMarginDb = 0.35;
+            constexpr double kFadeMarginDb = 0.35;
+            constexpr double kHfRatioMax = 1.03;
+            if (maxJump6 > maxJump5 - kJumpMarginDb)
+                return false;
+            if (fade6 > fade5 - kFadeMarginDb)
+                return false;
+            if (hf6 > hf5 * kHfRatioMax)
+                return false;
+            return true;
+        };
+        const bool pass6BeatsPass5_44k = pass6BeatsPass5AtSr (stealJumpPass5, stealJumpPass6, stealHfClickPass5, stealHfClickPass6,
+                                                              stealFadeEndPass5, stealFadeEndPass6);
+        const bool pass6BeatsPass5_48k = pass6BeatsPass5AtSr (stealJumpPass5_48, stealJumpPass6_48, stealHfClickPass5_48,
+                                                              stealHfClickPass6_48, stealFadeEndPass5_48, stealFadeEndPass6_48);
+        const bool pass6BeatsPass5_96k = pass6BeatsPass5AtSr (stealJumpPass5_96, stealJumpPass6_96, stealHfClickPass5_96,
+                                                              stealHfClickPass6_96, stealFadeEndPass5_96, stealFadeEndPass6_96);
+        const bool pass6ClearlyBeatsPass5Stack = pass6BeatsPass5_44k && pass6BeatsPass5_48k && pass6BeatsPass5_96k;
         const double cpuUsPass5Steal = cpuMicrosecondsPerSampleStealBurstMedianAtSr (kSr, stress, true, 16, 2.5);
         const double cpuUsPass6Steal = cpuMicrosecondsPerSampleStealBurstMedianAtSr (kSr, stress, false, 16, 2.5);
         const double pass6CpuRatioVsPass5Steal = cpuUsPass6Steal / std::max (cpuUsPass5Steal, 1.0e-6);
@@ -1471,6 +1527,20 @@ int main (int argc, char** argv)
                << "  \"voice_steal_hf_click_power_pass6_96k\": " << stealHfClickPass6_96 << ",\n"
                << "  \"voice_steal_handoff_jump_db_pass6_48k\": " << stealHandoffPass6_48 << ",\n"
                << "  \"voice_steal_handoff_jump_db_pass6_96k\": " << stealHandoffPass6_96 << ",\n"
+               << "  \"voice_steal_max_jump_db_pass5_48k\": " << stealJumpPass5_48 << ",\n"
+               << "  \"voice_steal_max_jump_db_pass5_96k\": " << stealJumpPass5_96 << ",\n"
+               << "  \"voice_steal_hf_click_power_pass5_48k\": " << stealHfClickPass5_48 << ",\n"
+               << "  \"voice_steal_hf_click_power_pass5_96k\": " << stealHfClickPass5_96 << ",\n"
+               << "  \"voice_steal_fade_end_jump_db_pass5\": " << stealFadeEndPass5 << ",\n"
+               << "  \"voice_steal_fade_end_jump_db_pass6\": " << stealFadeEndPass6 << ",\n"
+               << "  \"voice_steal_fade_end_jump_db_pass5_48k\": " << stealFadeEndPass5_48 << ",\n"
+               << "  \"voice_steal_fade_end_jump_db_pass6_48k\": " << stealFadeEndPass6_48 << ",\n"
+               << "  \"voice_steal_fade_end_jump_db_pass5_96k\": " << stealFadeEndPass5_96 << ",\n"
+               << "  \"voice_steal_fade_end_jump_db_pass6_96k\": " << stealFadeEndPass6_96 << ",\n"
+               << "  \"pass6_clearly_beats_pass5_pr234_stack\": " << (pass6ClearlyBeatsPass5Stack ? "true" : "false") << ",\n"
+               << "  \"pass6_beats_pass5_at_44k\": " << (pass6BeatsPass5_44k ? "true" : "false") << ",\n"
+               << "  \"pass6_beats_pass5_at_48k\": " << (pass6BeatsPass5_48k ? "true" : "false") << ",\n"
+               << "  \"pass6_beats_pass5_at_96k\": " << (pass6BeatsPass5_96k ? "true" : "false") << ",\n"
                << "  \"unison_stress_note\": " << kUnisonStressNote << ",\n"
                << "  \"unison_hf_alias_ratio_db_pass4\": " << unisonAliasPass4 << ",\n"
                << "  \"unison_hf_alias_ratio_db_elite\": " << unisonAliasElite << ",\n"

@@ -45,12 +45,25 @@ juce_generate_juce_header (PluggVA)
 
 add_executable (PluggVATests
     Tests/DSP/OscillatorTests.cpp
+    Tests/DSP/VoiceStealTests.cpp
     Source/Presets/FactoryPresets.cpp
     Source/Presets/ActiveAgentSeeds.cpp
 )
 
 target_include_directories (PluggVATests PRIVATE Source)
 target_compile_features (PluggVATests PRIVATE cxx_std_20)
+target_link_libraries (PluggVATests
+    PRIVATE
+        juce::juce_dsp
+        juce::juce_audio_basics
+    PUBLIC
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
+target_compile_definitions (PluggVATests PRIVATE
+    JUCE_MODAL_LOOPS_PERMITTED=1
+    JUCE_USE_CURL=0
+    JUCE_WEB_BROWSER=0)
 
 add_test (NAME PluggVAOscillator COMMAND PluggVATests)
 
@@ -70,7 +83,10 @@ target_link_libraries (PluggVAEliteMeasurements
         juce::juce_recommended_warning_flags
         juce::juce_recommended_lto_flags
 )
-target_compile_definitions (PluggVAEliteMeasurements PRIVATE JUCE_MODAL_LOOPS_PERMITTED=1)
+target_compile_definitions (PluggVAEliteMeasurements PRIVATE
+    JUCE_MODAL_LOOPS_PERMITTED=1
+    JUCE_USE_CURL=0
+    JUCE_WEB_BROWSER=0)
 
 add_test (NAME PluggVAEliteMeasurements COMMAND PluggVAEliteMeasurements
     ${CMAKE_CURRENT_SOURCE_DIR}/Docs/elite-pass)

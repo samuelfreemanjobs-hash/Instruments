@@ -143,6 +143,8 @@ public:
 
         if (! wasActive)
             antiClickSamples_ = 0;
+        else if (p.smoothFilterCutoff)
+            antiClickSamples_ = antiClickSamplesTotal_;
 
         ampEnv_.noteOn();
         filtEnv_.noteOn();
@@ -367,7 +369,7 @@ private:
 
     static constexpr float kAntiClickMs = 2.54f;
     static constexpr float kStealAmpRampMs = 7.26f;
-    static constexpr float kStealCrossfadeMs = 5.44f;
+    static constexpr float kStealCrossfadeMs = 7.26f;
 
     double sampleRate_ = 44100.0;
     SynthParams params_{};

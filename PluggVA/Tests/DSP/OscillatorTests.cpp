@@ -214,5 +214,9 @@ int main()
     if (! testLowUnisonHarmonicBrightness())
         return EXIT_FAILURE;
 
+    extern int runVoiceStealTests();
+    if (runVoiceStealTests() != EXIT_SUCCESS)
+        return EXIT_FAILURE;
+
     return EXIT_SUCCESS;
 }
