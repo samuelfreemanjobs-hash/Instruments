@@ -108,7 +108,8 @@ jobs:
               ChordEngine_VoicingContractTests \
               ChordEngine_VoicingMetrics \
               ChordEngine_HostMidiTests \
-              ChordEngine_PreviewSynthMetrics
+              ChordEngine_PreviewSynthMetrics \
+              ChordEngine_PreviewSynthRetargetContractTests
 
       - name: Unit tests
         run: |

@@ -1,0 +1,48 @@
+--- sample_rate_block ---
+sample_rate=44100 buffer=512
+alias_peak_dbfs_midi84=-75.896
+alias_peak_dbfs_midi72=-69.606
+note_on_click_dbfs_midi60=-41.994
+note_off_click_dbfs_midi60=-22.052
+note_on_transient_excess_dbfs_midi60=-120.000
+note_off_transient_excess_dbfs_midi60=-120.000
+output_peak_dbfs_1voice=-21.567
+output_peak_dbfs_chord=-11.896
+output_peak_dbfs_8voice=-10.031
+hf_energy_ratio_db_trap_chord=-15.527
+hf_energy_ratio_db_midi84=-6.954
+chord_step_switch_click_dbfs=-16.829
+chord_step_switch_click_dbfs_hard=-13.061
+cpu_percent_8_voice=0.0000
+--- sample_rate_block ---
+sample_rate=48000 buffer=512
+alias_peak_dbfs_midi84=-74.547
+alias_peak_dbfs_midi72=-69.211
+note_on_click_dbfs_midi60=-42.037
+note_off_click_dbfs_midi60=-21.985
+note_on_transient_excess_dbfs_midi60=-120.000
+note_off_transient_excess_dbfs_midi60=-120.000
+output_peak_dbfs_1voice=-21.559
+output_peak_dbfs_chord=-12.014
+output_peak_dbfs_8voice=-10.026
+hf_energy_ratio_db_trap_chord=-15.526
+hf_energy_ratio_db_midi84=-6.835
+chord_step_switch_click_dbfs=-16.478
+chord_step_switch_click_dbfs_hard=-13.068
+cpu_percent_8_voice=1.6166
+--- sample_rate_block ---
+sample_rate=96000 buffer=512
+alias_peak_dbfs_midi84=-69.211
+alias_peak_dbfs_midi72=-68.051
+note_on_click_dbfs_midi60=-42.497
+note_off_click_dbfs_midi60=-20.809
+note_on_transient_excess_dbfs_midi60=-120.000
+note_off_transient_excess_dbfs_midi60=3.300
+output_peak_dbfs_1voice=-21.310
+output_peak_dbfs_chord=-11.787
+output_peak_dbfs_8voice=-9.639
+hf_energy_ratio_db_trap_chord=-14.292
+hf_energy_ratio_db_midi84=-6.197
+chord_step_switch_click_dbfs=-15.440
+chord_step_switch_click_dbfs_hard=-13.970
+cpu_percent_8_voice=0.0000
