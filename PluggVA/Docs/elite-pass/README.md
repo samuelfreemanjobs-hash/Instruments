@@ -9,18 +9,20 @@ python3 scripts/pluggva/plot_elite_pass_spectra.py
 ctest --test-dir build -R PluggVAElitePassVerify --output-on-failure
 ```
 
-## Focus (latest: continuous improvement pass #5)
+## Focus (latest: continuous improvement pass #6)
 
-**High-note unison / supersaw aliasing** — passes #1–#4 hardened drive OS, filter tracking, and macro hygiene; the remaining gap on PR #224 was **detuned five-voice saw stacks** folding non-harmonic energy. Pass #5 keeps PR #224 behavior via `PolyBlepOscillator::pass4Process` / `setPass4UnisonOscForMeasurement`. Production uses **pitch-aware band-limited saw** (rising-saw polarity matched to polyBLEP; Fourier partials up to `min(floor(0.45·sr/f₀), 96)` via harmonic recurrence) blended in via smoothstep on phase increment plus unison bias. **Square, pulse, and triangle** still use **2× boxcar-averaged polyBLEP** when the blend is active (not additive band-limiting). No output lowpass and no Hz hard gate.
+**Voice steal click hygiene** — passes #1–#5 hardened drive OS, filter tracking, macro slew, and unison aliasing; the remaining gap on the stack top was **smart voice stealing** measuring *worse* than always-steal-voice-0 (pass #5 elite 11.3 dB max jump vs legacy 10.2 dB). Pass #6 keeps priority-based stealing but adds a **sample-rate-scaled output crossfade** (5.44 ms) from a **frozen `stealStartSample_`**, **coherent DSP reset** on steal, and a **single continuous amp ramp** (7.26 ms) that does **not** fall through to the normal 2.54 ms anti-click ramp. Production uses pass #6; `setPass5VoiceStealForMeasurement` reproduces pass #5 for honest A/B.
 
-Automated gate: `PluggVATests` sweeps MIDI 24–96 for RMS flatness (E4 / crossfade band vs pass #4) and low-unison brightness vs pass #4.
-
-Primary metric: `pass5_primary_improvement_delta_db` = `osc_only_alias_floor_delta_db` (10·log₁₀ harmonic/alias energy, unison-aware bins, MIDI 93 five-voice saw isolation). Full-chain lead stress: `unison_hf_alias_delta_db` with harmonic-brightness matching. CPU at 48 kHz: `cpu_us_per_sample_16v_pass4_osc_48k` vs `cpu_us_per_sample_16v_pass5_osc_48k`. Earlier pass metrics remain for regression.
+Primary metric: `pass6_primary_improvement_delta_db` = `voice_steal_max_jump_db_pass5` − `voice_steal_max_jump_db_pass6` (max adjacent-sample jump during saturated 16-voice steal bursts; higher is better). HF click band power: `voice_steal_hf_click_delta_db`. CPU at 48 kHz steal stress: `cpu_us_per_sample_16v_pass5_steal_burst` vs `cpu_us_per_sample_16v_pass6_steal_burst`. Earlier pass metrics remain for regression.
 
 ## Artifacts
 
 | File | Description |
 |------|-------------|
-| `measurements.json` | Summary + pass #5 unison + 48 kHz CPU + filter tracking |
-| `spectrum_unison_lead_before_after.png` | Supersaw FFT + delta panel |
-| `demo_*_unison_lead_*.wav` | −0.5 dBFS peak lead demos |
+| `measurements.json` | Summary + pass #6 steal + retained pass #5 unison / filter / drive |
+| `spectrum_voice_steal_before_after.png` | Steal-burst FFT + delta panel |
+| `demo_*_voice_steal_*.wav` | −0.5 dBFS peak steal-burst demos |
+
+# Pass #5 (stack parent)
+
+**High-note unison / supersaw aliasing** — band-limited saw + unison bias; see `pass5_primary_improvement_delta_db` and `spectrum_unison_lead_before_after.png`.

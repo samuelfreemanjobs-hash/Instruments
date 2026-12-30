@@ -47,6 +47,12 @@ public:
             v.setPass4UnisonOscPath (enabled);
     }
 
+    void setPass5VoiceStealForMeasurement (bool pass5Path) noexcept
+    {
+        for (auto& v : voices_)
+            v.setPass5VoiceStealPath (pass5Path);
+    }
+
     void noteOn (int note, float velocity) noexcept
     {
         Voice* v = findFreeVoice();
