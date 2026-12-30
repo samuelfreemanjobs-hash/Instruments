@@ -1,0 +1,8 @@
+{
+  "phase": "before_review_rework",
+  "issues": [
+    "808 morph taper + erroneous crossfade caused ~48 ms amplitude dip",
+    "fold claims at 55 Hz 808 used softer attack, not harmonic alias"
+  ],
+  "baseline_for_comparison": "legacy_percentile_bl (8th-pct cap, full morph, glide on)"
+}

@@ -115,6 +115,93 @@ def test_onset_declick_reduces_fast_attack_click():
     assert dec_rms < raw_rms * 0.9
 
 
+def test_pitch_glide_moves_808_early_pitch():
+    from synth_forge.preview_dsp import _pitch_ratio_series, pitch_glide_probe_metrics
+
+    rate = 44100
+    f0 = 55.0
+    n = int(rate * 0.85)
+    flat = SynthParameters(
+        category="sub_808",
+        pitch_glide=0.48,
+        amp_attack=0.01,
+        filter_cutoff=0.25,
+        master_volume=0.85,
+        lfo_depth=0.0,
+    )
+    ignored = render_samples(flat, duration=0.85, apply_pitch_glide=False)
+    active = render_samples(flat, duration=0.85, apply_pitch_glide=True)
+    ratio = _pitch_ratio_series(n, rate, flat.pitch_glide, flat.category)
+    span = pitch_glide_probe_metrics(f0 * ratio, rate)["pitch_glide_span_hz"]
+    assert span > 6.0
+    from synth_forge.audio_engine import measure_audio
+
+    m0 = measure_audio(ignored[: n // 2], rate=rate, clamp_peak=False)
+    m1 = measure_audio(active[: n // 2], rate=rate, clamp_peak=False)
+    assert abs(m0["spectral_centroid_hz"] - m1["spectral_centroid_hz"]) > 6.0
+
+
+def test_glide_portamento_no_splice_amplitude_dip():
+    from synth_forge.glide_onset_metrics import glide_splice_neighbor_rms_ratio
+    from synth_forge.preview_dsp import synthesize_preview
+
+    rate = 44100
+    params = SynthParameters(
+        category="sub_808",
+        pitch_glide=0.62,
+        osc1_wave=0.92,
+        amp_attack=0.003,
+        amp_sustain=0.9,
+        filter_cutoff=0.9,
+        master_volume=0.84,
+        lfo_depth=0.0,
+        lfo_rate=0.0,
+    )
+    for f0 in (55.0, 280.0):
+        samples = synthesize_preview(
+            params, 0.25, rate, fundamental_hz=f0, apply_pitch_glide=True
+        )
+        ratio = glide_splice_neighbor_rms_ratio(samples, rate, center_ms=50.0)
+        assert ratio >= 0.55, f"splice dip at f0={f0}: neighbor ratio {ratio}"
+
+
+def test_high_pitch_glide_lookahead_reduces_onset_fold():
+    from synth_forge.glide_onset_metrics import (
+        glide_onset_fold_db,
+        instantaneous_hz_series,
+        render_with_legacy_percentile_bl,
+    )
+    from synth_forge.preview_dsp import synthesize_preview
+
+    rate = 44100
+    params = SynthParameters(
+        category="sub_808",
+        pitch_glide=0.62,
+        osc1_wave=0.92,
+        amp_attack=0.003,
+        filter_cutoff=0.92,
+        master_volume=0.84,
+        lfo_depth=0.0,
+        lfo_rate=0.0,
+    )
+    f0 = 280.0
+    duration = 1.0
+    n = int(rate * duration)
+    inst_series = instantaneous_hz_series(params, n, rate, fundamental_hz=f0)
+    inst0 = float(inst_series[0])
+    legacy = render_with_legacy_percentile_bl(params, duration, rate, f0)
+    fixed = synthesize_preview(
+        params, duration, rate, fundamental_hz=f0, apply_pitch_glide=True
+    )
+    fold_legacy = glide_onset_fold_db(
+        legacy, rate, inst_hz_start=inst0, inst_hz_series=inst_series, window_ms=35
+    )
+    fold_fixed = glide_onset_fold_db(
+        fixed, rate, inst_hz_start=inst0, inst_hz_series=inst_series, window_ms=35
+    )
+    assert fold_fixed < fold_legacy
+
+
 def test_phonk_cowbell_alias_energy_bounded():
     from scipy.fft import rfft
 
