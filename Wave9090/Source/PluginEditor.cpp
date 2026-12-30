@@ -86,5 +86,8 @@ Wave9090AudioProcessorEditor::~Wave9090AudioProcessorEditor()
     presetBox_.onChange = nullptr;
     sliderAttachments_.clear();
     circuitAttachment_.reset();
+    sliders_.clear();
+    labels_.clear();
+    removeAllChildren();
     setLookAndFeel (nullptr);
 }

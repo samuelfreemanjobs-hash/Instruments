@@ -62,5 +62,5 @@ add_executable (Wave9090EliteMeasurements
     Source/Presets/ActiveAgentSeeds.cpp
     Source/DSP/WavetableBank.cpp
 )
-target_include_directories (Wave9090EliteMeasurements PRIVATE Source)
+target_include_directories (Wave9090EliteMeasurements PRIVATE Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
 target_compile_features (Wave9090EliteMeasurements PRIVATE cxx_std_20)
