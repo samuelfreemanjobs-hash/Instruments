@@ -48,8 +48,8 @@ double stealWithinAttackFadeEndJumpDb (bool pass5Path) noexcept
     for (int v = 0; v < 16; ++v)
         engine.noteOn (60 + v, 0.95f);
 
-    constexpr int kPreSteal = static_cast<int> (std::lround (0.0025 * kSr));
-    constexpr int kPostSteal = static_cast<int> (std::lround (0.02 * kSr));
+    constexpr int kPreSteal = 110;  // ~2.5 ms @ 44.1 kHz
+    constexpr int kPostSteal = 882; // ~20 ms @ 44.1 kHz
     std::vector<float> l (static_cast<std::size_t> (kPreSteal + kPostSteal), 0.0f);
     std::vector<float> r (l.size(), 0.0f);
     engine.render (l.data(), r.data(), kPreSteal);
