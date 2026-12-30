@@ -65,24 +65,26 @@ Artifacts: `metrics.json`, `metrics_compare.png`, spectrum PNGs, `demo_trap_hat_
 - Musicality of factory MIDI banks: **inferred** from pattern rules in `MidiPatternLibrary.cpp`; not human A/B judged.
 - DAW manual testing: **not performed** (offline harness only).
 
-## Pass #4 (stacked on Pass #3 / PR #235)
+## Pass #4 (stacked on Pass #3 / PR #235) — presets + regression guard
 
-| Metric | Before (PR #235 head) | After (FIR priming + presets) |
-|--------|------------------------|-------------------------------|
-| Hat-roll onset alias (2× hats, rel dBFS) | −52.1 | **−64.6** (~**12 dB** cleaner) |
-| Trigger attack click (2nd-diff peak) | −15.9 | −16.2 |
-| Steady-state repitch alias (rel dBFS) | −20.1 | −20.2 |
+PR #251 originally shipped broken voice changes (FIR ring priming, 4.5 ms attack, invalid rectified hat-roll FFT). Those are **reverted**; playback matches PR **#235** again. This pass keeps **four extra curated phonk/trap/underground factory MIDIs per core track** and adds **onset fidelity** tests (first 5 ms vs PR #235 goldens at mismatched rates).
+
+| Metric | PR #235 (`before-pass4`) | PR #251 (fixed head) |
+|--------|--------------------------|----------------------|
+| Onset max abs error vs PR #235 goldens (6 host/file pairs) | 0 | 0 |
+| Attack peak @ 1 ms (48 kHz file, host 44.1 / 48 / 96 kHz) | −67.5 / −0.72 / −0.72 dBFS | unchanged (matches #235; broken pass #4 was ~15 dB quieter at 1 ms on 48 kHz host) |
+| Steady-state repitch alias (rel dBFS, 96 k→48 k probe) | −20.1 | −20.1 |
+| Hat-roll alias (same probe + pattern, rel dBFS) | −10.3 | −10.3 (no extra DSP fix; denser pattern vs single hit) |
+| Trigger click (dBFS) | −15.9 | −15.9 |
+| Voice steal click (dBFS) | −37.1 | −37.1 |
+| CPU median µs/block @ 48 kHz | 3 | 5 |
 | Factory MIDI seeds per track (max) | 14 | **16** |
-| CPU median µs/block @ 48 kHz | 2–3 | 3 |
 
-**Weakest area fixed:** repitch FIR **boundary / priming** on fast hat-roll voice restarts (folded spur during the first bar of 16ths).
-
-**Fix:** prime Kaiser FIR history on voice start; clamp filtered history at sample 0; linear filtered reads during attack; smootherstep 4.5 ms envelopes; lower anti-alias threshold **1.008**; four extra curated phonk/trap/underground factory patterns per core track.
-
-`before-pass4` metrics: `bash scripts/huckaby_elite_pass_capture_pass3_before.sh docs/elite-pass/Huckaby`
+`HuckabyPatternEngine_OnsetFidelity` compares the first **5 ms** of mismatched-rate hits to `Tests/golden/onset/onset_pr235_*.wav` (generated from PR #235 voice).
 
 ```bash
-./build/HuckabyPatternEngine/HuckabyPatternEngine_EliteMeasure docs/elite-pass/Huckaby before-pass4
+cmake --build build -j --target HuckabyPatternEngine_EliteMeasure HuckabyPatternEngine_OnsetFidelity
 ./build/HuckabyPatternEngine/HuckabyPatternEngine_EliteMeasure docs/elite-pass/Huckaby post-pass4
+./build/HuckabyPatternEngine/HuckabyPatternEngine_OnsetFidelity
 python3 scripts/huckaby_elite_pass_plots.py
 ```

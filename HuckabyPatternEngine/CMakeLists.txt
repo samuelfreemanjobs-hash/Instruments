@@ -128,3 +128,27 @@ target_include_directories(HuckabyPatternEngine_VoiceStealMidBlock
 add_dependencies(HuckabyPatternEngine_VoiceStealMidBlock HuckabyPatternEngine)
 
 add_test(NAME HuckabyPatternEngine_VoiceStealMidBlock COMMAND HuckabyPatternEngine_VoiceStealMidBlock)
+
+add_executable(HuckabyPatternEngine_OnsetFidelity
+    Tests/OnsetFidelityTest.cpp
+)
+
+target_link_libraries(HuckabyPatternEngine_OnsetFidelity
+    PRIVATE
+        HuckabyPatternEngine
+        juce::juce_audio_formats
+        juce::juce_gui_basics
+)
+
+target_include_directories(HuckabyPatternEngine_OnsetFidelity
+    PRIVATE
+        Source
+        Tests
+        "${CMAKE_CURRENT_BINARY_DIR}/HuckabyPatternEngine_artefacts/JuceLibraryCode"
+)
+
+add_dependencies(HuckabyPatternEngine_OnsetFidelity HuckabyPatternEngine)
+
+add_test(NAME HuckabyPatternEngine_OnsetFidelity COMMAND HuckabyPatternEngine_OnsetFidelity)
+set_tests_properties(HuckabyPatternEngine_OnsetFidelity PROPERTIES
+    WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")

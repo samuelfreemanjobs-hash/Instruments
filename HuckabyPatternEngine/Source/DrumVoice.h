@@ -19,8 +19,8 @@ public:
         if (sampleRate > 0.0)
         {
             hostSampleRate = sampleRate;
-            attackSampleCount = juce::jlimit(8, 512, static_cast<int>(sampleRate * 0.0045));
-            releaseSampleCount = juce::jlimit(4, 160, static_cast<int>(sampleRate * 0.001));
+            attackSampleCount = juce::jlimit(8, 256, static_cast<int>(sampleRate * 0.002));
+            releaseSampleCount = juce::jlimit(4, 128, static_cast<int>(sampleRate * 0.00075));
             stealFadeSampleCount = juce::jlimit(32, 192, static_cast<int>(sampleRate * 0.003));
         }
     }
@@ -124,22 +124,15 @@ public:
                 float out = 0.0f;
                 if (mainAlive && mainBuffer != nullptr && currentIntPos < bufferLength - 1)
                 {
-                    const int chIdx = juce::jmin(ch, mainBuffer->getNumChannels() - 1);
-                    const float* channelData = mainBuffer->getReadPointer(chIdx);
-                    const bool inAttack = attackSamplesRemaining > 0;
-                    float interpolated = 0.0f;
-                    if (usePreAntiAlias)
-                    {
-                        interpolated = inAttack
-                                           ? linearFilteredAt(chIdx, currentIntPos, alpha)
-                                           : catmullRomFilteredAt(chIdx, currentIntPos, alpha);
-                    }
-                    else
-                    {
-                        interpolated = inAttack
-                                           ? linearAt(channelData, bufferLength, currentIntPos, alpha)
-                                           : catmullRomAt(channelData, bufferLength, currentIntPos, alpha);
-                    }
+                    const float interpolated =
+                        usePreAntiAlias
+                            ? catmullRomFilteredAt(juce::jmin(ch, mainBuffer->getNumChannels() - 1),
+                                                   currentIntPos,
+                                                   alpha)
+                            : catmullRomAt(mainBuffer->getReadPointer(juce::jmin(ch, mainBuffer->getNumChannels() - 1)),
+                                           bufferLength,
+                                           currentIntPos,
+                                           alpha);
                     const float env = attackGainForSample() * releaseGainForPosition(currentIntPos, bufferLength);
                     out = interpolated * velocityGain * env * stealEnv;
                 }
@@ -189,34 +182,12 @@ private:
         if (isPlaying && hostSampleRate > 0.0 && activeSample->sampleRate > 0.0)
         {
             repitchFactor = activeSample->sampleRate / hostSampleRate;
-            usePreAntiAlias = repitchFactor > 1.008;
+            usePreAntiAlias = repitchFactor > 1.02;
             if (usePreAntiAlias)
             {
                 const double cutoffHz = (hostSampleRate * 0.5) / repitchFactor;
                 designKaiserLowpass(firTaps, activeSample->sampleRate, cutoffHz, 14.0);
-                primeAntiAliasHistory(*activeSample);
             }
-        }
-    }
-
-    void primeAntiAliasHistory(const SampleData& sample) noexcept
-    {
-        const int channels = juce::jmin(2, sample.buffer.getNumChannels());
-        const int length = sample.lengthInSamples;
-        const int primeThrough = juce::jmin(length - 1, kFirLen + 2);
-
-        for (int idx = 0; idx <= primeThrough; ++idx)
-        {
-            for (int ch = 0; ch < channels; ++ch)
-            {
-                const float* data = sample.buffer.getReadPointer(ch);
-                const float in = readClamped(data, length, idx);
-                const float filtered = processFirSample(ch, in);
-                const auto ringIndex = static_cast<size_t>(idx & (kFilterRingSize - 1));
-                filteredRing[static_cast<size_t>(ch) * kFilterRingSize + ringIndex] = filtered;
-            }
-
-            lastFilteredSourceIndex = idx;
         }
     }
 
@@ -310,19 +281,8 @@ private:
 
     float filteredAt(int channel, int sourceIndex) const noexcept
     {
-        if (sourceIndex < 0)
-            return filteredAt(channel, 0);
-
         const auto ringIndex = static_cast<size_t>(sourceIndex & (kFilterRingSize - 1));
         return filteredRing[static_cast<size_t>(channel) * kFilterRingSize + ringIndex];
-    }
-
-    float linearFilteredAt(int channel, int position, double alpha) const noexcept
-    {
-        const float y1 = filteredAt(channel, position);
-        const float y2 = filteredAt(channel, position + 1);
-        const float t = static_cast<float>(alpha);
-        return y1 + t * (y2 - y1);
     }
 
     float catmullRomFilteredAt(int channel, int position, double alpha) const noexcept
@@ -339,14 +299,6 @@ private:
         return ((a * t + b) * t + c) * t + y1;
     }
 
-    static float linearAt(const float* data, int length, int position, double alpha) noexcept
-    {
-        const float y1 = readClamped(data, length, position);
-        const float y2 = readClamped(data, length, position + 1);
-        const float t = static_cast<float>(alpha);
-        return y1 + t * (y2 - y1);
-    }
-
     static float catmullRomAt(const float* data, int length, int position, double alpha) noexcept
     {
         const float y0 = readClamped(data, length, position - 1);
@@ -361,12 +313,6 @@ private:
         return ((a * t + b) * t + c) * t + y1;
     }
 
-    static float smoothstepZeroDerivEnds(float t) noexcept
-    {
-        const float x = juce::jlimit(0.0f, 1.0f, t);
-        return x * x * (3.0f - 2.0f * x);
-    }
-
     float attackGainForSample() const noexcept
     {
         if (attackSamplesRemaining <= 0 || attackSampleCount <= 0)
@@ -374,7 +320,7 @@ private:
 
         const float done = 1.0f - static_cast<float>(attackSamplesRemaining)
                                / static_cast<float>(attackSampleCount);
-        return smoothstepZeroDerivEnds(done);
+        return std::sin(juce::MathConstants<float>::halfPi * juce::jlimit(0.0f, 1.0f, done));
     }
 
     float releaseGainForPosition(int currentIntPos, int bufferLength) const noexcept
@@ -384,7 +330,7 @@ private:
             return 1.0f;
 
         const float t = static_cast<float>(samplesLeft) / static_cast<float>(releaseSampleCount);
-        return smoothstepZeroDerivEnds(t);
+        return std::sin(juce::MathConstants<float>::halfPi * juce::jlimit(0.0f, 1.0f, t));
     }
 
     std::shared_ptr<SampleData> activeSample;
