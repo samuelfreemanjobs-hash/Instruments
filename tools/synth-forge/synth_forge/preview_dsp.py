@@ -190,37 +190,8 @@ def _render_oscillator_mix(
     inst2_bl = _inst_hz_lookahead_cap(inst2, rate, glide=pitch_glide)
     morph1 = params.osc1_wave
     morph2 = min(1.0, params.osc2_wave * 1.1)
-    use_onset_morph_taper = pitch_glide > 0.02 and morph1 > 0.5 and any(
-        k in cat for k in ("808", "sub", "trap_808", "xd_trap")
-    )
-    if use_onset_morph_taper:
-        onset_n = min(n, max(128, int(0.048 * rate)))
-        morph_on1 = min(morph1, 0.26 + morph1 * 0.30)
-        morph_on2 = min(morph2, 0.26 + morph2 * 0.30)
-        o1_on = bandlimited_wave_time_varying(
-            phase[:onset_n], morph_on1, inst_bl[:onset_n], rate, block=128
-        )
-        o1_body = bandlimited_wave_time_varying(
-            phase[onset_n:], morph1, inst_bl[onset_n:], rate, block=128
-        )
-        o1 = np.concatenate([o1_on, o1_body])
-        o2_on = bandlimited_wave_time_varying(
-            phase2[:onset_n], morph_on2, inst2_bl[:onset_n], rate, block=128
-        )
-        o2_body = bandlimited_wave_time_varying(
-            phase2[onset_n:], morph2, inst2_bl[onset_n:], rate, block=128
-        )
-        o2 = np.concatenate([o2_on, o2_body])
-        xfade = max(16, int(0.0025 * rate))
-        if xfade < onset_n and (len(o1) - onset_n) >= xfade:
-            ramp = np.linspace(1.0, 0.0, xfade, dtype=np.float32)
-            o1[onset_n - xfade : onset_n] *= ramp
-            o1[onset_n : onset_n + xfade] *= 1.0 - ramp
-            o2[onset_n - xfade : onset_n] *= ramp
-            o2[onset_n : onset_n + xfade] *= 1.0 - ramp
-    else:
-        o1 = bandlimited_wave_time_varying(phase, morph1, inst_bl, rate, block=128)
-        o2 = bandlimited_wave_time_varying(phase2, morph2, inst2_bl, rate, block=128)
+    o1 = bandlimited_wave_time_varying(phase, morph1, inst_bl, rate, block=128)
+    o2 = bandlimited_wave_time_varying(phase2, morph2, inst2_bl, rate, block=128)
     mix = (o1 + o2 * params.osc2_wave) * 0.5
     if any(k in cat for k in ("808", "sub", "trap_808")):
         sub_phase = _integrated_phase(f0 * 0.5, pitch_ratio, rate)

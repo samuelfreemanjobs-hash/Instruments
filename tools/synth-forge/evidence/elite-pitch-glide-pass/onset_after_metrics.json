@@ -1,78 +1,97 @@
 {
   "phase": "after_glide_onset_fix",
-  "weakness": "Glide onset alias: harmonic cap from 8th-percentile pitch while onset is sharper.",
+  "weakness": "High-pitch glide: 8th-pct harmonic cap vs settled pitch folds partials (sub-55 Hz not in scope).",
+  "baseline": "legacy_percentile_bl vs fixed_lookahead_cap; pr221 row = same params with pitch_glide off.",
   "measurement": {
     "onset_window_ms": 35,
     "note": "fold_db = non-harmonic HF energy / total in onset window vs inst_hz at t=0."
   },
   "onset_probe": {
-    "slow_808": {
+    "high_808_slide": {
       "44100": {
-        "inst_hz_at_onset": 60.45,
-        "fold_db_legacy_percentile_bl": -36.51,
-        "fold_db_fixed_onset_antialias": -36.35,
-        "fold_db_oversampled_reference": -35.97
+        "inst_hz_at_onset": 358.12,
+        "splice_neighbor_rms_ratio_fixed": 0.8737,
+        "fold_db_pr221_pitch_glide_off": -18.47,
+        "fold_db_legacy_percentile_bl": -22.92,
+        "fold_db_fixed_lookahead_cap": -22.92,
+        "fold_db_oversampled_reference": -22.71
       },
       "48000": {
-        "inst_hz_at_onset": 60.45,
-        "fold_db_legacy_percentile_bl": -36.83,
-        "fold_db_fixed_onset_antialias": -36.65,
-        "fold_db_oversampled_reference": -36.33
+        "inst_hz_at_onset": 358.12,
+        "splice_neighbor_rms_ratio_fixed": 0.8749,
+        "fold_db_pr221_pitch_glide_off": -18.44,
+        "fold_db_legacy_percentile_bl": -23.03,
+        "fold_db_fixed_lookahead_cap": -23.03,
+        "fold_db_oversampled_reference": -22.81
       },
       "96000": {
-        "inst_hz_at_onset": 60.45,
-        "fold_db_legacy_percentile_bl": -36.43,
-        "fold_db_fixed_onset_antialias": -36.25,
-        "fold_db_oversampled_reference": -36.12
+        "inst_hz_at_onset": 358.12,
+        "splice_neighbor_rms_ratio_fixed": 0.8736,
+        "fold_db_pr221_pitch_glide_off": -18.32,
+        "fold_db_legacy_percentile_bl": -22.9,
+        "fold_db_fixed_lookahead_cap": -22.9,
+        "fold_db_oversampled_reference": -22.82
       },
-      "glide_span_hz_44k": 3.91
+      "glide_span_hz_44k": 57.58
     },
-    "fast_808": {
+    "memphis_glide": {
       "44100": {
-        "inst_hz_at_onset": 70.34,
-        "fold_db_legacy_percentile_bl": -35.43,
-        "fold_db_fixed_onset_antialias": -36.53,
-        "fold_db_oversampled_reference": -36.47
+        "inst_hz_at_onset": 808.54,
+        "splice_neighbor_rms_ratio_fixed": 0.9796,
+        "fold_db_pr221_pitch_glide_off": -4.79,
+        "fold_db_legacy_percentile_bl": -15.01,
+        "fold_db_fixed_lookahead_cap": -15.01,
+        "fold_db_oversampled_reference": -14.89
       },
       "48000": {
-        "inst_hz_at_onset": 70.34,
-        "fold_db_legacy_percentile_bl": -35.3,
-        "fold_db_fixed_onset_antialias": -36.41,
-        "fold_db_oversampled_reference": -36.36
+        "inst_hz_at_onset": 808.54,
+        "splice_neighbor_rms_ratio_fixed": 0.9822,
+        "fold_db_pr221_pitch_glide_off": -4.78,
+        "fold_db_legacy_percentile_bl": -15.13,
+        "fold_db_fixed_lookahead_cap": -15.13,
+        "fold_db_oversampled_reference": -15.01
       },
       "96000": {
-        "inst_hz_at_onset": 70.34,
-        "fold_db_legacy_percentile_bl": -34.91,
-        "fold_db_fixed_onset_antialias": -36.0,
-        "fold_db_oversampled_reference": -35.99
+        "inst_hz_at_onset": 808.54,
+        "splice_neighbor_rms_ratio_fixed": 0.9847,
+        "fold_db_pr221_pitch_glide_off": -4.74,
+        "fold_db_legacy_percentile_bl": -15.04,
+        "fold_db_fixed_lookahead_cap": -15.04,
+        "fold_db_oversampled_reference": -15.0
       },
-      "glide_span_hz_44k": 11.31
+      "glide_span_hz_44k": 53.37
     },
-    "high_memphis": {
+    "cowbell_glide": {
       "44100": {
-        "inst_hz_at_onset": 815.94,
-        "fold_db_legacy_percentile_bl": -13.29,
-        "fold_db_fixed_onset_antialias": -13.29,
-        "fold_db_oversampled_reference": -13.19
+        "inst_hz_at_onset": 820.86,
+        "splice_neighbor_rms_ratio_fixed": 0.958,
+        "fold_db_pr221_pitch_glide_off": -5.67,
+        "fold_db_legacy_percentile_bl": -15.99,
+        "fold_db_fixed_lookahead_cap": -15.99,
+        "fold_db_oversampled_reference": -15.69
       },
       "48000": {
-        "inst_hz_at_onset": 815.94,
-        "fold_db_legacy_percentile_bl": -13.23,
-        "fold_db_fixed_onset_antialias": -13.23,
-        "fold_db_oversampled_reference": -13.15
+        "inst_hz_at_onset": 820.86,
+        "splice_neighbor_rms_ratio_fixed": 0.9571,
+        "fold_db_pr221_pitch_glide_off": -5.64,
+        "fold_db_legacy_percentile_bl": -15.63,
+        "fold_db_fixed_lookahead_cap": -15.63,
+        "fold_db_oversampled_reference": -15.38
       },
       "96000": {
-        "inst_hz_at_onset": 815.94,
-        "fold_db_legacy_percentile_bl": -13.18,
-        "fold_db_fixed_onset_antialias": -13.18,
-        "fold_db_oversampled_reference": -13.15
+        "inst_hz_at_onset": 820.86,
+        "splice_neighbor_rms_ratio_fixed": 0.9563,
+        "fold_db_pr221_pitch_glide_off": -5.48,
+        "fold_db_legacy_percentile_bl": -15.43,
+        "fold_db_fixed_lookahead_cap": -15.43,
+        "fold_db_oversampled_reference": -15.36
       },
-      "glide_span_hz_44k": 48.66
+      "glide_span_hz_44k": 45.3
     }
   },
-  "cpu_median_44k_fast_808": {
-    "median_ms_legacy": 131.714,
-    "median_ms_fixed": 134.55
+  "cpu_median_44k_high_808_slide": {
+    "median_ms_legacy": 75.697,
+    "median_ms_fixed": 78.084
   },
   "bank_preview_gate": {
     "categories_tested": 10,

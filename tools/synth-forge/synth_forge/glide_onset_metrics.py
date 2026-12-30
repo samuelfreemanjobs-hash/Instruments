@@ -143,31 +143,95 @@ def oversampled_reference_render(
     return down.astype(np.float32)
 
 
+def glide_splice_neighbor_rms_ratio(
+    samples: np.ndarray,
+    rate: int,
+    *,
+    center_ms: float = 50.0,
+    half_window_ms: float = 2.5,
+) -> float:
+    """RMS at center vs neighbors — catches erroneous zero-crossfade splice dips."""
+    mono = samples.astype(np.float64)
+
+    def _rms(a: int, b: int) -> float:
+        seg = mono[max(0, a) : min(len(mono), b)]
+        if len(seg) < 4:
+            return 0.0
+        return float(np.sqrt(np.mean(seg**2)) + 1e-12)
+
+    c = int(center_ms * 1e-3 * rate)
+    hw = max(32, int(half_window_ms * 1e-3 * rate))
+    center = _rms(c - hw, c + hw)
+    left = _rms(c - 3 * hw, c - hw)
+    right = _rms(c + hw, c + 3 * hw)
+    return float(center / max(left, right, 1e-12))
+
+
+def glide_body_rms_floor_ratio(
+    samples: np.ndarray,
+    rate: int,
+    *,
+    ref_ms: tuple[float, float] = (6.0, 28.0),
+    test_ms: tuple[float, float] = (40.0, 78.0),
+) -> float:
+    """Detect amplitude dips after glide onset (1.0 = no drop vs early body)."""
+    mono = samples.astype(np.float64)
+
+    def _rms(a: int, b: int) -> float:
+        seg = mono[a:b]
+        if len(seg) < 8:
+            return 0.0
+        return float(np.sqrt(np.mean(seg**2)) + 1e-12)
+
+    ref = _rms(int(ref_ms[0] * 1e-3 * rate), int(ref_ms[1] * 1e-3 * rate))
+    t0 = int(test_ms[0] * 1e-3 * rate)
+    t1 = int(test_ms[1] * 1e-3 * rate)
+    win = max(64, int(0.004 * rate))
+    floor = ref
+    for i in range(t0, min(len(mono) - win, t1), win // 2):
+        floor = min(floor, _rms(i, i + win))
+    return float(floor / ref)
+
+
 def probe_cases() -> list[tuple[str, SynthParameters, float]]:
-    """(label, params, fundamental_hz)."""
-    slow_808 = SynthParameters(
+    """High-pitched glides where 96-partial cap can fold (not sub-55 Hz 808)."""
+    high_808 = SynthParameters(
         category="sub_808",
-        pitch_glide=0.22,
-        osc1_wave=0.68,
-        amp_attack=0.004,
-        filter_cutoff=0.85,
-        master_volume=0.85,
+        pitch_glide=0.62,
+        osc1_wave=0.92,
+        osc2_wave=0.15,
+        amp_attack=0.003,
+        amp_decay=0.4,
+        amp_sustain=0.85,
+        amp_release=0.5,
+        filter_cutoff=0.92,
+        filter_resonance=0.2,
+        master_volume=0.84,
         lfo_depth=0.0,
         lfo_rate=0.0,
     )
-    fast_808 = slow_808.model_copy(update={"pitch_glide": 0.62, "osc1_wave": 0.78})
-    high_lead = SynthParameters(
+    memphis = SynthParameters(
         category="memphis_lead",
-        pitch_glide=0.52,
-        osc1_wave=0.82,
+        pitch_glide=0.58,
+        osc1_wave=0.9,
         amp_attack=0.003,
-        filter_cutoff=0.72,
+        filter_cutoff=0.8,
+        master_volume=0.82,
+        lfo_depth=0.0,
+        lfo_rate=0.0,
+    )
+    cowbell = SynthParameters(
+        category="phonk_cowbell",
+        pitch_glide=0.48,
+        osc1_wave=0.96,
+        amp_attack=0.002,
+        filter_cutoff=0.88,
         master_volume=0.8,
         lfo_depth=0.0,
         lfo_rate=0.0,
     )
     return [
-        ("slow_808", slow_808, 55.0),
-        ("fast_808", fast_808, 55.0),
-        ("high_memphis", high_lead, 880.0),
+        ("high_808_slide", high_808, 280.0),
+        ("memphis_glide", memphis, 880.0),
+        ("cowbell_glide", cowbell, 880.0),
     ]
