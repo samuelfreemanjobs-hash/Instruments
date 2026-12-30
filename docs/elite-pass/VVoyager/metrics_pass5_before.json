@@ -1,0 +1,22 @@
+{
+  "sampleRateHz": 48000,
+  "blockSize": 512,
+  "sawOutputPeakDbfs": -15.3673,
+  "sawAliasPeakDbfs": 11.5157,
+  "subOscAliasPeakDbfs": -19.0872,
+  "pulseAliasPeakDbfs": 12.359,
+  "triangleAliasPeakDbfs": -37.0983,
+  "retriggerClickPeakDbfs": -14.7467,
+  "filterHighResPeakDbfs": -12.7786,
+  "cutoffZipperDeltaDbfs": -26.3698,
+  "resonanceZipperDeltaDbfs": -34.4983,
+  "filterScrapeZipperDeltaDbfs": -39.1501,
+  "cpuPercentOneVoice": 1.9162,
+  "cpuPercentTrapStackBlock": 2.70065,
+  "sawAliasBySampleRateHz": {
+    "44100": 12.1945,
+    "48000": 11.5157,
+    "96000": 6.11393
+  },
+  "baseline": "PR #238 / cursor/vvoyager-elite-pass4-2975 — trap-stack CPU from pass #5 harness on pass #4 synth"
+}

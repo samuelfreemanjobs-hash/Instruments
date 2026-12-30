@@ -1,0 +1,21 @@
+{
+  "sampleRateHz": 48000,
+  "blockSize": 512,
+  "sawOutputPeakDbfs": -15.3762,
+  "sawAliasPeakDbfs": 9.08033,
+  "subOscAliasPeakDbfs": -19.0872,
+  "pulseAliasPeakDbfs": 12.359,
+  "triangleAliasPeakDbfs": -37.0983,
+  "retriggerClickPeakDbfs": -14.7467,
+  "filterHighResPeakDbfs": -12.7839,
+  "cutoffZipperDeltaDbfs": -26.3698,
+  "resonanceZipperDeltaDbfs": -34.4983,
+  "filterScrapeZipperDeltaDbfs": -39.1501,
+  "cpuPercentOneVoice": 6.01288,
+  "cpuPercentTrapStackBlock": 2.94344,
+  "sawAliasBySampleRateHz": {
+    "44100": 9.88926,
+    "48000": 9.08033,
+    "96000": 3.46545
+  }
+}

@@ -93,5 +93,29 @@
       "triangleAliasPeakDbfs": -11.5183,
       "cpuPercentOneVoice": 1.166
     }
+  },
+  "pass5": {
+    "weakestArea": {
+      "id": "sawOscAlias",
+      "diagnosis": "After pass #4, pulse spur remains slightly hotter on the harness (+12.4 dBFS) but pass #1 already addressed pulse; default OSC1 saw at MIDI 88 was still +11.5 dBFS PolyBLEP fold — dominant timbral issue for trap leads.",
+      "fix": "MoogVoyagerBandLimitedWaves::bandLimitedSaw — Fourier partials when harmonic count ≤48; PolyBLEP fallback for bass CPU; VoyagerSawOscAlias ctest; multi-SR sawAlias in elite metrics harness."
+    },
+    "before": {
+      "sawAliasPeakDbfs": 11.5157,
+      "sawAliasBySampleRateHz": { "44100": 12.1945, "48000": 11.5157, "96000": 6.11393 },
+      "cpuPercentOneVoice": 1.9162,
+      "cpuPercentTrapStackBlock": 2.70065
+    },
+    "after": {
+      "sawAliasPeakDbfs": 9.08033,
+      "sawAliasBySampleRateHz": { "44100": 9.88926, "48000": 9.08033, "96000": 3.46545 },
+      "cpuPercentOneVoice": 6.01288,
+      "cpuPercentTrapStackBlock": 2.94344
+    },
+    "deltaDb": {
+      "sawAliasPeakDbfs": -2.4354,
+      "sawAlias960_vs_pass4_48k": -2.6485,
+      "cpuPercentOneVoice": 4.0967
+    }
   }
 }
