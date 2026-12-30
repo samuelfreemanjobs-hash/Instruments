@@ -27,6 +27,10 @@ public:
     {
         sampleRate_ = sampleRate;
         bank_ = &bank;
+        destruct_.prepare (sampleRate);
+        destructOs_.prepare (sampleRate);
+        destructOs2_.prepare (sampleRate);
+        destructOs3_.prepare (sampleRate);
         filterL_.prepare (sampleRate);
         filterR_.prepare (sampleRate);
         filterL_.setMode (dsp::ZdfMultimode::Mode::lowPass24);
@@ -60,6 +64,7 @@ public:
         destruct_.reset();
         destructOs_.reset();
         destructOs2_.reset();
+        destructOs3_.reset();
         tape_.reset();
         noiseLp_.reset();
         dcBlocker_.reset();
@@ -104,6 +109,7 @@ public:
         destruct_.reset();
         destructOs_.reset();
         destructOs2_.reset();
+        destructOs3_.reset();
         fadeInTotal_ = static_cast<int> (sampleRate_ * 0.0055);
         fadeInSamples_ = fadeInTotal_;
         ampEnv_.noteOn();
@@ -214,7 +220,13 @@ public:
             cachedDrive_ = driveSmoother_.process();
             cachedCrush_ = crushSmoother_.process();
 
-            if (heavyDistort_ && cachedCrush_ > 0.45f)
+            if (octDistort_)
+            {
+                auto quadFn = [&] (float x) { return destructOs2_.process (x, [&] (float y) { return destructOs_.process (y, distortFn); }); };
+                sampleL = destructOs3_.process (sampleL, quadFn);
+                sampleR = destructOs3_.process (sampleR, quadFn);
+            }
+            else if (quadDistort_)
             {
                 sampleL = destructOs2_.process (sampleL, [&] (float x) { return destructOs_.process (x, distortFn); });
                 sampleR = destructOs2_.process (sampleR, [&] (float x) { return destructOs_.process (x, distortFn); });
@@ -279,7 +291,10 @@ private:
     {
         cachedDrive_ = driveSmoother_.getCurrent();
         cachedCrush_ = crushSmoother_.getCurrent();
-        heavyDistort_ = params_.filterDestructive && (cachedDrive_ > 0.25f || cachedCrush_ > 0.15f);
+        const bool destructiveCircuit = params_.filterDestructive;
+        heavyDistort_ = destructiveCircuit && (cachedDrive_ > 0.12f || cachedCrush_ > 0.06f);
+        quadDistort_ = destructiveCircuit && (cachedDrive_ > 0.28f || cachedCrush_ > 0.18f);
+        octDistort_ = destructiveCircuit && cachedCrush_ > 0.24f;
 
         spreadCents_ = std::abs (params_.detuneCents) * 0.65f + params_.stereoWidth * 24.0f;
         unisonCount_ = spreadCents_ > 0.5f ? kUnisonVoices : 1;
@@ -332,6 +347,8 @@ private:
     float cachedDrive_ = 0.0f;
     float cachedCrush_ = 0.0f;
     bool heavyDistort_ = false;
+    bool quadDistort_ = false;
+    bool octDistort_ = false;
 
     dsp::ZdfMultimode filterL_{};
     dsp::ZdfMultimode filterR_{};
@@ -339,6 +356,7 @@ private:
     dsp::DestructiveStage destruct_{};
     dsp::Oversampler2x destructOs_{};
     dsp::Oversampler2x destructOs2_{};
+    dsp::Oversampler2x destructOs3_{};
     dsp::TapeWobble tape_{};
     dsp::DcBlocker dcBlocker_{};
     dsp::ParamSmoother wtPosSmoother_{};

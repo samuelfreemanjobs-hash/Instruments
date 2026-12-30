@@ -1,0 +1,13 @@
+# WAVE-9090 elite pass 4 — phonk 808 VoiceManager A/B (same chain; PR #202 destruct/OS vs pass 4)
+# Peak non-harmonic vs fundamental (dB); negative delta = lower alias vs fund
+PHONK_BEFORE hf_alias_peak_vs_fund_dB_2p5_16k=-46.962459
+PHONK_AFTER hf_alias_peak_vs_fund_dB_2p5_16k=-48.985884
+delta_hf_alias_dB_2p5_16k=-2.023425
+PHONK_BEFORE hf_alias_peak_vs_fund_dB_2p5_6k=-46.962459
+PHONK_AFTER hf_alias_peak_vs_fund_dB_2p5_6k=-48.985884
+PHONK_BEFORE hf_alias_peak_vs_fund_dB_6k_18k=-79.869242
+PHONK_AFTER hf_alias_peak_vs_fund_dB_6k_18k=-81.949278
+delta_hf_alias_dB_6k_18k=-2.080036
+spectrum_csv=non_harmonic_bins_vs_fund_dB (matches gate metric)
+demo_wav_before=audio/phonk-808-destruct-before.wav
+demo_wav_after=audio/phonk-808-destruct-after.wav

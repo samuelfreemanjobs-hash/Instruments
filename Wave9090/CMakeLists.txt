@@ -51,6 +51,14 @@ add_executable (Wave9090Tests
     Source/DSP/WavetableBank.cpp
 )
 
+add_executable (Wave9090DestructiveStageTests
+    Tests/DSP/DestructiveStageTests.cpp
+    Source/DSP/WavetableBank.cpp
+)
+target_include_directories (Wave9090DestructiveStageTests PRIVATE Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
+target_compile_features (Wave9090DestructiveStageTests PRIVATE cxx_std_20)
+add_test (NAME Wave9090DestructiveStage COMMAND Wave9090DestructiveStageTests)
+
 target_include_directories (Wave9090Tests PRIVATE Source)
 target_compile_features (Wave9090Tests PRIVATE cxx_std_20)
 
