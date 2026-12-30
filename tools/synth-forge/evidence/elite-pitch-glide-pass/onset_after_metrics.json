@@ -1,5 +1,5 @@
 {
-  "phase": "after_glide_onset_fix",
+  "phase": "after",
   "weakness": "High-pitch glide: 8th-pct harmonic cap vs settled pitch folds partials (sub-55 Hz not in scope).",
   "baseline": "legacy_percentile_bl vs fixed_lookahead_cap; pr221 row = same params with pitch_glide off.",
   "measurement": {
@@ -90,8 +90,8 @@
     }
   },
   "cpu_median_44k_high_808_slide": {
-    "median_ms_legacy": 75.697,
-    "median_ms_fixed": 78.084
+    "median_ms_legacy": 76.632,
+    "median_ms_fixed": 74.87
   },
   "bank_preview_gate": {
     "categories_tested": 10,
