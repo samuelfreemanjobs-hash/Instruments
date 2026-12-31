@@ -1,0 +1,15 @@
+# WAVE-9090 elite continuous-improvement audit (pass 8)
+
+| Area | Status after passes 1–7 | Pass 8 action |
+|------|-------------------------|---------------|
+| Oscillator / mips aliasing | Strong (C8 >90 dB suppression) | No change |
+| Filter stability / zipper | Cutoff/drive/crush/wt/sub smoothed | No change |
+| **Resonance block automation** | **SVF `rSmooth` slewed but tanh drive + blend used raw `filterRes` → block-edge spikes on trap squelch rides** | **Drive/resBlend derived from slewed `R` (inverse-mapped `resFromSlew`)** |
+| Voice / envelope clicks | isRendering + fade-in; retrigger −11 dB | No change |
+| Destructive HF alias | Pass 4 tiered OS | No change |
+| Filter resonance / self-osc | Pass 6 tanh soft-limit | No change (peak spread gates unchanged) |
+| Analog drift / tape | Pass 5 wander + breathe | No change |
+| CPU (16-voice bench) | ~7.33 µs/sample pass 7 | Gated ≤4% regression vs pass 7 baseline |
+| Preset depth (trap/phonk) | 512 factory + seeds | No change |
+
+Weakest remaining measurable area picked: **resonance host-block automation** — `block_edge_max_jump_vs_sustain` at 64-sample host updates (trap res A/B harness) improved **+0.46 dB @ 44.1 kHz** after aligning soft-limit drive to slewed feedback (48 kHz block-edge −0.27 dB on same harness; primary gate is 44.1 kHz).

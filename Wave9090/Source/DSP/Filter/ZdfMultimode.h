@@ -113,17 +113,19 @@ public:
         rSmooth_ += (rTarget - rSmooth_) * coeff;
         const float g = gSmooth_;
         const float R = rSmooth_;
-        const float resClamped = std::min (resonanceNorm, 0.96f);
+        const float resFromSlew = std::clamp ((1.0f / std::max (R, 0.08f) - 0.5f) / 1.85f, 0.0f, 1.0f);
+        const float resClamped = std::min (resFromSlew, 0.96f);
         constexpr float kResKnee = 0.28f;
         const float kneeT = std::clamp ((resClamped - kResKnee) / (1.0f - kResKnee), 0.0f, 1.0f);
         const float kneeRamp = kneeT * kneeT * (3.0f - 2.0f * kneeT);
         const float resBlend = resClamped * resClamped * 0.58f * kneeRamp;
 
-        const auto feedbackState = [resBlend] (float ic2eq, float resonanceNorm) noexcept
+        const float resDriveNorm = resFromSlew;
+        const auto feedbackState = [resBlend] (float ic2eq, float resDrive) noexcept
         {
             if (resBlend < 1.0e-7f)
                 return ic2eq;
-            const float drive = 1.0f + resonanceNorm * 3.6f;
+            const float drive = 1.0f + resDrive * 3.6f;
             const float div = std::max (drive, 0.75f);
             const float saturated = std::tanh (ic2eq * drive) / div;
             return ic2eq + resBlend * (saturated - ic2eq);
@@ -131,7 +133,7 @@ public:
 
         const auto stage = [&] (float x, float& ic1eq, float& ic2eq, bool saturate) -> std::tuple<float, float, float>
         {
-            const float fb = saturate ? feedbackState (ic2eq, resonanceNorm) : ic2eq;
+            const float fb = saturate ? feedbackState (ic2eq, resDriveNorm) : ic2eq;
             const float v3 = x - fb;
             const float a1 = 1.0f / (1.0f + g * (g + R));
             const float a2 = g * a1;

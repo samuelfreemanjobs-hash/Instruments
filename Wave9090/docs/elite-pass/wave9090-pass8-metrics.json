@@ -1,0 +1,10 @@
+{
+  "pass": 8,
+  "focus": "resonance_slew_tanh_align",
+  "res_block_edge_improve_dB_44100": 0.460077,
+  "res_block_edge_improve_dB_48000": -0.270073,
+  "res_diff_improve_dB_44100": -0.350177,
+  "pass7_engine_baseline_us_per_sample": 7.32724,
+  "pass8_engine_median_us_per_sample": 7.60125,
+  "pass8_engine_delta_vs_pass7_percent": 3.73961
+}

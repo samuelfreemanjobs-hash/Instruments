@@ -1,5 +1,6 @@
 #pragma once
 
+#include "DSP/ZdfMultimodePass7RawRes.h"
 #include "EliteFilterResRender.h"
 #include "Engine/SynthParams.h"
 #include "Engine/VoiceManager.h"
@@ -14,6 +15,8 @@ struct ParamAutomationZipperMetrics
 {
     double diffRmsVsSignalRmsDb = 0.0;
     double maxJumpVsSustainRmsDb = 0.0;
+    /** Max |Δsample| at host block edges vs sustain RMS (isolates stepped-parameter edges). */
+    double blockEdgeMaxJumpVsSustainRmsDb = 0.0;
 };
 
 namespace detail
@@ -74,6 +77,16 @@ inline ParamAutomationZipperMetrics analyseAutomationWindow (const std::vector<f
 
     const double sustainRms = std::max (rmsOfRange (mono, i0, i1), 1.0e-6);
     m.maxJumpVsSustainRmsDb = 20.0 * std::log10 (static_cast<double> (maxJump) / sustainRms + 1.0e-12);
+
+    float blockEdgeJump = 0.0f;
+    constexpr int kAutomationBlock = 64;
+    for (std::size_t i = i0 + 1; i < i1; ++i)
+    {
+        if ((i % static_cast<std::size_t> (kAutomationBlock)) == 0)
+            blockEdgeJump = std::max (blockEdgeJump, std::abs (mono[i] - mono[i - 1]));
+    }
+    m.blockEdgeMaxJumpVsSustainRmsDb =
+        20.0 * std::log10 (static_cast<double> (blockEdgeJump) / sustainRms + 1.0e-12);
 
     double diffSum = 0.0;
     for (std::size_t i = i0 + 1; i < i1; ++i)
@@ -155,6 +168,14 @@ using Pass6MacroFilterVoice = wave9090::test::bench::BenchVoice<dsp::Destructive
                                                                   dsp::ZdfMultimode,
                                                                   false>;
 using Pass6MacroVoiceManager = wave9090::test::bench::BenchVoiceManager<Pass6MacroFilterVoice>;
+
+using Pass7RawTanhFilterVoice = wave9090::test::bench::BenchVoice<dsp::DestructiveStage,
+                                                                    dsp::Oversampler2x,
+                                                                    wave9090::test::bench::CurrentOsPolicy,
+                                                                    dsp::TapeWobble,
+                                                                    pass7raw::ZdfMultimode,
+                                                                    true>;
+using Pass7RawTanhVoiceManager = wave9090::test::bench::BenchVoiceManager<Pass7RawTanhFilterVoice>;
 
 template <typename VoiceManagerT>
 ParamAutomationZipperMetrics measureResAutomationZipper (double sampleRate)

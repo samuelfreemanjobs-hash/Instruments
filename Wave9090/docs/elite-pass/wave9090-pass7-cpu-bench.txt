@@ -2,5 +2,5 @@
 method=VoiceManager_16voice_3s_44100Hz_warmup20_iters51_median
 warmup_runs=20 measure_runs=51
 pass6_engine_baseline_us_per_sample=7.31449
-pass7_engine_median_us_per_sample=7.32724
-pass7_engine_delta_vs_pass6_baseline_percent=0.17423
+pass7_engine_median_us_per_sample=7.58773
+pass7_engine_delta_vs_pass6_baseline_percent=3.73551

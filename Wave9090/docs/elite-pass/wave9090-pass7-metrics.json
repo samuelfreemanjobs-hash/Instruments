@@ -6,6 +6,6 @@
   "sub_diff_improve_dB": 1.44517,
   "sub_jump_improve_dB": 3.23254,
   "pass6_engine_baseline_us_per_sample": 7.31449,
-  "pass7_engine_median_us_per_sample": 7.32724,
-  "pass7_engine_delta_vs_pass6_percent": 0.17423
+  "pass7_engine_median_us_per_sample": 7.58773,
+  "pass7_engine_delta_vs_pass6_percent": 3.73551
 }

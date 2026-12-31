@@ -9,6 +9,6 @@ pr192_diff_rms_vs_signal_rms_dB_0_30ms=-22.172708
 after_diff_rms_vs_signal_rms_dB_0_30ms=-20.657017
 retrigger_during_release_attack_jump_dB=-11.247713
 resonance_peak_gain_dB_pr192_filter=12.971310
-resonance_peak_gain_dB_current_filter=12.643915
+resonance_peak_gain_dB_current_filter=12.643923
 demo_wav_before=audio/filt-env-pluck-before.wav
 demo_wav_after=audio/filt-env-pluck-after.wav

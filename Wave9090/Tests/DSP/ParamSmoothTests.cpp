@@ -29,7 +29,24 @@ int main()
         return EXIT_FAILURE;
     }
 
+    const auto resBefore = wave9090::test::measureResAutomationZipper<wave9090::test::Pass7RawTanhVoiceManager> (sr);
+    const auto resAfter = wave9090::test::measureResAutomationZipper<wave9090::engine::VoiceManager> (sr);
+
+    constexpr double kMinResBlockEdgeImproveDb = 0.35;
+
+    const double resBlockEdgeImprove =
+        resBefore.blockEdgeMaxJumpVsSustainRmsDb - resAfter.blockEdgeMaxJumpVsSustainRmsDb;
+
+    if (resBlockEdgeImprove < kMinResBlockEdgeImproveDb)
+    {
+        std::cerr << "pass8 res block-edge improve=" << resBlockEdgeImprove << " dB (need " << kMinResBlockEdgeImproveDb
+                  << ") before=" << resBefore.blockEdgeMaxJumpVsSustainRmsDb
+                  << " after=" << resAfter.blockEdgeMaxJumpVsSustainRmsDb << '\n';
+        return EXIT_FAILURE;
+    }
+
     std::cout << "ParamSmoothTests OK sub_diff_improve_dB=" << subDiffImprove
-              << " sub_jump_improve_dB=" << subJumpImprove << '\n';
+              << " sub_jump_improve_dB=" << subJumpImprove << " res_block_edge_improve_dB=" << resBlockEdgeImprove
+              << '\n';
     return EXIT_SUCCESS;
 }

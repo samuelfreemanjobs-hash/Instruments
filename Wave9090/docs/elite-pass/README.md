@@ -22,6 +22,7 @@ python3 Wave9090/Tests/plot_filter_resonance.py
 ctest --test-dir build -R Wave9090FilterResonance
 ctest --test-dir build -R Wave9090ParamSmooth
 python3 Wave9090/Tests/plot_param_smooth.py
+python3 Wave9090/Tests/plot_res_slew_align.py
 ```
 
 ## Artifacts in this folder

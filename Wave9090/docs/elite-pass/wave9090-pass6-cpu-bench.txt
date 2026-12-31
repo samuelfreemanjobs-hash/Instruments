@@ -2,8 +2,8 @@
 method=paired_BenchVoiceManager_16voice_3s_44100Hz_warmup20_iters51_median
 warmup_runs=20 measure_runs=51
 pass5_engine_baseline_us_per_sample=7.40824
-pass6_engine_median_us_per_sample=7.31717
-pass6_engine_delta_vs_pass5_baseline_percent=-1.22936
-pass6_paired_filter_before_us_per_sample=7.68522
-pass6_paired_filter_after_us_per_sample=7.35535
-pass6_paired_filter_delta_percent=-4.29219
+pass6_engine_median_us_per_sample=7.63078
+pass6_engine_delta_vs_pass5_baseline_percent=3.00391
+pass6_paired_filter_before_us_per_sample=7.68003
+pass6_paired_filter_after_us_per_sample=7.58346
+pass6_paired_filter_delta_percent=-1.2574
