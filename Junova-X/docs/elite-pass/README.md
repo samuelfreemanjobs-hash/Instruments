@@ -2,21 +2,28 @@
 
 Offline renders and plots for measurable DSP quality (no DAW claims).
 
-## Latest pass (`pass-20261227`)
+## Latest pass (`pass-20261231`)
 
 | Area | Why chosen | Before | After |
 |------|------------|--------|-------|
-| **Master HPF engage (trap noise wash)** | After chorus/VCF fixes, noise+HPF step still had the most headroom vs 22 ms mix-only | `hpf-step-before.wav` | 72 ms mix + block-rate cutoff slew (`hpf-step-after.wav`) — `hpf-step-metrics.json` |
+| **HPF bypass off + release-tail filter attack** | Unresolved PR #245 P2 (Codex): instant HPF bypass + missing filt retrigger on release-tail same-note hits | `hpf-bypass-off-before.wav`, `release-retrig-filt-before.wav` | Fade-complete bypass + filt `noteOn` on release-tail (`*-after.wav`) — metric JSON in folder |
 
 Regenerate:
 
 ```bash
 cmake --build build -j --target JunovaEliteProof
-./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261227
-python3 Junova-X/tools/plot_hpf_step.py Junova-X/docs/elite-pass/pass-20261227 0.5
+./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20261231
+python3 Junova-X/tools/plot_hpf_bypass_off.py Junova-X/docs/elite-pass/pass-20261231 0.5
+python3 Junova-X/tools/plot_release_retrig.py Junova-X/docs/elite-pass/pass-20261231 0.22
 ```
 
-## Previous pass (`pass-20261223`)
+## Previous pass (`pass-20261227`)
+
+| Area | Why chosen | Before | After |
+|------|------------|--------|-------|
+| **Master HPF engage (trap noise wash)** | After chorus/VCF fixes, noise+HPF step still had the most headroom vs 22 ms mix-only | `hpf-step-before.wav` | 72 ms mix + block-rate cutoff slew (`hpf-step-after.wav`) — `hpf-step-metrics.json` |
+
+## Earlier pass (`pass-20261223`)
 
 | Area | Why chosen | Before | After |
 |------|------------|--------|-------|

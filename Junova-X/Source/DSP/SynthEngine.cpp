@@ -182,7 +182,12 @@ void SynthEngine::setParams (const RuntimeParams& p) noexcept
         hpfActiveMode_ = params_.hpfMode;
         hpfCoefHzTarget_ = hpfHzForMode (params_.hpfMode, sampleRate_);
     }
-    else
+    else if (params_.measurementLegacyHpfBypassSnap)
+    {
+        hpfActiveMode_ = 0;
+        hpfCoefHzTarget_ = hpfCoefHz_;
+    }
+    else if (hpfMix_ < 1.0e-5f && hpfMixTarget_ < 1.0e-5f)
     {
         hpfActiveMode_ = 0;
         hpfCoefHzTarget_ = hpfCoefHz_;
@@ -392,6 +397,7 @@ void SynthEngine::startVoice (Voice& v, int note, float velocity, bool retrigger
         v.frequency = target;
     }
     const int prevNote = v.note;
+    const bool wasKeyDown = v.keyDown;
     const bool sameNoteRetrig = retrigger && note == prevNote;
 
     v.note = note;
@@ -428,6 +434,8 @@ void SynthEngine::startVoice (Voice& v, int note, float velocity, bool retrigger
             v.ampEnv.noteOnLegato (softenLegato);
             if (params_.measurementLegacyFiltLegatoRetrig)
                 v.filtEnv.noteOnLegato (softenLegato);
+            else if (! wasKeyDown && ! params_.measurementLegacyPolyReleaseFiltBug)
+                v.filtEnv.noteOn();
             if (softenLegato)
             {
                 constexpr float kLegatoLadderDamp = 0.88f;
@@ -813,6 +821,8 @@ void SynthEngine::render (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& mi
             l = l * (1.0f - hpfMix_) + wetL * hpfMix_;
             r = r * (1.0f - hpfMix_) + wetR * hpfMix_;
         }
+        else if (hpfActiveMode_ > 0 && hpfMixTarget_ <= 0.0f && hpfMix_ <= 1.0e-5f)
+            hpfActiveMode_ = 0;
 
         dcAccumulator += dcCoeff * (l - dcAccumulator);
         l -= dcAccumulator * 0.35f;
