@@ -393,6 +393,94 @@ void renderHpfStep (junovax::dsp::SynthEngine& engine,
     }
 }
 
+void renderHpfBypassOff (junovax::dsp::SynthEngine& engine,
+                         junovax::dsp::RuntimeParams params,
+                         double sampleRate,
+                         double stepSec,
+                         juce::AudioBuffer<float>& out)
+{
+    engine.prepare (sampleRate, 512);
+    engine.setParams (params);
+    engine.reset();
+    const int total = static_cast<int> (sampleRate * 2.0);
+    out.setSize (2, total, false, true, true);
+    out.clear();
+    juce::AudioBuffer<float> block (2, 512);
+    juce::MidiBuffer noteOn;
+    noteOn.addEvent (juce::MidiMessage::noteOn (1, 48, static_cast<juce::uint8> (110)), 0);
+    params.hpfMode = 3;
+    int written = 0;
+    while (written < total)
+    {
+        const int chunk = 64;
+        const int n = std::min (chunk, total - written);
+        const double tSec = static_cast<double> (written) / sampleRate;
+        params.hpfMode = (tSec >= stepSec) ? 0 : 3;
+        engine.setParams (params);
+        block.setSize (2, n, false, false, true);
+        juce::MidiBuffer mb;
+        if (written == 0)
+            mb = noteOn;
+        engine.render (block, mb);
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, written, block, ch, 0, n);
+        written += n;
+    }
+}
+
+void renderPolyReleaseRetrig (junovax::dsp::SynthEngine& engine,
+                              junovax::dsp::RuntimeParams params,
+                              double sampleRate,
+                              juce::AudioBuffer<float>& out)
+{
+    engine.prepare (sampleRate, 512);
+    engine.setParams (params);
+    engine.reset();
+    const int total = static_cast<int> (sampleRate * 1.5);
+    out.setSize (2, total, false, true, true);
+    out.clear();
+    juce::AudioBuffer<float> block (2, 512);
+    const int offSamples = static_cast<int> (0.11 * sampleRate);
+    const int retrigSamples = static_cast<int> (0.22 * sampleRate);
+    int written = 0;
+    while (written < total)
+    {
+        const int n = std::min (64, total - written);
+        block.setSize (2, n, false, false, true);
+        juce::MidiBuffer mb;
+        if (written == 0)
+            mb.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (110)), 0);
+        if (written <= offSamples && written + n > offSamples)
+            mb.addEvent (juce::MidiMessage::noteOff (1, 60, 0.0f), offSamples - written);
+        if (written <= retrigSamples && written + n > retrigSamples)
+            mb.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (110)), retrigSamples - written);
+        engine.render (block, mb);
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, written, block, ch, 0, n);
+        written += n;
+    }
+}
+
+float attackHfVsFundDb (const juce::AudioBuffer<float>& buf, double sampleRate, int note, double onsetSec, double winMs = 35.0) noexcept
+{
+    const int i0 = static_cast<int> (onsetSec * sampleRate);
+    const int win = juce::jmax (256, static_cast<int> (winMs * 0.001 * sampleRate));
+    if (i0 + win >= buf.getNumSamples())
+        return -120.0f;
+    const float fundHz = midiNoteToHz (note);
+    float fundMag = 0.0f;
+    float hfMag = 0.0f;
+    const float omega0 = juce::MathConstants<float>::twoPi * fundHz / static_cast<float> (sampleRate);
+    for (int i = 0; i < win; ++i)
+    {
+        const float s = buf.getSample (0, i0 + i);
+        const float t = static_cast<float> (i);
+        fundMag += s * std::cos (omega0 * t);
+        hfMag += s * std::cos (omega0 * 4.0f * t);
+    }
+    return 20.0f * std::log10 ((std::abs (hfMag) / (std::abs (fundMag) + 1.0e-9f)) + 1.0e-12f);
+}
+
 void renderRetrig16th (junovax::dsp::SynthEngine& engine,
                        junovax::dsp::RuntimeParams params,
                        double sampleRate,
@@ -898,6 +986,89 @@ int main (int argc, char** argv)
         std::cout << "hpf_step_before_db=" << hpfSlewBefore << " after_db=" << hpfSlewAfter
                   << " improvement_db=" << (hpfSlewBefore - hpfSlewAfter) << "\n";
 
+        constexpr double hpfOffStepSec = 0.5;
+        auto hpfBypassBase = dryC7SawBase();
+        hpfBypassBase.dcoNoise = 18.0f;
+        hpfBypassBase.dcoSawOn = true;
+        hpfBypassBase.filterCutoff = 0.7f;
+        hpfBypassBase.hpfMode = 3;
+        hpfBypassBase.oversampleMode = 1;
+        auto hpfBypassLegacy = hpfBypassBase;
+        hpfBypassLegacy.measurementLegacyHpfBypassSnap = true;
+        auto hpfBypassShip = hpfBypassBase;
+        juce::AudioBuffer<float> bufHpfOffBefore;
+        juce::AudioBuffer<float> bufHpfOffAfter;
+        {
+            junovax::dsp::SynthEngine eng;
+            renderHpfBypassOff (eng, hpfBypassLegacy, sr, hpfOffStepSec, bufHpfOffBefore);
+            renderHpfBypassOff (eng, hpfBypassShip, sr, hpfOffStepSec, bufHpfOffAfter);
+        }
+        const float hpfOffSlewBefore = maxSlewDb (bufHpfOffBefore, sr, hpfOffStepSec, 2.2);
+        const float hpfOffSlewAfter = maxSlewDb (bufHpfOffAfter, sr, hpfOffStepSec, 2.2);
+        normalizePeakCeiling (bufHpfOffBefore);
+        normalizePeakCeiling (bufHpfOffAfter);
+        writeWav (outDir.getChildFile ("hpf-bypass-off-before.wav"), bufHpfOffBefore, sr);
+        writeWav (outDir.getChildFile ("hpf-bypass-off-after.wav"), bufHpfOffAfter, sr);
+        std::ofstream hpfOffBench (outDir.getChildFile ("hpf-bypass-off-metrics.txt").getFullPathName().toStdString());
+        hpfOffBench << "hpf_off_step_sec=" << hpfOffStepSec << "\n";
+        hpfOffBench << "max_slew_vs_body_db_before=" << hpfOffSlewBefore << "\n";
+        hpfOffBench << "max_slew_vs_body_db_after=" << hpfOffSlewAfter << "\n";
+        hpfOffBench << "slew_improvement_db=" << (hpfOffSlewBefore - hpfOffSlewAfter) << "\n";
+        hpfOffBench << "peak_ceiling_dbfs=-0.5\n";
+        std::cout << "hpf_bypass_off_before_db=" << hpfOffSlewBefore << " after_db=" << hpfOffSlewAfter
+                  << " improvement_db=" << (hpfOffSlewBefore - hpfOffSlewAfter) << "\n";
+
+        junovax::dsp::RuntimeParams releaseBase = dryC7SawBase();
+        releaseBase.dcoSawOn = true;
+        releaseBase.filterCutoff = 0.35f;
+        releaseBase.filterRes = 0.62f;
+        releaseBase.vcfEnv = 72.0f;
+        releaseBase.filtAttack = 0.004f;
+        releaseBase.filtDecay = 0.18f;
+        releaseBase.filtSustain = 0.2f;
+        releaseBase.filtRelease = 0.45f;
+        releaseBase.ampAttack = 0.002f;
+        releaseBase.ampDecay = 0.14f;
+        releaseBase.ampSustain = 0.0f;
+        releaseBase.ampRelease = 0.42f;
+        releaseBase.voiceMode = 0;
+        releaseBase.oversampleMode = 1;
+        auto releaseBug = releaseBase;
+        releaseBug.measurementLegacyPolyReleaseFiltBug = true;
+        auto releaseShip = releaseBase;
+        juce::AudioBuffer<float> bufReleaseBefore;
+        juce::AudioBuffer<float> bufReleaseAfter;
+        const double srRelease48 = 48000.0;
+        {
+            junovax::dsp::SynthEngine eng;
+            renderPolyReleaseRetrig (eng, releaseBug, sr, bufReleaseBefore);
+            renderPolyReleaseRetrig (eng, releaseShip, sr, bufReleaseAfter);
+        }
+        juce::AudioBuffer<float> bufRelease48;
+        {
+            junovax::dsp::SynthEngine eng;
+            renderPolyReleaseRetrig (eng, releaseShip, srRelease48, bufRelease48);
+        }
+        const float retrigHfBefore = attackHfVsFundDb (bufReleaseBefore, sr, 60, 0.22);
+        const float retrigHfAfter = attackHfVsFundDb (bufReleaseAfter, sr, 60, 0.22);
+        const float retrigHf48 = attackHfVsFundDb (bufRelease48, srRelease48, 60, 0.22);
+        normalizePeakCeiling (bufReleaseBefore);
+        normalizePeakCeiling (bufReleaseAfter);
+        normalizePeakCeiling (bufRelease48);
+        writeWav (outDir.getChildFile ("release-retrig-filt-before.wav"), bufReleaseBefore, sr);
+        writeWav (outDir.getChildFile ("release-retrig-filt-after.wav"), bufReleaseAfter, sr);
+        writeWav (outDir.getChildFile ("release-retrig-filt-48k.wav"), bufRelease48, srRelease48);
+        writeWav (outDir.getChildFile ("demo-release-retrig-pluck.wav"), bufReleaseAfter, sr);
+        std::ofstream relBench (outDir.getChildFile ("release-retrig-filt-metrics.txt").getFullPathName().toStdString());
+        relBench << "midi_note=60\n";
+        relBench << "second_attack_hf_vs_fund_db_before=" << retrigHfBefore << "\n";
+        relBench << "second_attack_hf_vs_fund_db_after=" << retrigHfAfter << "\n";
+        relBench << "hf_improvement_db=" << (retrigHfAfter - retrigHfBefore) << "\n";
+        relBench << "second_attack_hf_vs_fund_db_48k=" << retrigHf48 << "\n";
+        relBench << "peak_ceiling_dbfs=-0.5\n";
+        std::cout << "release_retrig_hf_before_db=" << retrigHfBefore << " after_db=" << retrigHfAfter
+                  << " improvement_db=" << (retrigHfAfter - retrigHfBefore) << " hf_48k_db=" << retrigHf48 << "\n";
+
         junovax::dsp::RuntimeParams zipperBase = elite;
         zipperBase.filterRes = 0.62f;
         zipperBase.vcfEnv = 55.0f;
@@ -1137,6 +1308,8 @@ int main (int argc, char** argv)
     runPythonPlot ("plot_retrigger.py", outDir, "0.08");
     runPythonPlot ("plot_vcf_zipper.py", outDir);
     runPythonPlot ("plot_hpf_step.py", outDir, "0.5");
+    runPythonPlot ("plot_hpf_bypass_off.py", outDir, "0.5");
+    runPythonPlot ("plot_release_retrig.py", outDir, "0.22");
     runPythonPlot ("plot_chorus_mod.py", outDir);
 
     std::cout << "JunovaEliteProof wrote " << outDir.getFullPathName() << "\n";

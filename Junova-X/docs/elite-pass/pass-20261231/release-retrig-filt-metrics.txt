@@ -1,0 +1,6 @@
+midi_note=60
+second_attack_hf_vs_fund_db_before=-22.7413
+second_attack_hf_vs_fund_db_after=4.15231
+hf_improvement_db=26.8936
+second_attack_hf_vs_fund_db_48k=6.14777
+peak_ceiling_dbfs=-0.5

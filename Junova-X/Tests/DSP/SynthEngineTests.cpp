@@ -218,6 +218,154 @@ bool testLegatoChokeParamsChangeAudio() noexcept
     return true;
 }
 
+bool testReleaseTailRetriggerFilterAttack() noexcept
+{
+    junovax::dsp::SynthEngine engine;
+    auto makeParams = [] (bool bug) -> junovax::dsp::RuntimeParams
+    {
+        junovax::dsp::RuntimeParams p;
+        p.dcoSawOn = true;
+        p.filterCutoff = 0.35f;
+        p.filterRes = 0.62f;
+        p.vcfEnv = 72.0f;
+        p.filtAttack = 0.004f;
+        p.filtDecay = 0.18f;
+        p.filtSustain = 0.2f;
+        p.filtRelease = 0.45f;
+        p.ampAttack = 0.002f;
+        p.ampDecay = 0.14f;
+        p.ampSustain = 0.0f;
+        p.ampRelease = 0.42f;
+        p.voiceMode = 0;
+        p.oversampleMode = 1;
+        p.measurementLegacyPolyReleaseFiltBug = bug;
+        return p;
+    };
+
+    const int total = static_cast<int> (44100.0 * 1.5);
+    const int offSamples = static_cast<int> (0.11 * 44100.0);
+    const int retrigSamples = static_cast<int> (0.22 * 44100.0);
+    auto render = [&] (bool bug) -> juce::AudioBuffer<float>
+    {
+        engine.prepare (44100.0, 512);
+        engine.setParams (makeParams (bug));
+        engine.reset();
+        juce::AudioBuffer<float> out (1, total);
+        out.clear();
+        juce::AudioBuffer<float> block (2, 512);
+        int written = 0;
+        while (written < total)
+        {
+            const int n = std::min (64, total - written);
+            block.setSize (2, n, false, false, true);
+            juce::MidiBuffer midi;
+            if (written == 0)
+                midi.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (110)), 0);
+            if (written <= offSamples && written + n > offSamples)
+                midi.addEvent (juce::MidiMessage::noteOff (1, 60, 0.0f), offSamples - written);
+            if (written <= retrigSamples && written + n > retrigSamples)
+                midi.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (110)), retrigSamples - written);
+            engine.render (block, midi);
+            out.copyFrom (0, written, block, 0, 0, n);
+            written += n;
+        }
+        return out;
+    };
+
+    const auto bugBuf = render (true);
+    const auto shipBuf = render (false);
+    const int cropLen = total - retrigSamples;
+    juce::AudioBuffer<float> bugCrop (1, cropLen);
+    juce::AudioBuffer<float> shipCrop (1, cropLen);
+    bugCrop.copyFrom (0, 0, bugBuf, 0, retrigSamples, cropLen);
+    shipCrop.copyFrom (0, 0, shipBuf, 0, retrigSamples, cropLen);
+    const float bugHf = hfBandRatio (bugCrop, 44100.0, 60, 1500.0f, 6000.0f);
+    const float shipHf = hfBandRatio (shipCrop, 44100.0, 60, 1500.0f, 6000.0f);
+    std::cout << "release_retrig_hf_ratio_bug=" << bugHf << " ship=" << shipHf << '\n';
+    if (shipHf < bugHf * 1.15f)
+    {
+        std::cerr << "release-tail retrigger did not restore filter attack bug=" << bugHf << " ship=" << shipHf << '\n';
+        return false;
+    }
+    return true;
+}
+
+bool testHpfBypassFadeCompletes() noexcept
+{
+    junovax::dsp::SynthEngine engine;
+    engine.prepare (44100.0, 512);
+    junovax::dsp::RuntimeParams p = {};
+    p.dcoSawOn = true;
+    p.dcoNoise = 18.0f;
+    p.filterCutoff = 0.7f;
+    p.hpfMode = 3;
+    p.oversampleMode = 1;
+
+    const int total = static_cast<int> (44100.0 * 1.2);
+    const int step = static_cast<int> (0.5 * 44100.0);
+    juce::AudioBuffer<float> legacy (1, total);
+    juce::AudioBuffer<float> ship (1, total);
+    legacy.clear();
+    ship.clear();
+    juce::AudioBuffer<float> block (2, 64);
+    juce::MidiBuffer noteOn;
+    noteOn.addEvent (juce::MidiMessage::noteOn (1, 48, static_cast<juce::uint8> (110)), 0);
+
+    auto run = [&] (bool legacyBypass, juce::AudioBuffer<float>& out)
+    {
+        junovax::dsp::RuntimeParams rp = p;
+        rp.measurementLegacyHpfBypassSnap = legacyBypass;
+        engine.setParams (rp);
+        engine.reset();
+        int written = 0;
+        while (written < total)
+        {
+            const int n = 64;
+            const double t = static_cast<double> (written) / 44100.0;
+            rp.hpfMode = (t >= 0.5) ? 0 : 3;
+            engine.setParams (rp);
+            block.setSize (2, n, false, false, true);
+            juce::MidiBuffer mb;
+            if (written == 0)
+                mb = noteOn;
+            engine.render (block, mb);
+            out.copyFrom (0, written, block, 0, 0, n);
+            written += n;
+        }
+    };
+    run (true, legacy);
+    run (false, ship);
+
+    float legacySlew = 0.0f;
+    float shipSlew = 0.0f;
+    const int i0 = step;
+    const int win = static_cast<int> (0.0022 * 44100.0);
+    auto slew = [&] (const juce::AudioBuffer<float>& buf) -> float
+    {
+        float body = 0.0f;
+        for (int i = i0 + win / 2; i < i0 + win; ++i)
+            body = std::max (body, std::abs (buf.getSample (0, i)));
+        float md = 0.0f;
+        float prev = buf.getSample (0, i0);
+        for (int i = 1; i < win; ++i)
+        {
+            const float s = buf.getSample (0, i0 + i);
+            md = std::max (md, std::abs (s - prev));
+            prev = s;
+        }
+        return 20.0f * std::log10 ((md / (body + 1.0e-9f)) + 1.0e-12f);
+    };
+    legacySlew = slew (legacy);
+    shipSlew = slew (ship);
+    std::cout << "hpf_bypass_slew_legacy_db=" << legacySlew << " ship_db=" << shipSlew << '\n';
+    if (shipSlew >= legacySlew - 0.25f)
+    {
+        std::cerr << "HPF bypass fade did not improve slew legacy=" << legacySlew << " ship=" << shipSlew << '\n';
+        return false;
+    }
+    return true;
+}
+
 bool testRapidSameNoteSixteenthPeaks() noexcept
 {
     junovax::dsp::SynthEngine engine;
@@ -291,6 +439,10 @@ int main()
     if (! testLegatoChokeParamsChangeAudio())
         return EXIT_FAILURE;
     if (! testRapidSameNoteSixteenthPeaks())
+        return EXIT_FAILURE;
+    if (! testReleaseTailRetriggerFilterAttack())
+        return EXIT_FAILURE;
+    if (! testHpfBypassFadeCompletes())
         return EXIT_FAILURE;
     if (! testChorusEliteGuards())
         return EXIT_FAILURE;

@@ -93,6 +93,8 @@ struct RuntimeParams
     bool measurementLegacyLegatoSkipStages = false;
     /** Elite A/B: instant master HPF coefficient step (click regression). */
     bool measurementLegacyHpfCoeffSnap = false;
+    /** Elite A/B: clear HPF mode immediately on bypass (pass #6 PR245 bypass-click bug). */
+    bool measurementLegacyHpfBypassSnap = false;
     /** Elite A/B: snap Moog ladder coefficients each target update (zipper regression). */
     bool measurementLegacyVcfCoeffSnap = false;
     /** Elite A/B: snap VCF norm params (no 8 ms smoother) — block-rate zipper regression. */
@@ -107,6 +109,8 @@ struct RuntimeParams
     bool measurementLegacyLegatoAmpPunch = false;
     /** Elite A/B: retrigger filter ADSR on held same-note legato (pre pass-6 resonant pump). */
     bool measurementLegacyFiltLegatoRetrig = false;
+    /** Elite A/B: skip filter retrigger on release-tail same-note hits (pass #6 PR245 bug). */
+    bool measurementLegacyPolyReleaseFiltBug = false;
 };
 
 class SynthEngine

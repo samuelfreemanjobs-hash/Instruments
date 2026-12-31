@@ -1,0 +1,5 @@
+hpf_off_step_sec=0.5
+max_slew_vs_body_db_before=-12.0686
+max_slew_vs_body_db_after=-13.7313
+slew_improvement_db=1.66273
+peak_ceiling_dbfs=-0.5
