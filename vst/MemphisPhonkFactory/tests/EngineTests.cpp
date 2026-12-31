@@ -76,6 +76,23 @@ int main() {
              -48.0f,
          "snare 15-22 kHz alias band below -48 dB rel");
 
+  const auto cowbell = engine.generateCowbell();
+  EXPECT(!cowbell.empty(), "cowbell should have samples");
+  EXPECT(peak(cowbell) <= kCeilingLin + 1.0e-4f, "cowbell peak <= -0.5 dBFS export ceiling");
+  const float cowStep = VoiceSpectralChecks::maxSampleStepFirst(cowbell);
+  EXPECT(cowStep < 0.52f, "cowbell transient max step (first 256) below 0.52 (pass #7 gate)");
+  EXPECT(VoiceSpectralChecks::bandEnergyRelDb(cowbell, engine.getSampleRate(), 15000.0f, 22000.0f) <
+             -58.0f,
+         "cowbell 15-22 kHz alias band below -58 dB rel (pass #7 gate)");
+  EXPECT(tailPeak(cowbell) < 0.035f, "cowbell tail faded below -29 dBFS (last 128 samples)");
+
+  MemphisPhonkEngine engine44100(44100.0);
+  engine44100.setSettings(MemphisPhonkEngine::settingsFromDust(0.35f, 7));
+  const auto cow441 = engine44100.generateCowbell();
+  EXPECT(tailPeak(cow441) < 0.035f, "cowbell tail at 44.1 kHz below -29 dBFS");
+  EXPECT(VoiceSpectralChecks::maxSampleStepFirst(cow441) < 0.52f,
+         "cowbell attack step at 44.1 kHz below 0.52");
+
   {
     const float defaultF0 = KickPitchMeasure::estimateFundamentalHz(kick, engine.getSampleRate());
     EXPECT(std::abs(defaultF0 - 44.0f) <= 0.5f,

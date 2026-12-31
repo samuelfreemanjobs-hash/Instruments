@@ -1,0 +1,59 @@
+{
+  "pass": "cowbell_tail_alias_ci7",
+  "stacked_on_branch": "cursor/drum-factory-open-hat-pass6-6d12",
+  "stacked_on_pr": 248,
+  "branch": "cursor/drum-factory-cowbell-pass7-f5c3",
+  "sample_rate_hz": 48000,
+  "weakest_area_fixed": "cowbell_export_tail_and_square_alias_into_tape",
+  "baseline_rationale": "On pass #6 head (MemphisPhonkEliteMeasure @ 48 kHz), cowbell had the loosest export tail among non-808 voices (-36.01 dBFS last-128 vs open hat -44.51) and the highest remaining HF alias energy in the 15–22 kHz gate (-65.22 dB rel vs open hat -75.62). Attack max-step 0.470 was the next focus after hats/snare.",
+  "gate_metrics": {
+    "cowbell_hf_15k_22k_rel_db": { "better": "more_negative" },
+    "cowbell_attack_max_sample_step_first_256": { "better": "lower" },
+    "cowbell_tail_click_dbfs_last_128": { "better": "more_negative" }
+  },
+  "before": {
+    "source": "metrics_pass7_before_raw.json (PR #248 head)",
+    "cowbell_hf_15k_22k_rel_db": -65.219185,
+    "cowbell_attack_max_sample_step_first_256": 0.469894,
+    "cowbell_tail_click_dbfs": -36.012894,
+    "cpu_percent_per_loop_48k": 0.720897
+  },
+  "after": {
+    "source": "metrics_pass7_after_raw.json",
+    "cowbell_hf_15k_22k_rel_db": -85.084686,
+    "cowbell_attack_max_sample_step_first_256": 0.373032,
+    "cowbell_tail_click_dbfs": -43.90583,
+    "cpu_percent_per_loop_48k": 0.665316
+  },
+  "sample_rate_44100_cowbell": {
+    "source": "metrics_pass7_44100_cowbell.json",
+    "cowbell_tail_click_dbfs": -41.240677,
+    "cowbell_hf_15k_22k_rel_db": -76.79319,
+    "cowbell_attack_max_sample_step_first_256": 0.40503
+  },
+  "engineering": [
+    "Soft-square detuned oscillators (tanh-blended) instead of hard sign(sin) — less harmonic fold into cassette",
+    "Onset envelope + 2.2 ms pre-FX and 3.0 ms post-tape cosine ramps",
+    "Cassette: lower drive, 14-bit crush blend, 5.2 kHz pre-tanh + 7.6 kHz post LPF",
+    "34 ms export tail fade (380 ms one-shot) + attack slew cap 0.52",
+    "ctest @ 48 & 44.1 kHz: cowbell HF < -58 dB rel, max step < 0.52, tail peak < -29 dBFS"
+  ],
+  "artifacts": {
+    "spectrum": "spectrum_cowbell_pass7_before_after.png",
+    "waveform_onset": "waveform_cowbell_onset_pass7.png",
+    "wav_before": "wav_pass7_before/",
+    "wav_after": "wav_pass7_after/"
+  },
+  "regression_checks": {
+    "open_hat_hf_15k_22k_rel_db": -75.624802,
+    "snare_hf_15k_22k_rel_db": -58.174725,
+    "kick_pitch_error_hz": 0.329266,
+    "peak_ceiling_dbfs": -0.543538
+  },
+  "review_fix_stacked": "Regenerated metrics_pass6_after_raw.json to match PR #248 final DSP (codex P2 stale-evidence finding)",
+  "claims": {
+    "daw_tested": false,
+    "pluginval_strictness_5": "CI on push",
+    "windows_vst3_artifact": "memphis-phonk-factory-vst workflow"
+  }
+}
