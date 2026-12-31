@@ -5,8 +5,8 @@
  *
  *   DRY ── latency-matched delay (= OS group delay) ─┐
  *                                                    ├── MIX → OUTPUT trim → ceiling
- *   WET  → SR-stable mid HP → 4× OS tanh drive → biquad lo-fi LP → TPDF bit crush → sample-hold
- *        (4-sample hold crossfade; drive / lo-fi / mid applied per host sample on wet path)
+ *   WET  → SR-stable mid HP → 4× OS tanh drive → biquad lo-fi LP → TPDF bit crush → SR-extra post-LP (fs>48k)
+ *        → sample-hold (hold crossfade duration scales with fs; drive / lo-fi / mid per host sample)
  */
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <juce_dsp/juce_dsp.h>
@@ -38,16 +38,20 @@ public:
   /** Contract surface for headless tests (not realtime UI). */
   float midHpAlpha() const noexcept { return hpSmoothAlpha_; }
   int holdIntervalSamples(float lofiNorm) const noexcept { return holdInterval(lofiNorm); }
+  int holdCrossfadeSamplesTest() const noexcept { return holdCrossfadeSamples(); }
 
 private:
   static float softClip(float x, float drive) noexcept;
   float quantizeBits(float x, float lofiNorm, int channel) noexcept;
   static float decimLpHz(float lofiNorm) noexcept;
   int holdInterval(float lofiNorm) const noexcept;
+  int holdCrossfadeSamples() const noexcept;
   static float applyMidGrit(float x, float midNorm) noexcept;
 
   void runPostDecimationSample(float& sample, float lofi, int channel) noexcept;
   void updateDecimLpCoeffs(int channel, float freqHz) noexcept;
+  void updatePostQuantLpState(int channel, float lofiNorm) noexcept;
+  float applyPostQuantLp(float x, float lofiNorm, int channel) noexcept;
   void delayDryToMatchWetLatency() noexcept;
 
   juce::AudioBuffer<float> dryBuffer_;
@@ -81,6 +85,8 @@ private:
   std::vector<DspBiquad> decimBiquad2_;
   std::vector<float> decimFcCached_;
   std::vector<uint32_t> ditherState_;
+  std::vector<float> postQuantLpState_;
+  std::vector<float> postQuantLpAlpha_;
   float hpSmoothAlpha_ = 0.985f;
   static constexpr float kMidHpHz = 95.0f;
   std::vector<int> holdXfadeLeft_;
