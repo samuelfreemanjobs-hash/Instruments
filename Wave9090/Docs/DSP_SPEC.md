@@ -58,4 +58,8 @@ Output gain + soft limiter
 
 **Parameter smoothing (elite pass 7):** Per-voice ~18 ms one-pole smoother on sub level (808 sine layer) in addition to cutoff/drive/crush/wt position.
 
-**Why:** Pass 6 audit left `subLevel` unsmoothed; 64-sample host block automation produced audible steps on phonk 808 sub sweeps (harness max-jump vs sustain improves >3 dB). Filter resonance remains on SVF coefficient slew (tanh drive vs raw `filterRes` deferred).
+**Why:** Pass 6 audit left `subLevel` unsmoothed; 64-sample host block automation produced audible steps on phonk 808 sub sweeps (harness max-jump vs sustain improves >3 dB).
+
+**Resonance slew alignment (elite pass 8):** SVF coefficient slew (`rSmooth`) unchanged; soft-limit blend and tanh drive now use `resFromSlew` (inverse-mapped from slewed `R`) instead of raw block-rate `filterRes`.
+
+**Why:** Trap resonance rides at 64-sample host blocks showed block-edge sample spikes when feedback gain and tanh drive disagreed during coefficient slews; block-edge max-jump vs sustain improves ~0.46 dB @ 44.1 kHz on the harness.

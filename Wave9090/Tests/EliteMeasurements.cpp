@@ -48,6 +48,8 @@ float midiToHz (int n)
 constexpr double kPass5EngineBaselineUsPerSample = 7.40824;
 /** Frozen pass 6 engine median (`Wave9090EliteMeasurements` on pass 6 branch). */
 constexpr double kPass6EngineBaselineUsPerSample = 7.314494;
+/** Frozen pass 7 engine median (`wave9090-pass7-cpu-bench.txt`). */
+constexpr double kPass7EngineBaselineUsPerSample = 7.32724;
 constexpr int kCpuBenchWarmupRuns = 20;
 constexpr int kCpuBenchMeasureRuns = 51;
 
@@ -1306,6 +1308,111 @@ int main()
     if (pass7EngineDeltaVsPass6Pct > 4.0)
     {
         std::cerr << "Pass 7 CPU regression vs pass6=" << pass7EngineDeltaVsPass6Pct << "%\n";
+        return EXIT_FAILURE;
+    }
+
+    for (double passSr : { 44100.0, 48000.0 })
+    {
+        const auto resZipPass7 =
+            wave9090::test::measureResAutomationZipper<wave9090::test::Pass7RawTanhVoiceManager> (passSr);
+        const auto resZipPass8 = wave9090::test::measureResAutomationZipper<wave9090::engine::VoiceManager> (passSr);
+        const double edgeImprove =
+            resZipPass7.blockEdgeMaxJumpVsSustainRmsDb - resZipPass8.blockEdgeMaxJumpVsSustainRmsDb;
+        std::cout << "pass8_res_sr_" << static_cast<int> (passSr) << " block_edge_improve_dB=" << edgeImprove << '\n';
+        if (passSr == 44100.0 && edgeImprove < 0.35)
+        {
+            std::cerr << "Pass 8 res block-edge gate @44.1k=" << edgeImprove << '\n';
+            return EXIT_FAILURE;
+        }
+    }
+
+    const auto resZipBefore = wave9090::test::measureResAutomationZipper<wave9090::test::Pass7RawTanhVoiceManager> (sr);
+    const auto resZipAfter = wave9090::test::measureResAutomationZipper<wave9090::engine::VoiceManager> (sr);
+    const double resBlockEdgeImprove =
+        resZipBefore.blockEdgeMaxJumpVsSustainRmsDb - resZipAfter.blockEdgeMaxJumpVsSustainRmsDb;
+    const double resDiffImprove = resZipBefore.diffRmsVsSignalRmsDb - resZipAfter.diffRmsVsSignalRmsDb;
+
+    const auto resAuto48Before =
+        wave9090::test::measureResAutomationZipper<wave9090::test::Pass7RawTanhVoiceManager> (48000.0);
+    const auto resAuto48After =
+        wave9090::test::measureResAutomationZipper<wave9090::engine::VoiceManager> (48000.0);
+    const double resBlockEdgeImprove48 =
+        resAuto48Before.blockEdgeMaxJumpVsSustainRmsDb - resAuto48After.blockEdgeMaxJumpVsSustainRmsDb;
+
+    constexpr int kPass8DemoSamples = static_cast<int> (sr * 2.0);
+    auto resDemoBefore =
+        wave9090::test::renderResAutomationDemo<wave9090::test::Pass7RawTanhVoiceManager> (sr, kPass8DemoSamples);
+    auto resDemoAfter = wave9090::test::renderResAutomationDemo<wave9090::engine::VoiceManager> (sr, kPass8DemoSamples);
+    normalizePeak (resDemoBefore, -0.5f);
+    normalizePeak (resDemoAfter, -0.5f);
+    writeWavMono16 (repoEvidenceDir + "/audio/trap-res-automation-before.wav", resDemoBefore, static_cast<int> (sr));
+    writeWavMono16 (repoEvidenceDir + "/audio/trap-res-automation-after.wav", resDemoAfter, static_cast<int> (sr));
+
+    wave9090::engine::VoiceManager pass8EngineCpu;
+    const double pass8EngineMedianUs = medianUsPerSampleBench (pass8EngineCpu, sr, benchSamples);
+    const double pass8EngineDeltaVsPass7Pct =
+        (pass8EngineMedianUs - kPass7EngineBaselineUsPerSample) / kPass7EngineBaselineUsPerSample * 100.0;
+
+    std::ofstream p8Out (outDir + "/wave9090-res-slew-align-report.txt");
+    std::ofstream p8Repo (repoEvidenceDir + "/wave9090-res-slew-align-report.txt");
+    auto p8Line = [&] (const std::string& line)
+    {
+        p8Out << line;
+        p8Repo << line;
+        std::cout << line;
+    };
+    p8Line ("# WAVE-9090 elite pass 8 — SVF resonance slew alignment (pass7 raw tanh drive vs R-matched soft-limit)\n");
+    p8Line ("automation_block_samples=64 focus_metric=block_edge_max_jump_vs_sustain\n");
+    p8Line ("res_block_edge_dB_BEFORE_44100=" + std::to_string (resZipBefore.blockEdgeMaxJumpVsSustainRmsDb) + '\n');
+    p8Line ("res_block_edge_dB_AFTER_44100=" + std::to_string (resZipAfter.blockEdgeMaxJumpVsSustainRmsDb) + '\n');
+    p8Line ("res_block_edge_improve_dB_44100=" + std::to_string (resBlockEdgeImprove) + '\n');
+    p8Line ("res_block_edge_dB_BEFORE_48000=" + std::to_string (resAuto48Before.blockEdgeMaxJumpVsSustainRmsDb) + '\n');
+    p8Line ("res_block_edge_dB_AFTER_48000=" + std::to_string (resAuto48After.blockEdgeMaxJumpVsSustainRmsDb) + '\n');
+    p8Line ("res_block_edge_improve_dB_48000=" + std::to_string (resBlockEdgeImprove48) + '\n');
+    p8Line ("res_diff_rms_vs_signal_dB_BEFORE_44100=" + std::to_string (resZipBefore.diffRmsVsSignalRmsDb) + '\n');
+    p8Line ("res_diff_rms_vs_signal_dB_AFTER_44100=" + std::to_string (resZipAfter.diffRmsVsSignalRmsDb) + '\n');
+    p8Line ("res_diff_improve_dB_44100=" + std::to_string (resDiffImprove) + '\n');
+    p8Line ("pass8_cpu_method=VoiceManager_16voice_3s_44100Hz_warmup20_iters51_median\n");
+    p8Line ("pass7_engine_baseline_us_per_sample=" + std::to_string (kPass7EngineBaselineUsPerSample) + '\n');
+    p8Line ("pass8_engine_median_us_per_sample=" + std::to_string (pass8EngineMedianUs) + '\n');
+    p8Line ("pass8_engine_delta_vs_pass7_baseline_percent=" + std::to_string (pass8EngineDeltaVsPass7Pct) + '\n');
+
+    const auto writePass8CpuBench = [&] (const std::string& path)
+    {
+        std::ofstream f (path);
+        f << "# WAVE-9090 elite pass 8 CPU (stable median bench)\n";
+        f << "method=VoiceManager_16voice_3s_44100Hz_warmup20_iters51_median\n";
+        f << "warmup_runs=" << kCpuBenchWarmupRuns << " measure_runs=" << kCpuBenchMeasureRuns << '\n';
+        f << "pass7_engine_baseline_us_per_sample=" << kPass7EngineBaselineUsPerSample << '\n';
+        f << "pass8_engine_median_us_per_sample=" << pass8EngineMedianUs << '\n';
+        f << "pass8_engine_delta_vs_pass7_baseline_percent=" << pass8EngineDeltaVsPass7Pct << '\n';
+    };
+    writePass8CpuBench (outDir + "/wave9090-pass8-cpu-bench.txt");
+    writePass8CpuBench (repoEvidenceDir + "/wave9090-pass8-cpu-bench.txt");
+
+    const auto writePass8Json = [&] (std::ofstream& j)
+    {
+        j << "{\n  \"pass\": 8,\n  \"focus\": \"resonance_slew_tanh_align\",\n";
+        j << "  \"res_block_edge_improve_dB_44100\": " << resBlockEdgeImprove << ",\n";
+        j << "  \"res_block_edge_improve_dB_48000\": " << resBlockEdgeImprove48 << ",\n";
+        j << "  \"res_diff_improve_dB_44100\": " << resDiffImprove << ",\n";
+        j << "  \"pass7_engine_baseline_us_per_sample\": " << kPass7EngineBaselineUsPerSample << ",\n";
+        j << "  \"pass8_engine_median_us_per_sample\": " << pass8EngineMedianUs << ",\n";
+        j << "  \"pass8_engine_delta_vs_pass7_percent\": " << pass8EngineDeltaVsPass7Pct << "\n}\n";
+    };
+    std::ofstream pass8Json (outDir + "/wave9090-pass8-metrics.json");
+    std::ofstream pass8JsonRepo (repoEvidenceDir + "/wave9090-pass8-metrics.json");
+    writePass8Json (pass8Json);
+    writePass8Json (pass8JsonRepo);
+
+    if (resBlockEdgeImprove < 0.35)
+    {
+        std::cerr << "Pass 8 res block-edge 44.1k=" << resBlockEdgeImprove << '\n';
+        return EXIT_FAILURE;
+    }
+    if (pass8EngineDeltaVsPass7Pct > 4.0)
+    {
+        std::cerr << "Pass 8 CPU regression vs pass7=" << pass8EngineDeltaVsPass7Pct << "%\n";
         return EXIT_FAILURE;
     }
 

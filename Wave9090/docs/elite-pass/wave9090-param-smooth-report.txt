@@ -8,5 +8,5 @@ sub_diff_improve_dB=1.445167
 sub_jump_improve_dB=3.232538
 pass7_cpu_method=VoiceManager_16voice_3s_44100Hz_warmup20_iters51_median
 pass6_engine_baseline_us_per_sample=7.314494
-pass7_engine_median_us_per_sample=7.327238
-pass7_engine_delta_vs_pass6_baseline_percent=0.174230
+pass7_engine_median_us_per_sample=7.587728
+pass7_engine_delta_vs_pass6_baseline_percent=3.735510

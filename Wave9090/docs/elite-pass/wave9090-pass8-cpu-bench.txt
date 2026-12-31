@@ -1,0 +1,6 @@
+# WAVE-9090 elite pass 8 CPU (stable median bench)
+method=VoiceManager_16voice_3s_44100Hz_warmup20_iters51_median
+warmup_runs=20 measure_runs=51
+pass7_engine_baseline_us_per_sample=7.32724
+pass8_engine_median_us_per_sample=7.60125
+pass8_engine_delta_vs_pass7_baseline_percent=3.73961
