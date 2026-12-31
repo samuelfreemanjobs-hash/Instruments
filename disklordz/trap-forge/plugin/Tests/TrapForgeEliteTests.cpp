@@ -83,8 +83,35 @@ int main()
         return EXIT_FAILURE;
     }
 
+    auto snarePass5 = trapforge::renderSnarePass5Reference (snare, sampleRate, 1.0f);
     auto snareNew = trapforge::renderDrumMono (snare, sampleRate, 1.0f);
+    enforceEvidencePeakDbfs (snarePass5, kEvidencePeakDbfs);
     enforceEvidencePeakDbfs (snareNew, kEvidencePeakDbfs);
+
+    const float snareAliasPass5 =
+        trapforge::elite::aliasEnergyAboveHzDb (snarePass5, sampleRate, 4000.0);
+    const float snareAliasNew =
+        trapforge::elite::aliasEnergyAboveHzDb (snareNew, sampleRate, 4000.0);
+    constexpr float kMinSnareAliasImprovementDb = 3.0f;
+    if (snareAliasNew > snareAliasPass5 - kMinSnareAliasImprovementDb)
+    {
+        std::cerr << "snare HF alias gate failed: pass5=" << snareAliasPass5 << " new=" << snareAliasNew
+                  << " (need new at least " << kMinSnareAliasImprovementDb << " dB more negative)\n";
+        return EXIT_FAILURE;
+    }
+
+    const float snareBodyAliasPass5 =
+        trapforge::elite::fundamentalToAliasRatioDb (snarePass5, sampleRate, 120.0f, 320.0f, 4000.0f);
+    const float snareBodyAliasNew =
+        trapforge::elite::fundamentalToAliasRatioDb (snareNew, sampleRate, 120.0f, 320.0f, 4000.0f);
+    constexpr float kMinSnareBodyAliasImprovementDb = 5.0f;
+    if (snareBodyAliasNew > snareBodyAliasPass5 - kMinSnareBodyAliasImprovementDb)
+    {
+        std::cerr << "snare body-vs-alias gate failed: pass5=" << snareBodyAliasPass5 << " new=" << snareBodyAliasNew
+                  << " (need new at least " << kMinSnareBodyAliasImprovementDb << " dB more negative)\n";
+        return EXIT_FAILURE;
+    }
+
     const float snareWire =
         trapforge::elite::wirePeakProminenceDb (snareNew,
                                                 sampleRate,
@@ -97,6 +124,22 @@ int main()
     if (snareWire < 18.0f)
     {
         std::cerr << "snare wire prominence regression: " << snareWire << " dB\n";
+        return EXIT_FAILURE;
+    }
+
+    constexpr double sampleRate441 = 44100.0;
+    auto snarePass5_441 = trapforge::renderSnarePass5Reference (snare, sampleRate441, 1.0f);
+    auto snare441 = trapforge::renderDrumMono (snare, sampleRate441, 1.0f);
+    enforceEvidencePeakDbfs (snarePass5_441, kEvidencePeakDbfs);
+    enforceEvidencePeakDbfs (snare441, kEvidencePeakDbfs);
+    const float snareAliasPass5_441 =
+        trapforge::elite::aliasEnergyAboveHzDb (snarePass5_441, sampleRate441, 4000.0);
+    const float snare441Alias =
+        trapforge::elite::aliasEnergyAboveHzDb (snare441, sampleRate441, 4000.0);
+    if (snare441Alias > snareAliasPass5_441 - kMinSnareAliasImprovementDb)
+    {
+        std::cerr << "snare 44.1 kHz alias gate failed: pass5=" << snareAliasPass5_441
+                  << " new=" << snare441Alias << "\n";
         return EXIT_FAILURE;
     }
 
