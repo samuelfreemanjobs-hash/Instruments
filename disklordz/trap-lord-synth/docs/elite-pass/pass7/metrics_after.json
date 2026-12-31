@@ -68,7 +68,7 @@
     "drift_sideband_db": -41.03259142917885,
     "cutoff_zipper_db": -50.23802358864454,
     "cpu_ms_per_block_16voice": 3.14128,
-    "trap_phonk_depth_score": 91.5
+    "trap_phonk_depth_score": 91.05000000000001
   },
   "areas": {
     "oscillator_aliasing": {
@@ -115,9 +115,9 @@
     },
     "preset_bank_depth": {
       "metric": "trap_phonk_depth_score",
-      "value": 91.5,
+      "value": 91.05000000000001,
       "goal": 85.0,
-      "defect_db_or_units": 0.0,
+      "defect_db_or_units": 0,
       "higher_is_better": true
     }
   },
