@@ -363,20 +363,35 @@ std::vector<float> MemphisPhonkEngine::generateHihat(float duration, bool openHa
 std::vector<float> MemphisPhonkEngine::generateCowbell(float duration, float rootFreq) const {
   const int n = static_cast<int>(sampleRate_ * duration);
   std::vector<float> bell(static_cast<size_t>(n), 0.0f);
+  const auto softSquare = [](float phase) -> float {
+    return std::tanh(std::sin(phase) * 4.25f) * 0.93f;
+  };
   for (int i = 0; i < n; ++i) {
     const float t = static_cast<float>(i) / static_cast<float>(sampleRate_);
-    const float osc1 = signf(std::sin(2.0f * static_cast<float>(kPi) * rootFreq * t));
-    const float osc2 = signf(std::sin(2.0f * static_cast<float>(kPi) * (rootFreq * 1.481f) * t));
-    bell[static_cast<size_t>(i)] = osc1 + osc2;
+    const float p1 = 2.0f * static_cast<float>(kPi) * rootFreq * t;
+    const float p2 = 2.0f * static_cast<float>(kPi) * (rootFreq * 1.481f) * t;
+    const float onset = 1.0f - std::exp(-t * 12000.0f);
+    const float env = onset * std::exp(-t * 9.5f);
+    bell[static_cast<size_t>(i)] = (softSquare(p1) + softSquare(p2) * 0.94f) * env;
   }
   filterHighpass(bell, 900.0f, 2);
-  filterLowpass(bell, 4200.0f, 2);
-  for (size_t i = 0; i < bell.size(); ++i) {
-    const float t = static_cast<float>(i) / static_cast<float>(sampleRate_);
-    bell[i] *= std::exp(-t * 9.5f);
+  filterLowpass(bell, 3800.0f, 2);
+  const int preFxFade = std::max(8, static_cast<int>(sampleRate_ * 0.0022));
+  for (int i = 0; i < preFxFade && i < n; ++i) {
+    const float g = static_cast<float>(i) / static_cast<float>(preFxFade - 1);
+    const float win = 0.5f - 0.5f * std::cos(static_cast<float>(kPi) * g);
+    bell[static_cast<size_t>(i)] *= win;
   }
-  auto out = cassetteFx(std::move(bell), 2.6f, 12, settings_.hissLevel, 8000.0f);
-  finalizeOneShot(out, sampleRate_);
+  auto out = cassetteFx(std::move(bell), 2.15f, 14, settings_.hissLevel, 7600.0f, 5200.0f);
+  const int attackFade = std::max(16, static_cast<int>(sampleRate_ * 0.0030));
+  for (int i = 0; i < attackFade && i < static_cast<int>(out.size()); ++i) {
+    const float g = static_cast<float>(i) / static_cast<float>(attackFade - 1);
+    const float win = 0.5f - 0.5f * std::cos(static_cast<float>(kPi) * g);
+    out[static_cast<size_t>(i)] *= win;
+  }
+  finalizeOneShot(out, sampleRate_, 34.0f);
+  limitMaxSampleStepFirst(out, 256, 0.52f);
+  normalizePeakLocal(out, kOneShotCeilingLin * 0.995f);
   return out;
 }
 

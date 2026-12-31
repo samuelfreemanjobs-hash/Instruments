@@ -103,6 +103,21 @@ Evidence: `metrics_pass6.json`, `spectrum_open_hat_pass6_before_after.png`, `wav
 
 Engine: open-hat-only slower onset, pre-tape soft bus, longer cassette ramps, 42 ms tail fade, export slew guard.
 
+## Cowbell tail + alias pass (PR stacked on #248 — elite CI #7)
+
+| Cowbell gate (48 kHz offline) | Before (pass #6 head) | After |
+|-------------------------------|------------------------|-------|
+| 15–22 kHz alias (rel dB) | **−65.22** | **−85.08** |
+| Max sample step (first 256) | **0.470** | **0.373** |
+| Tail energy (last 128, dBFS) | **−36.01** | **−43.91** |
+| CPU % / 2-bar loop | 0.774 | 0.665 |
+
+44.1 kHz cowbell (harness `--sample-rate 44100`): tail **−41.24 dBFS**, HF **−76.79 dB rel**, max step **0.405**.
+
+Evidence: `metrics_pass7.json`, `spectrum_cowbell_pass7_before_after.png`, `waveform_cowbell_onset_pass7.png`, `wav_pass7_before/` / `wav_pass7_after/`.
+
+Engine: soft-square detuned oscs, tape onset ramps, pre-tanh 5.2 kHz guard, 34 ms tail fade.
+
 ## Not claimed here
 
 - Not DAW-tested (offline export engine + ctest only)
