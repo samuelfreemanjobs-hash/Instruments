@@ -340,7 +340,7 @@ std::vector<float> render808Adaptive (const TrapForgePreset& p, double sr, float
     return mono;
 }
 
-std::vector<float> renderSnare (const TrapForgePreset& p, double sr, float velocity)
+std::vector<float> renderSnarePass5ReferenceImpl (const TrapForgePreset& p, double sr, float velocity)
 {
     const float dur = 0.32f;
     const int n = static_cast<int> (std::ceil (dur * sr));
@@ -451,6 +451,135 @@ std::vector<float> renderSnare (const TrapForgePreset& p, double sr, float veloc
     return mono;
 }
 
+namespace detail
+{
+thread_local std::vector<float> gSnareOsScratch;
+}
+
+std::vector<float> renderSnare (const TrapForgePreset& p, double sr, float velocity)
+{
+    constexpr int kOs = 4;
+    const double srOs = sr * static_cast<double> (kOs);
+    const float dur = 0.32f;
+    const int n = static_cast<int> (std::ceil (dur * sr));
+    const int nOs = n * kOs;
+
+    std::vector<float> mono (static_cast<std::size_t> (n), 0.0f);
+    detail::gSnareOsScratch.resize (static_cast<std::size_t> (nOs));
+    float* const osData = detail::gSnareOsScratch.data();
+
+    juce::Random rng (0x50010001);
+    const float noiseMix = juce::jlimit (0.0f, 1.0f, p.noiseAmount);
+    const float wireHz = 2000.0f + noiseMix * 450.0f;
+    const float wireQ = 3.1f;
+
+    BiquadDf1 wireBp;
+    wireBp.setBandpass (srOs, wireHz, wireQ);
+
+    float hpState = 0.0f;
+    const float hpCoeff = std::exp (-2.0f * juce::MathConstants<float>::pi * 7200.0f / static_cast<float> (srOs));
+    const float hpMix = 1.0f - hpCoeff;
+
+    const float srF = static_cast<float> (srOs);
+    const float invSr = 1.0f / srF;
+    const float twoPiOverSr = (2.0f * juce::MathConstants<float>::pi) * invSr;
+
+    const float pitchDecaySec = juce::jmax (0.008f, p.pitchDecay);
+    const float pitchDecayStep = std::exp (-invSr / pitchDecaySec);
+    const float semitoneScale = p.pitchMod * (1.0f / 12.0f);
+
+    const float snapDecay = juce::jmap (noiseMix, 0.0f, 1.0f, 0.038f, 0.022f);
+    const float snapGain = 0.55f + noiseMix * 0.65f;
+    const float snapDecayStep = std::exp (-invSr / snapDecay);
+    const float flamDecayStep = std::exp (-invSr / (snapDecay * 0.85f));
+    const float wireTailDecayStep = std::exp (-invSr / 0.052f);
+    const float topDecayStep = std::exp (-invSr / 0.011f);
+    const float bodyDecayStep = std::exp (-invSr / 0.085f);
+
+    const int snapAttSamples = juce::jmax (1, static_cast<int> (std::lround (0.00055f * srF)));
+    const int flamStartSample = static_cast<int> (std::lround (0.0018f * srF));
+    const int bodyStartSample = static_cast<int> (std::lround (0.003f * srF));
+    const int tailAttSamples = juce::jmax (1, static_cast<int> (std::lround (0.0016f * srF)));
+    const float invSnapAtt = 1.0f / static_cast<float> (snapAttSamples);
+    const float invTailAtt = 1.0f / static_cast<float> (tailAttSamples);
+
+    const float bodyMixGain = 0.42f + (1.0f - noiseMix) * 0.22f;
+    const float wireMixGain = 0.38f + noiseMix * 0.32f;
+    const float airGain = noiseMix * 0.14f;
+
+    float phase = 0.0f;
+    float prevF0 = p.rootHz;
+    float pitchEnv = 1.0f;
+    float snapEnvPost = 1.0f;
+    float flamEnv = 0.0f;
+    float tailEnv = 0.0f;
+    float topEnv = 1.0f;
+    float bodyEnv = 1.0f;
+    const float ampGateT = dur * 0.85f;
+
+    for (int i = 0; i < nOs; ++i)
+    {
+        const float t = static_cast<float> (i) * invSr;
+        const float ae = adsr (t, p.ampAttack, p.ampDecay, p.ampSustain, p.ampRelease, ampGateT);
+
+        pitchEnv *= pitchDecayStep;
+        const float f0 = p.rootHz * std::exp2 (semitoneScale * pitchEnv);
+        const float instF0 = 0.5f * (f0 + prevF0);
+        phase += twoPiOverSr * instF0;
+        prevF0 = f0;
+        const float membrane = std::sin (phase);
+        if (i == bodyStartSample)
+            bodyEnv = 1.0f;
+        else if (i > bodyStartSample)
+            bodyEnv *= bodyDecayStep;
+        const float bodyLayer = membrane * bodyEnv * bodyMixGain;
+
+        const float rawNoise = rng.nextFloat() * 2.0f - 1.0f;
+        const float wired = wireBp.process (rawNoise);
+
+        float snapEnv = 0.0f;
+        if (i < snapAttSamples)
+            snapEnv = static_cast<float> (i) * invSnapAtt;
+        else
+        {
+            if (i == snapAttSamples)
+                snapEnvPost = 1.0f;
+            else
+                snapEnvPost *= snapDecayStep;
+            snapEnv = snapEnvPost;
+        }
+        if (i == flamStartSample)
+            flamEnv = 1.0f;
+        else if (i > flamStartSample)
+            flamEnv *= flamDecayStep;
+        const float snapLayer = wired * (snapEnv + 0.55f * flamEnv) * snapGain * noiseMix;
+
+        if (i < tailAttSamples)
+            tailEnv = static_cast<float> (i) * invTailAtt;
+        else if (i == tailAttSamples)
+            tailEnv = 1.0f;
+        else
+            tailEnv *= wireTailDecayStep;
+        const float wireLayer = wired * tailEnv * wireMixGain;
+
+        hpState = hpCoeff * hpState + hpMix * rawNoise;
+        topEnv *= topDecayStep;
+        const float air = (rawNoise - hpState) * topEnv * airGain;
+
+        osData[i] = (bodyLayer + snapLayer + wireLayer + air) * ae * velocity;
+    }
+
+    for (int i = 0; i < n; ++i)
+    {
+        const int b = i * kOs;
+        mono[static_cast<std::size_t> (i)] =
+            0.25f * (osData[b] + osData[b + 1] + osData[b + 2] + osData[b + 3]);
+    }
+
+    applyTxAndNormalizePeakInterpolatedOs (mono, p, 4);
+    return mono;
+}
+
 } // namespace
 
 std::vector<float> renderLayeredKickLegacy (const TrapForgePreset& p, double sr, float velocity)
@@ -466,6 +595,11 @@ std::vector<float> render808Legacy (const TrapForgePreset& p, double sr, float v
 std::vector<float> render808Pass4Reference (const TrapForgePreset& p, double sr, float velocity)
 {
     return render808Pass4ReferenceImpl (p, sr, velocity);
+}
+
+std::vector<float> renderSnarePass5Reference (const TrapForgePreset& p, double sr, float velocity)
+{
+    return renderSnarePass5ReferenceImpl (p, sr, velocity);
 }
 
 std::vector<float> renderSnareLegacyFlatNoise (const TrapForgePreset& p, double sr, float velocity)

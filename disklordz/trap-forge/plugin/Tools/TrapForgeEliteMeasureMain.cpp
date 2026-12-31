@@ -169,15 +169,19 @@ double measureKickOnlyCpuPct (const trapforge::TrapForgePreset& kick,
 double measureSnareOnlyCpuPct (const trapforge::TrapForgePreset& snare,
                                double sampleRate,
                                int blockSize,
-                               bool useLegacyFlat)
+                               bool useReferenceRenderer,
+                               bool usePass5Reference)
 {
     constexpr int kSnareIters = 2400;
     const auto t0 = std::chrono::steady_clock::now();
     double acc = 0.0;
     for (int i = 0; i < kSnareIters; ++i)
     {
-        const auto mono = useLegacyFlat ? trapforge::renderSnareLegacyFlatNoise (snare, sampleRate, 1.0f)
-                                        : trapforge::renderDrumMono (snare, sampleRate, 1.0f);
+        const auto mono =
+            useReferenceRenderer
+                ? (usePass5Reference ? trapforge::renderSnarePass5Reference (snare, sampleRate, 1.0f)
+                                     : trapforge::renderSnareLegacyFlatNoise (snare, sampleRate, 1.0f))
+                : trapforge::renderDrumMono (snare, sampleRate, 1.0f);
         for (float s : mono)
             acc += std::abs (s);
     }
@@ -192,7 +196,7 @@ double measureSnareOnlyCpuPct (const trapforge::TrapForgePreset& snare,
 
 int main (int argc, char** argv)
 {
-    const double sampleRate = 48000.0;
+    double sampleRate = 48000.0;
     const int blockSize = 512;
     juce::String outDir = "docs/elite-pass/TrapForge";
     bool baselineTag = true;
@@ -204,6 +208,8 @@ int main (int argc, char** argv)
             outDir = juce::String (argv[++i]);
         else if (arg == "--after")
             baselineTag = false;
+        else if (arg == "--sample-rate" && i + 1 < argc)
+            sampleRate = std::atof (argv[++i]);
     }
 
     const auto presets = trapforge::loadFactoryPresets();
@@ -215,6 +221,7 @@ int main (int argc, char** argv)
     const bool pass2SnareMeasure = outDir.contains ("pass2-snare-spectral");
     const bool pass4GlideMeasure = outDir.contains ("pass4-808-glide");
     const bool pass5CpuMeasure = outDir.contains ("pass5-cpu");
+    const bool pass6SnareMeasure = outDir.contains ("pass6-snare");
     auto kickMono = (baselineTag && pass3KickMeasure)
                         ? trapforge::renderLayeredKickLegacy (kick, sampleRate, 1.0f)
                         : trapforge::renderDrumMono (kick, sampleRate, 1.0f);
@@ -223,10 +230,11 @@ int main (int argc, char** argv)
                      : (baselineTag && pass5CpuMeasure)
                          ? trapforge::render808Pass4Reference (glide808, sampleRate, 1.0f)
                          : trapforge::renderDrumMono (glide808, sampleRate, 1.0f);
-    auto snareMono =
-        (baselineTag && pass2SnareMeasure)
-            ? trapforge::renderSnareLegacyFlatNoise (snare, sampleRate, 1.0f)
-            : trapforge::renderDrumMono (snare, sampleRate, 1.0f);
+    auto snareMono = (baselineTag && pass2SnareMeasure)
+                         ? trapforge::renderSnareLegacyFlatNoise (snare, sampleRate, 1.0f)
+                     : (baselineTag && pass6SnareMeasure)
+                         ? trapforge::renderSnarePass5Reference (snare, sampleRate, 1.0f)
+                         : trapforge::renderDrumMono (snare, sampleRate, 1.0f);
 
     constexpr float kEvidencePeakDbfs = -0.5f;
     enforceEvidencePeakDbfs (kickMono, kEvidencePeakDbfs);
@@ -249,6 +257,8 @@ int main (int argc, char** argv)
 
     const float kickAliasDb = trapforge::elite::fundamentalToAliasRatioDb (kickMono, sampleRate, 40.0f, 200.0f, 8000.0f);
     const float glideAliasDb = trapforge::elite::fundamentalToAliasRatioDb (glideMono, sampleRate, 60.0f, 180.0f, 6000.0f);
+    const float snareBodyAliasDb =
+        trapforge::elite::fundamentalToAliasRatioDb (snareMono, sampleRate, 120.0f, 320.0f, 4000.0f);
 
     const auto t0 = std::chrono::steady_clock::now();
     constexpr int kCpuIters = 800;
@@ -263,8 +273,12 @@ int main (int argc, char** argv)
     const double blockBudgetNs = static_cast<double> (blockSize) / sampleRate * 1.0e9;
     const double cpuPct = (nsPerVoice * blockBudgetNs > 0.0 ? (nsPerVoice / blockBudgetNs) * 100.0 : 0.0);
 
-    const double snareOnlyCpuPct =
-        measureSnareOnlyCpuPct (snare, sampleRate, blockSize, baselineTag && pass2SnareMeasure);
+    const double snareOnlyCpuPct = measureSnareOnlyCpuPct (
+        snare,
+        sampleRate,
+        blockSize,
+        baselineTag && (pass2SnareMeasure || pass6SnareMeasure),
+        pass6SnareMeasure);
     const double kickOnlyCpuPct =
         pass3KickMeasure ? measureKickOnlyCpuPct (kick, sampleRate, blockSize, baselineTag) : 0.0;
     const double glide808OnlyCpuPct =
@@ -301,6 +315,7 @@ int main (int argc, char** argv)
     printJsonLine ("glide_alias_above_6k_vs_fund_db", glideAliasDb);
     printJsonLine ("snare_peak_dbfs", snareMetrics.peakDbfs);
     printJsonLine ("snare_alias_above_4k_norm_db", snareMetrics.aliasEnergyAbove4kDb);
+    printJsonLine ("snare_body_vs_alias_above_4k_db", snareBodyAliasDb);
     printSnareBandMetrics (snareMono, sampleRate);
     printJsonLine ("snare_onset_max_jump_normalized",
                    trapforge::elite::attackOnsetMaxJumpNormalized (snareMono, sampleRate, 0.002f));

@@ -1,0 +1,158 @@
+{
+  "plugin": "TRAP-FORGE",
+  "pass": "6-snare-anti-alias",
+  "sample_rate_hz": 48000,
+  "buffer_samples": 512,
+  "snare_attack_window_s": [
+    0.0,
+    0.08
+  ],
+  "evidence_peak_dbfs_target": -0.5,
+  "primary_fix": "snare_4x_internal_synth_4x_interpolated_tx_drive",
+  "gate_metric": "snare_alias_above_4k_norm_db",
+  "measured": {
+    "before": {
+      "tag": "before",
+      "sample_rate_hz": 48000,
+      "buffer": 512,
+      "snare_attack_window_s": [
+        0,
+        0.08
+      ],
+      "kick_peak_dbfs": -0.5,
+      "kick_max_sample_jump": 0.253924,
+      "kick_alias_above_8k_vs_fund_db": -64.6848,
+      "legacy_glide_dfdt_jump_hz_per_s": 429.375,
+      "glide_end_window_max_jump": 0.0345691,
+      "glide_end_window_max_jump_normalized": 0.0366217,
+      "smooth_glide_analytic_dfdt_jump_hz_per_s": 0,
+      "glide_max_sample_jump": 0.0345691,
+      "glide_alias_above_6k_vs_fund_db": -60.6295,
+      "snare_peak_dbfs": -0.5,
+      "snare_alias_above_4k_norm_db": -22.5848,
+      "snare_body_vs_alias_above_4k_db": -16.7056,
+      "snare_band_body_200hz_dbfs": -16.1787,
+      "snare_band_wire_1p5_4k_dbfs": -27.417,
+      "snare_band_hiss_above_8k_dbfs": -42.2557,
+      "snare_wire_peak_prominence_1p5_4k_db": 20.7779,
+      "snare_onset_max_jump_normalized": 0.564925,
+      "offline_render_ns_per_voice": 5526830.0,
+      "estimated_cpu_pct_48k_512_one_voice": 51.814,
+      "snare_only_cpu_pct_48k_512": 7.94138,
+      "tx_drive_applied_in_render": 1
+    },
+    "after": {
+      "tag": "after",
+      "sample_rate_hz": 48000,
+      "buffer": 512,
+      "snare_attack_window_s": [
+        0,
+        0.08
+      ],
+      "kick_peak_dbfs": -0.5,
+      "kick_max_sample_jump": 0.253924,
+      "kick_alias_above_8k_vs_fund_db": -64.6848,
+      "legacy_glide_dfdt_jump_hz_per_s": 429.375,
+      "glide_end_window_max_jump": 0.0345691,
+      "glide_end_window_max_jump_normalized": 0.0366217,
+      "smooth_glide_analytic_dfdt_jump_hz_per_s": 0,
+      "glide_max_sample_jump": 0.0345691,
+      "glide_alias_above_6k_vs_fund_db": -60.6295,
+      "snare_peak_dbfs": -0.5,
+      "snare_alias_above_4k_norm_db": -29.1932,
+      "snare_body_vs_alias_above_4k_db": -24.9383,
+      "snare_band_body_200hz_dbfs": -15.0446,
+      "snare_band_wire_1p5_4k_dbfs": -31.578,
+      "snare_band_hiss_above_8k_dbfs": -48.9652,
+      "snare_wire_peak_prominence_1p5_4k_db": 18.4561,
+      "snare_onset_max_jump_normalized": 0.16283,
+      "offline_render_ns_per_voice": 5483170.0,
+      "estimated_cpu_pct_48k_512_one_voice": 51.4047,
+      "snare_only_cpu_pct_48k_512": 16.561,
+      "tx_drive_applied_in_render": 1
+    },
+    "delta": {
+      "snare_alias_above_4k_norm_db": -6.6084,
+      "snare_body_vs_alias_above_4k_db": -8.232700000000001,
+      "snare_wire_peak_prominence_1p5_4k_db": -2.3217999999999996,
+      "snare_band_wire_1p5_4k_dbfs": -4.160999999999998,
+      "snare_band_hiss_above_8k_dbfs": -6.709500000000006,
+      "snare_onset_max_jump_normalized": -0.402095,
+      "kick_alias_above_8k_vs_fund_db": 0.0,
+      "glide_alias_above_6k_vs_fund_db": 0.0,
+      "estimated_cpu_pct_48k_512_one_voice": -0.4093000000000018,
+      "snare_only_cpu_pct_48k_512": 8.619620000000001
+    },
+    "sample_rate_44100": {
+      "before": {
+        "tag": "before",
+        "sample_rate_hz": 44100,
+        "buffer": 512,
+        "snare_attack_window_s": [
+          0,
+          0.08
+        ],
+        "kick_peak_dbfs": -0.5,
+        "kick_max_sample_jump": 0.27458,
+        "kick_alias_above_8k_vs_fund_db": -64.8295,
+        "legacy_glide_dfdt_jump_hz_per_s": 429.375,
+        "glide_end_window_max_jump": 0.037603,
+        "glide_end_window_max_jump_normalized": 0.0398358,
+        "smooth_glide_analytic_dfdt_jump_hz_per_s": 0,
+        "glide_max_sample_jump": 0.0376094,
+        "glide_alias_above_6k_vs_fund_db": -52.1894,
+        "snare_peak_dbfs": -0.5,
+        "snare_alias_above_4k_norm_db": -22.2884,
+        "snare_body_vs_alias_above_4k_db": -16.509,
+        "snare_band_body_200hz_dbfs": -16.2173,
+        "snare_band_wire_1p5_4k_dbfs": -26.7398,
+        "snare_band_hiss_above_8k_dbfs": -42.2354,
+        "snare_wire_peak_prominence_1p5_4k_db": 19.6493,
+        "snare_onset_max_jump_normalized": 0.336489,
+        "offline_render_ns_per_voice": 5023110.0,
+        "estimated_cpu_pct_48k_512_one_voice": 43.2655,
+        "snare_only_cpu_pct_48k_512": 6.7072,
+        "tx_drive_applied_in_render": 1
+      },
+      "after": {
+        "tag": "after",
+        "sample_rate_hz": 44100,
+        "buffer": 512,
+        "snare_attack_window_s": [
+          0,
+          0.08
+        ],
+        "kick_peak_dbfs": -0.5,
+        "kick_max_sample_jump": 0.27458,
+        "kick_alias_above_8k_vs_fund_db": -64.8295,
+        "legacy_glide_dfdt_jump_hz_per_s": 429.375,
+        "glide_end_window_max_jump": 0.037603,
+        "glide_end_window_max_jump_normalized": 0.0398358,
+        "smooth_glide_analytic_dfdt_jump_hz_per_s": 0,
+        "glide_max_sample_jump": 0.0376094,
+        "glide_alias_above_6k_vs_fund_db": -52.1894,
+        "snare_peak_dbfs": -0.5,
+        "snare_alias_above_4k_norm_db": -29.4601,
+        "snare_body_vs_alias_above_4k_db": -25.07,
+        "snare_band_body_200hz_dbfs": -15.5577,
+        "snare_band_wire_1p5_4k_dbfs": -32.2919,
+        "snare_band_hiss_above_8k_dbfs": -49.4915,
+        "snare_wire_peak_prominence_1p5_4k_db": 18.0784,
+        "snare_onset_max_jump_normalized": 0.173962,
+        "offline_render_ns_per_voice": 5116600.0,
+        "estimated_cpu_pct_48k_512_one_voice": 44.0707,
+        "snare_only_cpu_pct_48k_512": 14.187,
+        "tx_drive_applied_in_render": 1
+      },
+      "delta": {
+        "snare_alias_above_4k_norm_db": -7.171700000000001,
+        "snare_body_vs_alias_above_4k_db": -8.561
+      }
+    }
+  },
+  "notes": [
+    "Before = pass-5 stack snare (base-rate synth + legacy per-sample tanh OS).",
+    "After = 4\u00d7 membrane/noise/filters + box downsample + 4\u00d7 interpolated tanh drive.",
+    "Kick / 808 paths unchanged from pass 5."
+  ]
+}

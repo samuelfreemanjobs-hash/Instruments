@@ -22,4 +22,7 @@ std::vector<float> render808Legacy (const TrapForgePreset& preset, double sample
 /** Pass-4 reference (full-buffer 4× glide osc + 4× interp drive) for pass-5 CPU before/after. */
 std::vector<float> render808Pass4Reference (const TrapForgePreset& preset, double sampleRate, float velocity = 1.0f);
 
+/** Pass-5 stack snare (base-rate synth + legacy per-sample tanh OS) for pass-6 before/after. */
+std::vector<float> renderSnarePass5Reference (const TrapForgePreset& preset, double sampleRate, float velocity = 1.0f);
+
 } // namespace trapforge
