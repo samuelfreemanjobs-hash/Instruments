@@ -59,6 +59,9 @@ void TrapVoice::reset()
     for (auto& f : formants)
         f.reset();
     filterCutoffHeldHz = 7000.f;
+    logCutoffGlideStart = logCutoffGlideDest = std::log (7000.f);
+    cutoffGlideTotalSamples = 1;
+    cutoffGlideElapsedSamples = 0;
     filterResHeld = 0.55f;
 }
 
@@ -523,7 +526,17 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
 
     float logCut = std::log (juce::jmax (20.f, filterCutoffHeldHz));
     const float logTarget = std::log (juce::jmax (20.f, blockTargetCutoff));
-    const float logStep = n > 0 ? (logTarget - logCut) / float (n) : 0.f;
+    if (std::abs (logTarget - logCutoffGlideDest) > 1.e-5f)
+    {
+        logCutoffGlideStart = logCut;
+        logCutoffGlideDest = logTarget;
+        cutoffGlideElapsedSamples = 0;
+        cutoffGlideTotalSamples = sampleRate > 0.0 ? juce::jmax (1, int (0.010 * sampleRate)) : 1;
+    }
+    const bool completeGlideThisBlock = n >= 256;
+    const float logStepThisBlock = completeGlideThisBlock && n > 0
+                                       ? (logTarget - logCut) / float (n)
+                                       : 0.f;
 
     const double portAlpha = patch.portamentoSec > 0.001f ? std::exp (-1. / (patch.portamentoSec * sampleRate)) : 0.;
 
@@ -554,7 +567,18 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         const double step = juce::jlimit (1e-9, 0.5, baseFreq / sampleRate);
         const float morph = juce::jlimit (0.05f, 0.95f, patch.oscMorph + 0.22f * lfo * patch.swellDepth);
 
-        logCut += logStep;
+        if (completeGlideThisBlock)
+            logCut += logStepThisBlock;
+        else if (cutoffGlideElapsedSamples < cutoffGlideTotalSamples)
+        {
+            ++cutoffGlideElapsedSamples;
+            const float t = float (cutoffGlideElapsedSamples)
+                          / float (juce::jmax (1, cutoffGlideTotalSamples));
+            const float s = t * t * (3.f - 2.f * t);
+            logCut = logCutoffGlideStart + (logCutoffGlideDest - logCutoffGlideStart) * s;
+        }
+        else
+            logCut = logCutoffGlideDest;
         const float glideCutoffHz = std::exp (logCut);
 
         const float swellAmt = patch.swellDepth * (0.15f + 0.85f * modWheel01);
@@ -642,7 +666,7 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
             out.addSample (0, start + i, y);
     }
 
-    filterCutoffHeldHz = blockTargetCutoff;
+    filterCutoffHeldHz = completeGlideThisBlock ? blockTargetCutoff : std::exp (logCut);
 
     if (! env.isActive())
         clearCurrentNote();

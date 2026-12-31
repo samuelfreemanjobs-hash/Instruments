@@ -270,13 +270,17 @@ int runSingleAudition (int presetIndex, const juce::File& wavFile)
     return writeWavFile (wavFile, audio, OfflineAudition::kSampleRate, 24) ? kExitOk : kExitFail;
 }
 
-int runEliteNote (const juce::File& jsonFile, int midiNote, float holdSeconds, const juce::File& wavFile)
+int runEliteNote (const juce::File& jsonFile,
+                  int midiNote,
+                  float holdSeconds,
+                  const juce::File& wavFile,
+                  double sampleRate)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
     TrapLordSynthAudioProcessor proc;
     if (! proc.applyParamsFromJsonFile (jsonFile))
         return kExitFail;
-    const double sr = OfflineAudition::kSampleRate;
+    const double sr = sampleRate > 0. ? sampleRate : OfflineAudition::kSampleRate;
     const int samples = juce::jmax (1, int (std::round (holdSeconds * sr)));
     juce::AudioBuffer<float> audio (2, samples);
     if (! proc.renderNoteOffline (midiNote, 110, audio, sr, holdSeconds))
@@ -429,8 +433,9 @@ int main (int argc, char* argv[])
     {
         if (argc < 6)
             return kExitFail;
+        const double sr = argc >= 7 ? std::atof (argv[6]) : OfflineAudition::kSampleRate;
         return runEliteNote (juce::File (argv[2]), std::atoi (argv[3]), float (std::atof (argv[4])),
-                             juce::File (argv[5]));
+                             juce::File (argv[5]), sr);
     }
 
     if (command == "elite-cutoff-ramp")

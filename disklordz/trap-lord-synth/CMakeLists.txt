@@ -128,3 +128,9 @@ add_test(
     COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cutoff_zipper_pass6.py"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 set_tests_properties(TrapLordSynthCutoffSmoothPass6 PROPERTIES LABELS "trap-lord")
+
+add_test(
+    NAME TrapLordSynthPresetDepthPass7
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_preset_depth_pass7.py"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties(TrapLordSynthPresetDepthPass7 PROPERTIES LABELS "trap-lord")

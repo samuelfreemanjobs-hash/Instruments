@@ -16,18 +16,18 @@
     "Hits/FX": 33
   },
   "achievedQuotas": {
-    "Bass": 16,
-    "Bells": 16,
-    "Brass": 19,
-    "Choir": 30,
-    "Church Keys/EP": 8,
-    "Hits/FX": 17,
-    "Leads": 29,
-    "Organ": 10,
     "Pads": 60,
-    "Strings": 15,
+    "Leads": 29,
+    "Synth Keys": 20,
     "Swells": 29,
-    "Synth Keys": 20
+    "Brass": 19,
+    "Strings": 15,
+    "Church Keys/EP": 8,
+    "Organ": 10,
+    "Bells": 16,
+    "Bass": 16,
+    "Choir": 30,
+    "Hits/FX": 17
   },
   "diversityGate": {
     "audioCorrMax": 0.92,
@@ -40,18 +40,18 @@
     "crossCategoryRejects": 0
   },
   "categoryQuotas": {
-    "Bass": 16,
-    "Bells": 16,
-    "Brass": 19,
-    "Choir": 30,
-    "Church Keys/EP": 8,
-    "Hits/FX": 17,
-    "Leads": 29,
-    "Organ": 10,
     "Pads": 60,
-    "Strings": 15,
+    "Leads": 29,
+    "Synth Keys": 20,
     "Swells": 29,
-    "Synth Keys": 20
+    "Brass": 19,
+    "Strings": 15,
+    "Church Keys/EP": 8,
+    "Organ": 10,
+    "Bells": 16,
+    "Bass": 16,
+    "Choir": 30,
+    "Hits/FX": 17
   },
   "presets": [
     {
@@ -2065,7 +2065,7 @@
       "macroDirt": 1,
       "macroMovement": 0.5777744631876358,
       "macroSpace": 0.08340214117298458,
-      "name": "Leads Brass Lead Southern Blade 139"
+      "name": "Leads Trap Dark Lead 139"
     },
     {
       "category": "Leads",
@@ -3022,7 +3022,7 @@
       "macroDirt": 0.9266493004697401,
       "macroMovement": 0.538583747037393,
       "macroSpace": 0.3622361615357076,
-      "name": "Synth Keys Wurli Dirt Reverse Tine 247"
+      "name": "Synth Underground Phonk Keys 247"
     },
     {
       "category": "Synth Keys",
@@ -6888,7 +6888,7 @@
     {
       "category": "Bass",
       "bank": 1,
-      "subStyle": "Impact",
+      "subStyle": "Phonk",
       "engine": 22,
       "filterType": 1,
       "attack": 0.00918998082394025,
@@ -6916,7 +6916,7 @@
       "macroDirt": 0.6768915266925574,
       "macroMovement": 0.6037153551011918,
       "macroSpace": 0.7188158106624959,
-      "name": "Bass Impact Grim Drone 34"
+      "name": "Bass Phonk Memphis 808 34"
     },
     {
       "category": "Bass",
@@ -6949,7 +6949,7 @@
       "macroDirt": 0.9421231887334015,
       "macroMovement": 0.6920807038807535,
       "macroSpace": 0.9118199364851768,
-      "name": "Bass Distort Haunted Drone 18"
+      "name": "Bass Trap Dungeon Sub 18"
     },
     {
       "category": "Bass",
@@ -8401,7 +8401,7 @@
       "macroDirt": 0.51,
       "macroMovement": 0.56872877684026,
       "macroSpace": 0.46027377234251066,
-      "name": "Hits Impact Dusty Stab 39"
+      "name": "Hits Phonk Cowbell Stab 39"
     },
     {
       "category": "Hits/FX",

@@ -113,6 +113,10 @@ private:
     float pluckOnsetAmt = 0.f;
     float morphAaLp = 0.f;
     float filterCutoffHeldHz = 7000.f;
+    float logCutoffGlideStart = std::log (7000.f);
+    float logCutoffGlideDest = std::log (7000.f);
+    int cutoffGlideTotalSamples = 1;
+    int cutoffGlideElapsedSamples = 0;
     float filterResHeld = 0.55f;
     float glideResonanceToward (float target) noexcept;
     float pitchTrackedCutoff (float baseHz) const;
