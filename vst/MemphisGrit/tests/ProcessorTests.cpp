@@ -223,5 +223,18 @@ int main() {
            "hold interval scales with sample rate from 48 kHz anchor");
   }
 
+  // Pass 7: hold crossfade length scales with sample rate (48 kHz anchor = 4 samples).
+  {
+    MemphisGritDsp d48;
+    d48.prepare(48000.0, kBlock, 1);
+    MemphisGritDsp d96;
+    d96.prepare(96000.0, kBlock, 1);
+    MemphisGritDsp d44;
+    d44.prepare(44100.0, kBlock, 1);
+    expect(d48.holdCrossfadeSamplesTest() == 4, "hold xfade 4 samples @ 48 kHz");
+    expect(d96.holdCrossfadeSamplesTest() == 8, "hold xfade 8 samples @ 96 kHz");
+    expect(d44.holdCrossfadeSamplesTest() == 4, "hold xfade rounds to 4 @ 44.1 kHz");
+  }
+
   return gFailures == 0 ? 0 : 1;
 }
