@@ -3,7 +3,6 @@ name: Drum Factory VST (MemphisPhonkFactory)
 on:
   workflow_dispatch:
   pull_request:
-    branches: [main]
     paths:
       - "vst/MemphisPhonkFactory/**"
       - "plugins/MemphisPhonkFactory/**"

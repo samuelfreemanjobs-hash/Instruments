@@ -1,0 +1,55 @@
+{
+  "pass": "808_tuning_ci2",
+  "stacked_on_pr": 177,
+  "branch": "cursor/drum-factory-808-tuning-pass-2d70",
+  "sample_rate_hz": 48000,
+  "kick_pitch_contract": {
+    "measurement_window_sec_after": [0.32, 0.48],
+    "tolerance_hz": 0.5,
+    "export_variants_tested": 4,
+    "enforced_by": "ctest MemphisPhonkEngineContracts"
+  },
+  "before": {
+    "source": "metrics_tuning_before.json (engine + legacy 0.08–0.28 s f0 window)",
+    "kick_pitch": {
+      "estimated_fundamental_hz": 50.847,
+      "target_end_hz": 44.0,
+      "error_hz": 6.847
+    },
+    "kick_hf_15k_22k_rel_db": -67.08,
+    "cpu_percent_per_loop_48k": 0.633
+  },
+  "after": {
+    "source": "metrics_tuning_after.json",
+    "kick_pitch": {
+      "measurement_window_sec": [0.32, 0.48],
+      "estimated_fundamental_hz": 44.327,
+      "target_end_hz": 44.0,
+      "error_hz": 0.327
+    },
+    "kick_hf_15k_22k_rel_db": -66.71,
+    "cpu_percent_per_loop_48k": 0.619
+  },
+  "secondary_improvement": {
+    "weakest_area_chosen": "kick_attack_click_and_saturation_alias",
+    "changes": [
+      "sub-ms click fade-in gate on transient noise",
+      "5.8 kHz pre-tanh lowpass on kick cassette chain (drive 3.2→3.0)"
+    ],
+    "kick_attack_max_sample_step_first_256": {
+      "before": 0.3618,
+      "after": 0.2316
+    }
+  },
+  "artifacts": {
+    "spectrum_full": "spectrum_kick_tuning_before_after.png",
+    "spectrum_fundamental_zoom": "spectrum_kick_fundamental_tuning.png",
+    "demo_wavs_after": "wav_tuning_after/demo_kick.wav",
+    "demo_wavs_before": "wav_tuning_before/demo_kick.wav"
+  },
+  "claims": {
+    "daw_tested": false,
+    "pluginval_strictness_5": true,
+    "windows_vst3_artifact": "CI drum-factory-memphis-phonk-vst3-windows-x64 (see PR body run link)"
+  }
+}

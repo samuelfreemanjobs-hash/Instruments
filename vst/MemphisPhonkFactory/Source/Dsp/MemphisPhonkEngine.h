@@ -69,7 +69,8 @@ private:
   Settings settings_;
 
   std::vector<float> cassetteFx(std::vector<float> audio, float drive, int bitDepth,
-                                float hissLevel, float lpfCutoff) const;
+                                float hissLevel, float lpfCutoff,
+                                float preTanhLowpassHz = 0.0f) const;
   std::vector<float> applyWowFlutter(const std::vector<float> &loop) const;
 
   void filterLowpass(std::vector<float> &data, float cutoffHz, int order) const;

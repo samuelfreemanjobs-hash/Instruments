@@ -4,6 +4,7 @@
  * Usage: EliteMeasure [--json path] [--out-dir wav_dir]
  */
 #include "Dsp/DrumPattern.h"
+#include "Dsp/KickPitchMeasure.h"
 #include "Dsp/MemphisPhonkEngine.h"
 #include <juce_core/juce_core.h>
 #include <chrono>
@@ -168,30 +169,6 @@ float bandEnergyDbfs(const std::vector<float> &samples, double sr, float f0, flo
   return 10.0f * static_cast<float>(std::log10(e / eAll + 1e-12));
 }
 
-float estimateKickFundamentalHz(const std::vector<float> &kick, double sr) {
-  const int i0 = static_cast<int>(sr * 0.08);
-  const int i1 = static_cast<int>(sr * 0.28);
-  if (i1 >= static_cast<int>(kick.size())) {
-    return 0.0f;
-  }
-  int bestLag = 0;
-  float bestCorr = -1.0f;
-  const int minLag = static_cast<int>(sr / 120.0);
-  const int maxLag = static_cast<int>(sr / 35.0);
-  for (int lag = minLag; lag <= maxLag; ++lag) {
-    double c = 0.0;
-    for (int i = i0; i < i1 - lag; ++i) {
-      c += static_cast<double>(kick[static_cast<size_t>(i)]) *
-           static_cast<double>(kick[static_cast<size_t>(i + lag)]);
-    }
-    if (c > bestCorr) {
-      bestCorr = static_cast<float>(c);
-      bestLag = lag;
-    }
-  }
-  return bestLag > 0 ? static_cast<float>(sr) / static_cast<float>(bestLag) : 0.0f;
-}
-
 struct VoiceMetrics {
   float peak_dbfs = -120.0f;
   float true_peak_dbfs = -120.0f;
@@ -252,7 +229,7 @@ int main(int argc, char **argv) {
   const auto hm = analyzeVoice(hat, sr);
   const auto cm = analyzeVoice(cow, sr);
 
-  const float kickFund = estimateKickFundamentalHz(kick, sr);
+  const float kickFund = KickPitchMeasure::estimateFundamentalHz(kick, sr);
   const float kickTargetEnd = 44.0f;
   const float kickPitchErrHz = std::abs(kickFund - kickTargetEnd);
 
@@ -330,6 +307,9 @@ int main(int argc, char **argv) {
                            ",\"hf_15k_22k_rel_db\":" + std::to_string(cm.hf_15k_22k_dbfs) +
                            ",\"tail_click_dbfs\":" + std::to_string(cm.tail_click_dbfs) + "}" +
                            "}," + "\"kick_pitch\":{"
+                           "\"measurement_window_sec\":[" +
+                           std::to_string(KickPitchMeasure::kPitchSettleStartSec) + "," +
+                           std::to_string(KickPitchMeasure::kPitchSettleEndSec) + "]," +
                            "\"estimated_fundamental_hz\":" + std::to_string(kickFund) +
                            ",\"target_end_hz\":" + std::to_string(kickTargetEnd) +
                            ",\"error_hz\":" + std::to_string(kickPitchErrHz) + "}," +

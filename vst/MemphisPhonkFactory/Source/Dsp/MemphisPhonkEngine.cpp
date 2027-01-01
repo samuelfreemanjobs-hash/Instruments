@@ -161,7 +161,10 @@ void MemphisPhonkEngine::filterHighpass(std::vector<float> &data, float cutoffHz
 
 std::vector<float> MemphisPhonkEngine::cassetteFx(std::vector<float> audio, float drive,
                                                   int bitDepth, float hissLevel,
-                                                  float lpfCutoff) const {
+                                                  float lpfCutoff, float preTanhLowpassHz) const {
+  if (preTanhLowpassHz > 200.0f) {
+    filterLowpass(audio, preTanhLowpassHz, 2);
+  }
   Rng rng(settings_.seed != 0 ? settings_.seed : 1337);
   const float steps = static_cast<float>(1 << (bitDepth - 1));
   for (float &x : audio) {
@@ -184,17 +187,22 @@ std::vector<float> MemphisPhonkEngine::generateKick(float duration, float startF
   Rng rng(settings_.seed != 0 ? settings_.seed + 1 : 4242);
   const int n = static_cast<int>(sampleRate_ * duration);
   std::vector<float> kick(static_cast<size_t>(n), 0.0f);
-  double phase = 0.0;
+  const double sr = sampleRate_;
   for (int i = 0; i < n; ++i) {
-    const float t = static_cast<float>(i) / static_cast<float>(sampleRate_);
-    const float freq = endFreq + (startFreq - endFreq) * std::exp(-t * punch);
-    phase += 2.0 * kPi * freq / sampleRate_;
+    const float t = static_cast<float>(i) / static_cast<float>(sr);
+    const double phase =
+        2.0 * kPi *
+        (static_cast<double>(endFreq) * static_cast<double>(t) +
+         (static_cast<double>(startFreq) - static_cast<double>(endFreq)) *
+             (1.0 - std::exp(-static_cast<double>(punch) * static_cast<double>(t))) /
+             static_cast<double>(punch));
     const float body = static_cast<float>(std::sin(phase));
-    const float click = rng.normal(0.3f) * std::exp(-t * 140.0f);
+    const float clickGate = 1.0f - std::exp(-t * 12000.0f);
+    const float click = rng.normal(0.3f) * std::exp(-t * 140.0f) * clickGate;
     const float amp = std::exp(-t * 5.5f);
     kick[static_cast<size_t>(i)] = (body + click) * amp;
   }
-  auto out = cassetteFx(std::move(kick), 3.2f, 12, settings_.hissLevel, 7500.0f);
+  auto out = cassetteFx(std::move(kick), 3.0f, 12, settings_.hissLevel, 7500.0f, 5800.0f);
   finalizeOneShot(out, sampleRate_);
   return out;
 }

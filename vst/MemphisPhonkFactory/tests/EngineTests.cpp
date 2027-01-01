@@ -2,6 +2,7 @@
 #include <iostream>
 #include <juce_core/juce_core.h>
 #include "Dsp/DrumPattern.h"
+#include "Dsp/KickPitchMeasure.h"
 #include "Dsp/MemphisPhonkEngine.h"
 #include "Dsp/PackExportOptions.h"
 
@@ -45,6 +46,20 @@ int main() {
   EXPECT(peak(kick) <= kCeilingLin + 1.0e-4f, "kick peak <= -0.5 dBFS export ceiling");
   EXPECT(tailPeak(kick) < 0.08f, "kick tail faded (no hard chop near -22 dBFS)");
   EXPECT(std::abs(kick.back()) < 0.01f, "kick last sample near zero after tail fade");
+
+  {
+    const float defaultF0 = KickPitchMeasure::estimateFundamentalHz(kick, engine.getSampleRate());
+    EXPECT(std::abs(defaultF0 - 44.0f) <= 0.5f,
+           "default kick settled f0 within 0.5 Hz of 44 Hz end pitch");
+    for (int i = 1; i <= 4; ++i) {
+      const float kickStart = 125.0f + static_cast<float>(i) * 8.0f;
+      const float kickEnd = 42.0f + static_cast<float>(i) * 2.0f;
+      const auto variant = engine.generateKick(0.55f, kickStart, kickEnd, 18.0f);
+      const float f0 = KickPitchMeasure::estimateFundamentalHz(variant, engine.getSampleRate());
+      const float err = std::abs(f0 - kickEnd);
+      EXPECT(err <= 0.5f, "export kick variant settled f0 within 0.5 Hz of endFreq");
+    }
+  }
 
   PackExportOptions opts;
   opts.primaryBpm = 118.0f;
