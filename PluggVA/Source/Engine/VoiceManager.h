@@ -47,6 +47,12 @@ public:
             v.setPass4UnisonOscPath (enabled);
     }
 
+    void setPass5SquareUnisonBaselineForMeasurement (bool enabled) noexcept
+    {
+        for (auto& v : voices_)
+            v.setPass5SquareUnisonBaselineForMeasurement (enabled);
+    }
+
     void noteOn (int note, float velocity) noexcept
     {
         Voice* v = findFreeVoice();

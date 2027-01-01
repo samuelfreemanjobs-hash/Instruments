@@ -28,6 +28,11 @@ public:
         pass4UnisonOscPath_ = enabled;
     }
 
+    void setPass5SquareUnisonBaselineForMeasurement (bool enabled) noexcept
+    {
+        pass5SquareUnisonBaseline_ = enabled;
+    }
+
     void prepare (double sampleRate) noexcept
     {
         sampleRate_ = sampleRate;
@@ -165,7 +170,9 @@ public:
             const float f = freq * std::pow (2.0f, detune / 1200.0f);
             osc1Stack_[i].setFrequency (f);
             osc1Stack_[i].setUnisonOversampleBias (unisonOsBias);
+            osc1Stack_[i].setPass5SquareUnisonBaselineForMeasurement (pass5SquareUnisonBaseline_);
         }
+        osc2_.setPass5SquareUnisonBaselineForMeasurement (pass5SquareUnisonBaseline_);
         osc2_.setFrequency (freq2 * std::pow (2.0f, params_.osc2DetuneCents / 1200.0f));
 
         float oscMix = 0.0f;
@@ -321,6 +328,7 @@ private:
     float macroDriveState_ = 0.15f;
     bool legacyDriveResetOnStart_ = false;
     bool pass4UnisonOscPath_ = false;
+    bool pass5SquareUnisonBaseline_ = false;
     static constexpr int kAntiClickSamples = 112;
     int antiClickSamples_ = kAntiClickSamples;
 };

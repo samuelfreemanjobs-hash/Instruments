@@ -73,6 +73,7 @@ def main() -> int:
     pass3_delta = float(metrics.get("pass3_primary_improvement_delta_db", 0.0))
     pass4_delta = float(metrics.get("pass4_primary_improvement_delta_pct", 0.0))
     pass5_delta = float(metrics.get("pass5_primary_improvement_delta_db", 0.0))
+    pass6_delta = float(metrics.get("pass6_primary_improvement_delta_db", 0.0))
     unison_pass4 = float(metrics.get("unison_hf_alias_ratio_db_pass4", 0.0))
     unison_elite = float(metrics.get("unison_hf_alias_ratio_db_elite", 0.0))
     pass5_cpu_ratio = float(
@@ -126,6 +127,48 @@ def main() -> int:
         )
         return 1
 
+    sq_floor_pass5 = float(metrics.get("square_osc_alias_floor_db_pass5", 0.0))
+    sq_floor_elite = float(metrics.get("square_osc_alias_floor_db_elite", sq_floor_pass5))
+    sq_floor_delta_48 = float(metrics.get("square_osc_alias_floor_delta_db_48k", 0.0))
+    sq_floor_delta_96 = float(metrics.get("square_osc_alias_floor_delta_db_96k", 0.0))
+    if pass6_delta < 2.0 or sq_floor_elite < sq_floor_pass5 + 2.0:
+        print(
+            f"FAIL pass6 square osc alias floor delta {pass6_delta:.2f} dB "
+            f"(pass5={sq_floor_pass5:.2f} elite={sq_floor_elite:.2f}, need >= 2.0)",
+            file=sys.stderr,
+        )
+        return 1
+
+    if sq_floor_delta_48 < 2.0 or sq_floor_delta_96 < 2.0:
+        print(
+            f"FAIL pass6 square alias floor 48k/96k deltas "
+            f"{sq_floor_delta_48:.2f}/{sq_floor_delta_96:.2f} dB (need >= 2.0 each)",
+            file=sys.stderr,
+        )
+        return 1
+
+    sq_nh_pass5 = float(metrics.get("square_nonharmonic_hf_power_db_pass5", 0.0))
+    sq_nh_elite = float(metrics.get("square_nonharmonic_hf_power_db_elite", sq_nh_pass5))
+    if sq_nh_elite >= sq_nh_pass5 - 2.0:
+        print(
+            f"FAIL square NH-HF pass5={sq_nh_pass5:.2f} elite={sq_nh_elite:.2f} dBFS",
+            file=sys.stderr,
+        )
+        return 1
+
+    pass6_cpu_ratio = float(
+        metrics.get(
+            "pass6_cpu_ratio_vs_pass5_square_48k",
+            metrics.get("pass6_cpu_ratio_vs_pass5_square", 99.0),
+        )
+    )
+    if pass6_cpu_ratio > 1.55:
+        print(
+            f"FAIL pass6 square CPU ratio vs pass5 {pass6_cpu_ratio:.3f} (need <= 1.55)",
+            file=sys.stderr,
+        )
+        return 1
+
     if filter_elite > 10.0 or filter_elite > filter_pass3 - 0.35:
         print(
             f"FAIL filter self-osc error pass3={filter_pass3:.1f}% elite={filter_elite:.1f}%",
@@ -154,6 +197,8 @@ def main() -> int:
         ELITE / "demo_after_filter_selfosc_tpt_mono.wav",
         ELITE / "demo_before_unison_lead_pass4_mono.wav",
         ELITE / "demo_after_unison_lead_pass5_os_mono.wav",
+        ELITE / "demo_before_unison_square_pass5_mono.wav",
+        ELITE / "demo_after_unison_square_pass6_bl_mono.wav",
     ]:
         if not wav.exists():
             print(f"missing {wav}", file=sys.stderr)
@@ -171,6 +216,7 @@ def main() -> int:
         ELITE / "spectrum_cutoff_step_zipper_before_after.png",
         ELITE / "spectrum_filter_selfosc_before_after.png",
         ELITE / "spectrum_unison_lead_before_after.png",
+        ELITE / "spectrum_unison_square_before_after.png",
     ]:
         if not png.exists():
             print(f"missing {png}", file=sys.stderr)
@@ -182,7 +228,8 @@ def main() -> int:
         f"ok drive matrix mean {mean_delta:.2f} dB median {median_delta:.2f} dB; "
         f"filter self-osc {filter_pass3:.1f}% -> {filter_elite:.1f}% (pass4 +{pass4_delta:.1f} pct-pts); "
         f"unison NH-HF suppression {pass5_delta:.1f} dB (alias ratio {unison_pass4:.1f} -> {unison_elite:.1f}); "
-        f"pass5 CPU ratio {pass5_cpu_ratio:.3f}; "
+        f"pass6 square alias floor +{pass6_delta:.1f} dB; "
+        f"pass5 CPU ratio {pass5_cpu_ratio:.3f}; pass6 square CPU ratio {pass6_cpu_ratio:.3f}; "
         f"pass3 voice steal delta {steal_delta:.1f} dB, note-on hygiene delta {hygiene_delta:.1f} dB"
     )
     return 0

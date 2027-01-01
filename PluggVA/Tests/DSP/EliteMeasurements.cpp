@@ -214,6 +214,33 @@ std::vector<float> renderUnisonLeadStress (bool usePass4OscPath, double sampleRa
     return mono;
 }
 
+double cpuMicrosecondsPerSampleSquareStack (double sampleRate, bool pass5SquareBaseline,
+                                            double seconds) noexcept
+{
+    pluggva::SynthParams p {};
+    p.osc1Wave = pluggva::Waveform::square;
+    p.unisonAmount = 1.0f;
+    p.unisonSpreadCents = 38.0f;
+
+    pluggva::engine::SynthEngine engine;
+    engine.prepare (sampleRate, 512);
+    engine.setPass5SquareUnisonBaselineForMeasurement (pass5SquareBaseline);
+    engine.setParams (p);
+
+    for (int v = 0; v < 16; ++v)
+        engine.noteOn (84 + (v % 8), 0.85f);
+
+    const int numSamples = static_cast<int> (seconds * sampleRate);
+    std::vector<float> l (static_cast<std::size_t> (numSamples));
+    std::vector<float> r (static_cast<std::size_t> (numSamples));
+
+    auto t0 = std::chrono::steady_clock::now();
+    engine.render (l.data(), r.data(), numSamples);
+    auto t1 = std::chrono::steady_clock::now();
+    const double us = std::chrono::duration<double, std::micro> (t1 - t0).count();
+    return us / static_cast<double> (numSamples);
+}
+
 double cpuMicrosecondsPerSampleAtSr (const pluggva::SynthParams& params, int voices,
                                      double seconds, double sampleRate, bool pass4UnisonOsc)
 {
@@ -483,6 +510,7 @@ std::vector<float> renderDirectUnisonOscOnly (bool usePass4OscPath, double sampl
         const float f = f0 * std::pow (2.0f, norm * spread / 1200.0f);
         stack[i].setFrequency (f);
         stack[i].setUnisonOversampleBias (bias);
+        stack[i].setPass5SquareUnisonBaselineForMeasurement (false);
     }
 
     const int numSamples = std::max (kFftSize + static_cast<int> (sampleRate * 0.15),
@@ -497,6 +525,41 @@ std::vector<float> renderDirectUnisonOscOnly (bool usePass4OscPath, double sampl
                    ? stack[i].pass4Process (pluggva::Waveform::saw, 0.5f)
                    : stack[i].process (pluggva::Waveform::saw, 0.5f);
         }
+        mono[static_cast<std::size_t> (n)] = s * 0.18f;
+    }
+    return mono;
+}
+
+std::vector<float> renderDirectUnisonSquareOscOnly (bool usePass5SquareBaseline, double sampleRate,
+                                                    int midiNote)
+{
+    measurementSampleRate = sampleRate;
+    pluggva::dsp::PolyBlepOscillator stack[5];
+    for (auto& o : stack)
+        o.prepare (sampleRate);
+
+    const float f0 = midiToHz (midiNote);
+    constexpr float spread = 38.0f;
+    const int voices = 5;
+    constexpr float bias = 0.42f;
+
+    for (int i = 0; i < voices; ++i)
+    {
+        const float norm = (static_cast<float> (i) / static_cast<float> (voices - 1)) * 2.0f - 1.0f;
+        const float f = f0 * std::pow (2.0f, norm * spread / 1200.0f);
+        stack[i].setFrequency (f);
+        stack[i].setUnisonOversampleBias (bias);
+        stack[i].setPass5SquareUnisonBaselineForMeasurement (usePass5SquareBaseline);
+    }
+
+    const int numSamples = std::max (kFftSize + static_cast<int> (sampleRate * 0.15),
+                                     static_cast<int> (sampleRate * 1.55));
+    std::vector<float> mono (static_cast<std::size_t> (numSamples), 0.0f);
+    for (int n = 0; n < numSamples; ++n)
+    {
+        float s = 0.0f;
+        for (int i = 0; i < voices; ++i)
+            s += stack[i].process (pluggva::Waveform::square, 0.5f);
         mono[static_cast<std::size_t> (n)] = s * 0.18f;
     }
     return mono;
@@ -1210,6 +1273,44 @@ int main (int argc, char** argv)
         const double unisonAliasFloorDelta = unisonAliasFloorElite - unisonAliasFloorPass4;
         const double pass5PrimaryDeltaDb = oscOnlyAliasFloorDelta;
 
+        const auto squarePass5Mono = renderDirectUnisonSquareOscOnly (true, kSr, kUnisonStressNote);
+        const auto squareEliteMono = renderDirectUnisonSquareOscOnly (false, kSr, kUnisonStressNote);
+        const auto squareEliteMatched = gainMatchedToHarmonicBrightness (squareEliteMono, squarePass5Mono, unisonF0,
+                                                                        kUnisonSpread, kUnisonVoices);
+        const double squareOscFloorPass5 = unisonAliasFloorDb (squarePass5Mono, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double squareOscFloorElite = unisonAliasFloorDb (squareEliteMatched, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double squareOscFloorDelta = squareOscFloorElite - squareOscFloorPass5;
+        const double squareNhPass5 = unisonNonHarmonicHfPowerDb (squarePass5Mono, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double squareNhElite = unisonNonHarmonicHfPowerDb (squareEliteMatched, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double squareNhSuppressionDb = squareNhPass5 - squareNhElite;
+        const double squareAliasPass5 = unisonLeadHfAliasRatioDb (squarePass5Mono, unisonF0);
+        const double squareAliasElite = unisonLeadHfAliasRatioDb (squareEliteMatched, unisonF0);
+        const double pass6PrimaryDeltaDb = squareOscFloorDelta;
+
+        const auto squarePass5_48 = renderDirectUnisonSquareOscOnly (true, 48000.0, kUnisonStressNote);
+        const auto squareElite_48 = renderDirectUnisonSquareOscOnly (false, 48000.0, kUnisonStressNote);
+        const auto squareEliteMatch48 = gainMatchedToHarmonicBrightness (squareElite_48, squarePass5_48, unisonF0,
+                                                                        kUnisonSpread, kUnisonVoices);
+        measurementSampleRate = 48000.0;
+        const double squareOscFloorPass5_48 = unisonAliasFloorDb (squarePass5_48, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double squareOscFloorElite_48 = unisonAliasFloorDb (squareEliteMatch48, unisonF0, kUnisonSpread, kUnisonVoices);
+
+        const auto squarePass5_96 = renderDirectUnisonSquareOscOnly (true, 96000.0, kUnisonStressNote);
+        const auto squareElite_96 = renderDirectUnisonSquareOscOnly (false, 96000.0, kUnisonStressNote);
+        const auto squareEliteMatch96 = gainMatchedToHarmonicBrightness (squareElite_96, squarePass5_96, unisonF0,
+                                                                        kUnisonSpread, kUnisonVoices);
+        measurementSampleRate = 96000.0;
+        const double squareOscFloorPass5_96 = unisonAliasFloorDb (squarePass5_96, unisonF0, kUnisonSpread, kUnisonVoices);
+        const double squareOscFloorElite_96 = unisonAliasFloorDb (squareEliteMatch96, unisonF0, kUnisonSpread, kUnisonVoices);
+
+        measurementSampleRate = kSr;
+        const double cpuUsPass5Square = cpuMicrosecondsPerSampleSquareStack (kSr, true, 2.0);
+        const double cpuUsPass6Square = cpuMicrosecondsPerSampleSquareStack (kSr, false, 2.0);
+        const double pass6CpuRatio = cpuUsPass6Square / std::max (cpuUsPass5Square, 1.0e-6);
+        const double cpuUsPass5Square48 = cpuMicrosecondsPerSampleSquareStack (48000.0, true, 2.0);
+        const double cpuUsPass6Square48 = cpuMicrosecondsPerSampleSquareStack (48000.0, false, 2.0);
+        const double pass6CpuRatio48k = cpuUsPass6Square48 / std::max (cpuUsPass5Square48, 1.0e-6);
+
         const auto unisonPass4_48 = renderUnisonLeadStress (true, 48000.0, kUnisonStressNote);
         const auto unisonElite_48 = renderUnisonLeadStress (false, 48000.0, kUnisonStressNote);
         measurementSampleRate = 48000.0;
@@ -1292,10 +1393,17 @@ int main (int argc, char** argv)
         applyPeakCeiling (unisonAfterDemo, -0.5f);
         writeMonoWav (outDir + "/demo_after_unison_lead_pass5_os_mono.wav", unisonAfterDemo, kSr);
 
+        auto squareBeforeDemo = squarePass5Mono;
+        applyPeakCeiling (squareBeforeDemo, -0.5f);
+        writeMonoWav (outDir + "/demo_before_unison_square_pass5_mono.wav", squareBeforeDemo, kSr);
+        auto squareAfterDemo = squareEliteMono;
+        applyPeakCeiling (squareAfterDemo, -0.5f);
+        writeMonoWav (outDir + "/demo_after_unison_square_pass6_bl_mono.wav", squareAfterDemo, kSr);
+
         std::ofstream report (outDir + "/measurements.json");
         report << "{\n"
-               << "  \"focus\": \"unison_hf_aliasing\",\n"
-               << "  \"pass\": \"elite_continuous_improvement_5\",\n"
+               << "  \"focus\": \"square_unison_hf_aliasing\",\n"
+               << "  \"pass\": \"elite_continuous_improvement_6\",\n"
                << "  \"unison_stress_note\": " << kUnisonStressNote << ",\n"
                << "  \"unison_hf_alias_ratio_db_pass4\": " << unisonAliasPass4 << ",\n"
                << "  \"unison_hf_alias_ratio_db_elite\": " << unisonAliasElite << ",\n"
@@ -1314,6 +1422,29 @@ int main (int argc, char** argv)
                << "  \"unison_alias_floor_db_elite\": " << unisonAliasFloorElite << ",\n"
                << "  \"unison_alias_floor_delta_db\": " << unisonAliasFloorDelta << ",\n"
                << "  \"pass5_primary_improvement_delta_db\": " << pass5PrimaryDeltaDb << ",\n"
+               << "  \"square_stress_note\": " << kUnisonStressNote << ",\n"
+               << "  \"square_osc_alias_floor_db_pass5\": " << squareOscFloorPass5 << ",\n"
+               << "  \"square_osc_alias_floor_db_elite\": " << squareOscFloorElite << ",\n"
+               << "  \"square_osc_alias_floor_delta_db\": " << squareOscFloorDelta << ",\n"
+               << "  \"square_nonharmonic_hf_power_db_pass5\": " << squareNhPass5 << ",\n"
+               << "  \"square_nonharmonic_hf_power_db_elite\": " << squareNhElite << ",\n"
+               << "  \"square_nonharmonic_hf_suppression_db\": " << squareNhSuppressionDb << ",\n"
+               << "  \"square_hf_alias_ratio_db_pass5\": " << squareAliasPass5 << ",\n"
+               << "  \"square_hf_alias_ratio_db_elite\": " << squareAliasElite << ",\n"
+               << "  \"square_hf_alias_delta_db\": " << (squareAliasElite - squareAliasPass5) << ",\n"
+               << "  \"square_osc_alias_floor_db_pass5_48k\": " << squareOscFloorPass5_48 << ",\n"
+               << "  \"square_osc_alias_floor_db_elite_48k\": " << squareOscFloorElite_48 << ",\n"
+               << "  \"square_osc_alias_floor_delta_db_48k\": " << (squareOscFloorElite_48 - squareOscFloorPass5_48) << ",\n"
+               << "  \"square_osc_alias_floor_db_pass5_96k\": " << squareOscFloorPass5_96 << ",\n"
+               << "  \"square_osc_alias_floor_db_elite_96k\": " << squareOscFloorElite_96 << ",\n"
+               << "  \"square_osc_alias_floor_delta_db_96k\": " << (squareOscFloorElite_96 - squareOscFloorPass5_96) << ",\n"
+               << "  \"pass6_primary_improvement_delta_db\": " << pass6PrimaryDeltaDb << ",\n"
+               << "  \"cpu_us_per_sample_16v_pass5_square\": " << cpuUsPass5Square << ",\n"
+               << "  \"cpu_us_per_sample_16v_pass6_square\": " << cpuUsPass6Square << ",\n"
+               << "  \"pass6_cpu_ratio_vs_pass5_square\": " << pass6CpuRatio << ",\n"
+               << "  \"cpu_us_per_sample_16v_pass5_square_48k\": " << cpuUsPass5Square48 << ",\n"
+               << "  \"cpu_us_per_sample_16v_pass6_square_48k\": " << cpuUsPass6Square48 << ",\n"
+               << "  \"pass6_cpu_ratio_vs_pass5_square_48k\": " << pass6CpuRatio48k << ",\n"
                << "  \"unison_hf_alias_ratio_db_pass4_48k\": " << unisonAliasPass4_48 << ",\n"
                << "  \"unison_hf_alias_ratio_db_elite_48k\": " << unisonAliasElite_48 << ",\n"
                << "  \"unison_hf_alias_delta_db_48k\": " << (unisonAliasElite_48 - unisonAliasPass4_48) << ",\n"
