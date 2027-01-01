@@ -2,6 +2,7 @@
 #include "PluginEditor.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace
 {
@@ -83,6 +84,7 @@ void ChordEngineAudioProcessor::prepareToPlay(double sampleRate, int)
 {
     sampleRate_ = sampleRate;
     previewSynth_.prepare(sampleRate);
+    voicingParamFingerprint_ = 0;
 }
 
 void ChordEngineAudioProcessor::releaseResources()
@@ -213,6 +215,39 @@ void ChordEngineAudioProcessor::startChord(int stepIndex, int sampleOffset, juce
     previewSynth_.retargetNotes(notes.data(), static_cast<int>(notes.size()), velocity);
     heldNotes_ = notes;
     activeStep_ = stepIndex;
+    voicingParamFingerprint_ = computeVoicingFingerprint();
+}
+
+uint32_t ChordEngineAudioProcessor::computeVoicingFingerprint() const
+{
+    const int root = getRootPc();
+    const int scale = static_cast<int>(getScale());
+    const int preset = choiceParamIndex(apvts_, kPreset);
+    const int inversion = static_cast<int>(apvts_.getRawParameterValue(kInversion)->load());
+    const float spread = apvts_.getRawParameterValue(kSpread)->load();
+    const uint32_t spreadQ = static_cast<uint32_t>(spread * 4095.0f) & 0xFFFu;
+
+    uint32_t fp = 0;
+    fp = (fp * 31u) + static_cast<uint32_t>(root);
+    fp = (fp * 31u) + static_cast<uint32_t>(scale);
+    fp = (fp * 31u) + static_cast<uint32_t>(preset);
+    fp = (fp * 31u) + static_cast<uint32_t>(inversion);
+    fp = (fp * 31u) + spreadQ;
+    return fp;
+}
+
+void ChordEngineAudioProcessor::syncVoicingFromParameters(int sampleOffset, juce::MidiBuffer& midi)
+{
+    const uint32_t fp = computeVoicingFingerprint();
+    if (fp == voicingParamFingerprint_)
+        return;
+
+    voicingParamFingerprint_ = fp;
+
+    if (activeStep_ < 0 || heldNotes_.empty())
+        return;
+
+    startChord(activeStep_, sampleOffset, midi);
 }
 
 void ChordEngineAudioProcessor::advanceSequencer(double ppqPosition,
@@ -281,6 +316,7 @@ void ChordEngineAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
     {
         const double timeline = hostPlaying ? ppqPosition : auditionPpq_;
         advanceSequencer(timeline, buffer.getNumSamples(), bpm, midi);
+        syncVoicingFromParameters(0, midi);
     }
     else if (lastTriggeredStep_ != -1)
     {

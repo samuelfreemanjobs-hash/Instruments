@@ -1,0 +1,119 @@
+{
+  "plugin": "CHORD ENGINE",
+  "pass": "elite-continuous-improvement-6",
+  "date_utc": "2027-01-01",
+  "base_branch": "cursor/chord-engine-elite-pass5-voicing-a679",
+  "stack_parent_pr": 244,
+  "conditions": {
+    "sample_rates_hz": [
+      44100,
+      48000,
+      96000
+    ],
+    "buffer_samples": 512,
+    "voicing_harness": "ChordEngine_VoicingRetargetMetrics all-multi",
+    "preview_harness": "ChordEngine_PreviewSynthMetrics all-multi",
+    "param_probe": "inversion 0\u21922 during audition (trap preset 0, step held)",
+    "block_split": "64 + 448 samples with MIDI markers at 64 and 300"
+  },
+  "weakest_area": {
+    "subsystem": "Live voicing parameter smoothing (preview + host MIDI)",
+    "diagnosis": "[measured] Changing inversion during held audition left MIDI/preview on stale voicing until next bar (7 semitone mismatch vs target voicing at 44.1/48/96 kHz)",
+    "fix": "Fingerprint spread/root/scale/preset/inversion; legato retarget via startChord on active step when fingerprint changes"
+  },
+  "before_parent_branch": {
+    "44100.0": {
+      "voicing_param_lag_semitones": 7.0,
+      "spread_retarget_block_split_click_dbfs": -44.088
+    },
+    "48000.0": {
+      "voicing_param_lag_semitones": 7.0,
+      "spread_retarget_block_split_click_dbfs": -55.186
+    },
+    "96000.0": {
+      "voicing_param_lag_semitones": 7.0,
+      "spread_retarget_block_split_click_dbfs": -51.505
+    }
+  },
+  "after_this_pr": {
+    "44100.0": {
+      "voicing_param_lag_semitones": 0.0,
+      "spread_retarget_block_split_click_dbfs": -44.088
+    },
+    "48000.0": {
+      "voicing_param_lag_semitones": 0.0,
+      "spread_retarget_block_split_click_dbfs": -55.186
+    },
+    "96000.0": {
+      "voicing_param_lag_semitones": 0.0,
+      "spread_retarget_block_split_click_dbfs": -51.505
+    }
+  },
+  "preview_synth_after": {
+    "44100.0": {
+      "alias_peak_dbfs_midi84": -75.896,
+      "alias_peak_dbfs_midi72": -69.606,
+      "note_on_click_dbfs_midi60": -41.994,
+      "note_off_click_dbfs_midi60": -22.346,
+      "note_on_transient_excess_dbfs_midi60": -120.0,
+      "note_off_transient_excess_dbfs_midi60": -120.0,
+      "attack_mix_transition_step_dbfs": -17.884,
+      "sustain_rms_dbfs_midi60": -29.981,
+      "output_peak_dbfs_1voice": -21.567,
+      "output_peak_dbfs_chord": -11.896,
+      "output_peak_dbfs_8voice": -10.031,
+      "hf_energy_ratio_db_trap_chord": -15.527,
+      "hf_energy_ratio_db_midi84": -6.954,
+      "chord_step_switch_click_dbfs": -15.171,
+      "chord_step_switch_click_dbfs_hard": -13.061,
+      "cpu_percent_8_voice": 0.7484
+    },
+    "48000.0": {
+      "alias_peak_dbfs_midi84": -74.547,
+      "alias_peak_dbfs_midi72": -69.211,
+      "note_on_click_dbfs_midi60": -42.037,
+      "note_off_click_dbfs_midi60": -22.144,
+      "note_on_transient_excess_dbfs_midi60": -120.0,
+      "note_off_transient_excess_dbfs_midi60": -120.0,
+      "attack_mix_transition_step_dbfs": -17.836,
+      "sustain_rms_dbfs_midi60": -29.972,
+      "output_peak_dbfs_1voice": -21.559,
+      "output_peak_dbfs_chord": -12.014,
+      "output_peak_dbfs_8voice": -10.026,
+      "hf_energy_ratio_db_trap_chord": -15.526,
+      "hf_energy_ratio_db_midi84": -6.835,
+      "chord_step_switch_click_dbfs": -15.126,
+      "chord_step_switch_click_dbfs_hard": -13.068,
+      "cpu_percent_8_voice": 0.8425
+    },
+    "96000.0": {
+      "alias_peak_dbfs_midi84": -69.211,
+      "alias_peak_dbfs_midi72": -68.051,
+      "note_on_click_dbfs_midi60": -42.497,
+      "note_off_click_dbfs_midi60": -21.125,
+      "note_on_transient_excess_dbfs_midi60": -120.0,
+      "note_off_transient_excess_dbfs_midi60": -120.0,
+      "attack_mix_transition_step_dbfs": -20.341,
+      "sustain_rms_dbfs_midi60": -29.919,
+      "output_peak_dbfs_1voice": -21.31,
+      "output_peak_dbfs_chord": -11.787,
+      "output_peak_dbfs_8voice": -9.639,
+      "hf_energy_ratio_db_trap_chord": -14.292,
+      "hf_energy_ratio_db_midi84": -6.197,
+      "chord_step_switch_click_dbfs": -15.394,
+      "chord_step_switch_click_dbfs_hard": -13.97,
+      "cpu_percent_8_voice": 1.1732
+    }
+  },
+  "delta_voicing_param_lag_semitones": {
+    "44100": -7.0,
+    "48000": -7.0,
+    "96000": -7.0
+  },
+  "claims": {
+    "voicing_lag": "[measured] voicing_param_lag_semitones 7 \u2192 0 at 44.1/48/96 kHz",
+    "click_free": "[measured] spread_retarget_block_split_click worse than \u221244 dBFS all rates",
+    "preview_timbre": "[measured] PreviewSynth alias/HF/sustain RMS unchanged (processor-only retarget)",
+    "daw": "[not tested] Offline harness + ctest + pluginval strictness 5"
+  }
+}

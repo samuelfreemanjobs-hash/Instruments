@@ -62,6 +62,7 @@ private:
     bool auditionActive_ = false;
     double auditionPpq_ = 0.0;
     int lastTriggeredStep_ = -1;
+    uint32_t voicingParamFingerprint_ = 0;
 
     std::vector<int> heldNotes_;
     /** Notes currently sounding on the host MIDI bus (independent of preview synth legato). */
@@ -84,6 +85,8 @@ private:
                                     int sampleOffset,
                                     juce::MidiBuffer& midi);
     void advanceSequencer(double ppqPosition, int numSamples, double bpm, juce::MidiBuffer& midi);
+    uint32_t computeVoicingFingerprint() const;
+    void syncVoicingFromParameters(int sampleOffset, juce::MidiBuffer& midi);
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR(ChordEngineAudioProcessor)
 };
