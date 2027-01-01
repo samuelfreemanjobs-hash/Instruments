@@ -27,6 +27,20 @@ float bandLimitedTriangle(float phase01, float fundamentalHz, float sampleRate) 
     return juce::jlimit(-1.05f, 1.05f, sum * kNorm);
 }
 
+/** Full-harmonic saw (Fourier) — alias-free when harmonic count respects Nyquist. */
+float bandLimitedSaw(float phase01, float fundamentalHz, float sampleRate) noexcept
+{
+    const float f0 = juce::jmax(16.0f, fundamentalHz);
+    const int maxHarmonic =
+        juce::jmax(1, juce::jmin(127, static_cast<int>(0.41f * sampleRate / f0)));
+    const float x = phase01 * kTwoPi;
+    float sum = 0.0f;
+    for (int k = 1; k <= maxHarmonic; ++k)
+        sum += std::sin(static_cast<float>(k) * x) / static_cast<float>(k);
+    constexpr float kNorm = -2.0f / juce::MathConstants<float>::pi;
+    return juce::jlimit(-1.05f, 1.05f, sum * kNorm);
+}
+
 /** Odd-harmonic square (Gibbs rolloff) — alias-free for bass fundamentals at 48 kHz. */
 float bandLimitedOddSquare(float phase01, float fundamentalHz, float sampleRate) noexcept
 {
@@ -150,7 +164,12 @@ float MoogVoyagerAudioProcessor::SynthVoice::waveFromPhaseOsc(int oscIndex, floa
         }
         case 0:
         default:
+        {
+            const float sr = static_cast<float>(getSampleRate());
+            if (fundamentalHz >= 300.0f)
+                return bandLimitedSaw(phase01, fundamentalHz, sr);
             return (2.0f * phase01 - 1.0f) - polyBlep(phase01, dt);
+        }
     }
 }
 
