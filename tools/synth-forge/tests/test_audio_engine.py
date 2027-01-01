@@ -115,6 +115,50 @@ def test_onset_declick_reduces_fast_attack_click():
     assert dec_rms < raw_rms * 0.9
 
 
+def test_adsr_attack_decay_join_is_continuous():
+    from synth_forge.preview_dsp import adsr_envelope
+
+    p = SynthParameters(
+        category="fm_pluck",
+        amp_attack=0.008,
+        amp_decay=0.4,
+        amp_sustain=0.08,
+        amp_release=0.25,
+    )
+    rate = 44100
+    env = adsr_envelope(int(1.2 * rate), rate, p.amp_attack, p.amp_decay, p.amp_sustain, p.amp_release)
+    assert float(np.max(np.abs(np.diff(env)))) < 0.05
+
+
+def test_host_blocks_carry_filter_state():
+    from synth_forge.preview_dsp import synthesize_preview_host_blocks
+
+    params = SynthParameters(
+        category="phonk_reese",
+        osc1_wave=0.7,
+        master_volume=0.8,
+        filter_cutoff=0.32,
+        filter_resonance=0.55,
+        lfo_rate=0.0,
+        lfo_depth=0.0,
+        amp_attack=0.05,
+        amp_sustain=0.85,
+    )
+    rate = 44100
+    events = [(64, 0.65), (300, 0.25)]
+    cont, _ = synthesize_preview_host_blocks(
+        params,
+        duration=0.9,
+        rate=rate,
+        fundamental_hz=82.0,
+        block_size=512,
+        cutoff_events=events,
+    )
+    assert len(cont) == int(0.9 * rate)
+    assert np.isfinite(cont).all()
+    assert float(np.max(np.abs(cont))) > 0.01
+
+
 def test_phonk_cowbell_alias_energy_bounded():
     from scipy.fft import rfft
 
