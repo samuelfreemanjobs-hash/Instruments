@@ -1,6 +1,7 @@
 #pragma once
 
 #include <cstdint>
+#include <initializer_list>
 
 /** One bar = 16 steps; bit `step` set means hit on that step (repeats each bar). */
 struct DrumPattern {
