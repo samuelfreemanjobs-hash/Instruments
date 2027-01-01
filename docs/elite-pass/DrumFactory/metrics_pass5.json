@@ -1,0 +1,47 @@
+{
+  "pass": "closed_hat_transient_hf_ci5",
+  "stacked_on_branch": "cursor/drum-factory-snare-transient-pass-2999",
+  "stacked_on_pr": 227,
+  "branch": "cursor/drum-factory-hat-transient-pass5-e8ec",
+  "sample_rate_hz": 48000,
+  "weakest_area_fixed": "closed_hat_attack_zipper_and_residual_hf_alias",
+  "gate_metrics": {
+    "closed_hat_hf_15k_22k_rel_db": { "better": "more_negative" },
+    "closed_hat_attack_max_sample_step_first_256": { "better": "lower" }
+  },
+  "before": {
+    "source": "MemphisPhonkEliteMeasure on parent cursor/drum-factory-snare-transient-pass-2999 (PR #227)",
+    "closed_hat_hf_15k_22k_rel_db": -49.114365,
+    "closed_hat_attack_max_sample_step_first_256": 0.639748,
+    "cpu_percent_per_loop_48k": 0.637347
+  },
+  "after": {
+    "source": "metrics_pass5_after_raw.json",
+    "closed_hat_hf_15k_22k_rel_db": -60.974236,
+    "closed_hat_attack_max_sample_step_first_256": 0.527574,
+    "cpu_percent_per_loop_48k": 0.658474
+  },
+  "engineering": [
+    "Pre-saturation 1.8 ms cosine ramp + 10.2 kHz bus LPF before Occult Tape chain",
+    "Softer metal partial tanh blend; 7.2 kHz pre-tanh LPF (cassette bus)",
+    "3.5 ms post-FX attack fade; export attack slew cap (256 samples @ 0.62)",
+    "ctest @ 48 kHz: closed hat HF < -52 dB rel, max step < 0.58"
+  ],
+  "artifacts": {
+    "spectrum": "spectrum_hat_pass5_before_after.png",
+    "waveform_onset": "waveform_hat_onset_pass5.png",
+    "wav_before": "wav_pass5_before/",
+    "wav_after": "wav_pass5_after/"
+  },
+  "regression_checks": {
+    "kick_pitch_error_hz": 0.329266,
+    "snare_hf_15k_22k_rel_db": -58.174725,
+    "snare_attack_max_sample_step_first_256": 0.526253,
+    "peak_ceiling_dbfs": -0.543538
+  },
+  "claims": {
+    "daw_tested": false,
+    "pluginval_strictness_5": "CI on push",
+    "windows_vst3_artifact": "memphis-phonk-factory-vst workflow"
+  }
+}

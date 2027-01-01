@@ -319,19 +319,30 @@ std::vector<float> MemphisPhonkEngine::generateHihat(float duration, bool openHa
   for (size_t i = 0; i < hat.size(); ++i) {
     const float t = static_cast<float>(i) / static_cast<float>(sampleRate_);
     const float decay = openHat ? 7.5f : 48.0f;
-    const float onset = 1.0f - std::exp(-t * 20000.0f);
+    // Slightly slower onset than snare wire — reduces cassette zipper without dulling the tick.
+    const float onset = 1.0f - std::exp(-t * 14000.0f);
     const float env = onset * std::exp(-t * decay);
-    hat[i] = (metal[i] * 0.45f + noise[i] * 0.95f) * env;
+    const float metalSoft = std::tanh(metal[i] * 1.05f);
+    hat[i] = (metalSoft * 0.42f + noise[i] * 0.92f) * env;
   }
-  auto out = cassetteFx(std::move(hat), 1.75f, 16, settings_.hissLevel, 11000.0f, 7800.0f);
+  filterLowpass(hat, 10200.0f, 2);
+  const int preFxFade = std::max(8, static_cast<int>(sampleRate_ * 0.0018)); // 1.8 ms pre-saturation
+  for (int i = 0; i < preFxFade && i < n; ++i) {
+    const float g = static_cast<float>(i) / static_cast<float>(preFxFade - 1);
+    const float win = 0.5f - 0.5f * std::cos(static_cast<float>(kPi) * g);
+    hat[static_cast<size_t>(i)] *= win;
+  }
+  auto out = cassetteFx(std::move(hat), 1.68f, 16, settings_.hissLevel, 11000.0f, 7200.0f);
   const int attackFade =
-      std::max(8, static_cast<int>(sampleRate_ * 0.0020)); // 2 ms cosine fade-in (post-FX)
+      std::max(16, static_cast<int>(sampleRate_ * 0.0035)); // 3.5 ms cosine fade-in (post-FX)
   for (int i = 0; i < attackFade && i < static_cast<int>(out.size()); ++i) {
     const float g = static_cast<float>(i) / static_cast<float>(attackFade - 1);
-    const float win = 0.5f - 0.5f * std::cos(kPi * g);
+    const float win = 0.5f - 0.5f * std::cos(static_cast<float>(kPi) * g);
     out[static_cast<size_t>(i)] *= win;
   }
   finalizeOneShot(out, sampleRate_);
+  limitMaxSampleStepFirst(out, 256, 0.62f);
+  normalizePeakLocal(out, kOneShotCeilingLin * 0.995f);
   return out;
 }
 
