@@ -66,6 +66,18 @@ Evidence: `metrics_pass3.json`, `spectrum_hat_pass3_before_after.png`, `waveform
 
 Engine: band-limited hat partials, split metal/noise filter paths, smoothed cassette hiss, hat-specific Occult Tape chain.
 
+## Snare alias / transient pass (PR stacked on #208 — elite CI #4)
+
+| Snare gate (48 kHz offline) | Before | After |
+|-----------------------------|--------|-------|
+| 15–22 kHz alias (rel dB) | **−42.49** | **−58.17** |
+| Max sample step (first 256) | **0.686** | **0.526** |
+| CPU % / 2-bar loop | 0.629 | 0.677 |
+
+Evidence: `metrics_pass4.json`, `spectrum_snare_pass4_before_after.png` (incl. delta panel), `waveform_snare_onset_pass4.png`, `wav_pass4_before/` / `wav_pass4_after/`.
+
+Engine: band-limited snare body, split wire bus, pre-tanh LPF on cassette, smoothed onset ramps.
+
 ## Not claimed here
 
 - Not DAW-tested (offline export engine + ctest only)
