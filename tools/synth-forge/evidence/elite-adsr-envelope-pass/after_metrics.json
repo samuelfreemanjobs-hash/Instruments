@@ -1,0 +1,56 @@
+{
+  "phase": "after_adsr_envelope_elite",
+  "weakness": "ADSR segment joins had discontinuous levels (attack\u2192decay jumps); short preview buffers could collapse decay; host blocks restarted filter state.",
+  "fix": "Continuous segment levels, proportional segment fit, host-block DF2T carry",
+  "probe": "fm_pluck fast attack + phonk_reese 512-sample CC jumps @ 64/300",
+  "sample_rates_hz": [
+    44100,
+    48000,
+    96000
+  ],
+  "per_rate": [
+    {
+      "sample_rate": 44100,
+      "envelope_max_step_before": 0.1686,
+      "envelope_max_step_after": 0.0129,
+      "attack_diff_spike_before": 0.11628,
+      "attack_diff_spike_after": 0.11744,
+      "attack_spike_reduction_db": -0.09,
+      "body_rms_delta_db": 0.61,
+      "host_filter_state_error_max_before_reset": 0.70562,
+      "host_filter_state_error_rms_before_reset": 0.135704,
+      "host_filter_state_error_max_after_carry_db": -3.028600817979299
+    },
+    {
+      "sample_rate": 48000,
+      "envelope_max_step_before": 0.1684,
+      "envelope_max_step_after": 0.0128,
+      "attack_diff_spike_before": 0.10681,
+      "attack_diff_spike_after": 0.10789,
+      "attack_spike_reduction_db": -0.09,
+      "body_rms_delta_db": 0.61,
+      "host_filter_state_error_max_before_reset": 0.74714,
+      "host_filter_state_error_rms_before_reset": 0.143678,
+      "host_filter_state_error_max_after_carry_db": -2.5319028376470505
+    },
+    {
+      "sample_rate": 96000,
+      "envelope_max_step_before": 0.1667,
+      "envelope_max_step_after": 0.0128,
+      "attack_diff_spike_before": 0.05355,
+      "attack_diff_spike_after": 0.05412,
+      "attack_spike_reduction_db": -0.09,
+      "body_rms_delta_db": 0.6,
+      "host_filter_state_error_max_before_reset": 0.7375,
+      "host_filter_state_error_rms_before_reset": 0.191077,
+      "host_filter_state_error_max_after_carry_db": -2.6447228630602493
+    }
+  ],
+  "cpu_fm_pluck_probe": {
+    "ms_per_render": 70.62,
+    "renders_per_sec": 14.2
+  },
+  "plots": [
+    "adsr_envelope_onset.png"
+  ]
+}

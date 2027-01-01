@@ -36,6 +36,8 @@ def _synthesize(
     rate: int = 44100,
     *,
     smooth_filter: bool = True,
+    smooth_coefficients: bool = True,
+    osc_oversample: bool | None = None,
     onset_declick: bool = True,
 ) -> np.ndarray:
     return synthesize_preview(
@@ -44,6 +46,8 @@ def _synthesize(
         rate=rate,
         fundamental_hz=_fundamental_hz(params),
         smooth_filter=smooth_filter,
+        smooth_coefficients=smooth_coefficients,
+        osc_oversample=osc_oversample,
         onset_declick=onset_declick,
     )
 
@@ -54,6 +58,8 @@ def render_samples(
     rate: int = 44100,
     *,
     smooth_filter: bool = True,
+    smooth_coefficients: bool = True,
+    osc_oversample: bool | None = None,
     onset_declick: bool = True,
 ) -> np.ndarray:
     return _synthesize(
@@ -61,6 +67,8 @@ def render_samples(
         duration=duration,
         rate=rate,
         smooth_filter=smooth_filter,
+        smooth_coefficients=smooth_coefficients,
+        osc_oversample=osc_oversample,
         onset_declick=onset_declick,
     )
 
