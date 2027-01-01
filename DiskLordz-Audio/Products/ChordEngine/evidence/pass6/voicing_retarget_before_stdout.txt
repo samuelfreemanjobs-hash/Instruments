@@ -1,0 +1,12 @@
+sample_rate=44100 buffer=512
+voicing_param_lag_semitones=7
+spread_retarget_block_split_click_dbfs=-44.088
+---
+sample_rate=48000 buffer=512
+voicing_param_lag_semitones=7
+spread_retarget_block_split_click_dbfs=-55.186
+---
+sample_rate=96000 buffer=512
+voicing_param_lag_semitones=7
+spread_retarget_block_split_click_dbfs=-51.505
+---
