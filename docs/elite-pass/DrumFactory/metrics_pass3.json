@@ -1,0 +1,35 @@
+{
+  "pass": "closed_hat_alias_transient_ci3",
+  "stacked_on_pr": 197,
+  "branch": "cursor/drum-factory-hat-alias-pass-6f7c",
+  "sample_rate_hz": 48000,
+  "weakest_area_fixed": "closed_hat_nonlinear_aliasing_and_transient_zipper",
+  "before": {
+    "source": "MemphisPhonkEliteMeasure on parent cursor/drum-factory-808-tuning-pass-2d70",
+    "closed_hat_hf_15k_22k_rel_db": -13.943298,
+    "closed_hat_attack_max_sample_step_first_256": 1.076495,
+    "cpu_percent_per_loop_48k": 0.62156
+  },
+  "after": {
+    "source": "metrics_pass3_after.json",
+    "closed_hat_hf_15k_22k_rel_db": -49.114365,
+    "closed_hat_attack_max_sample_step_first_256": 0.639748,
+    "cpu_percent_per_loop_48k": 0.691847
+  },
+  "engineering": [
+    "Replaced sign(sin) metal partials with band-limited tanh(sin) + split noise/metal filter paths",
+    "Pre-tanh 7.8 kHz LPF + 16-bit-skipping cassette on hats; smoothed Occult Tape hiss bus",
+    "2 ms post-FX cosine fade-in; ctest enforces HF <-32 dB rel and step < 0.66"
+  ],
+  "artifacts": {
+    "spectrum": "spectrum_hat_pass3_before_after.png",
+    "waveform_onset": "waveform_hat_onset_pass3.png",
+    "wav_before": "wav_pass3_before/",
+    "wav_after": "wav_pass3_after/"
+  },
+  "claims": {
+    "daw_tested": false,
+    "pluginval_strictness_5": "CI on push",
+    "windows_vst3_artifact": "memphis-phonk-factory-vst workflow"
+  }
+}

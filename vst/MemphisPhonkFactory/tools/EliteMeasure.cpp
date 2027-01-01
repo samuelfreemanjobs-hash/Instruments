@@ -6,6 +6,7 @@
 #include "Dsp/DrumPattern.h"
 #include "Dsp/KickPitchMeasure.h"
 #include "Dsp/MemphisPhonkEngine.h"
+#include "Dsp/VoiceSpectralChecks.h"
 #include <juce_core/juce_core.h>
 #include <chrono>
 #include <initializer_list>
@@ -184,8 +185,12 @@ VoiceMetrics analyzeVoice(const std::vector<float> &s, double sr) {
   m.true_peak_dbfs = toDbfs(truePeak4x(s));
   m.dc = dcMean(s);
   m.tail_click_dbfs = toDbfs(tailClickLinear(s));
-  m.hf_15k_22k_dbfs = bandEnergyDbfs(s, sr, 15000.0f, 22000.0f);
+  m.hf_15k_22k_dbfs = VoiceSpectralChecks::bandEnergyRelDb(s, sr, 15000.0f, 22000.0f);
   return m;
+}
+
+float maxAttackStep(const std::vector<float> &s) {
+  return VoiceSpectralChecks::maxSampleStepFirst(s, 256);
 }
 
 std::string jsonEscape(const std::string &s) {
@@ -232,6 +237,9 @@ int main(int argc, char **argv) {
   const float kickFund = KickPitchMeasure::estimateFundamentalHz(kick, sr);
   const float kickTargetEnd = 44.0f;
   const float kickPitchErrHz = std::abs(kickFund - kickTargetEnd);
+  const float kickAttackStep = maxAttackStep(kick);
+  const float snareAttackStep = maxAttackStep(snare);
+  const float hatAttackStep = maxAttackStep(hat);
 
   float kickPeakSpreadDb = 0.0f;
   float worstKickPeakDb = -120.0f;
@@ -279,6 +287,8 @@ int main(int argc, char **argv) {
                                      sr);
     MemphisPhonkEngine::writeMonoWav(juce::File(outDir).getChildFile("demo_hat.wav"), trim(hat),
                                      sr);
+    MemphisPhonkEngine::writeMonoWav(juce::File(outDir).getChildFile("demo_snare.wav"), trim(snare),
+                                     sr);
     const auto loop = engine.generateDrumLoop(140.0f, 2, 0.12f, DrumPattern::memphisClassic());
     std::vector<float> loopClip = loop;
   const int maxSamples = static_cast<int>(sr * 10.0);
@@ -318,7 +328,11 @@ int main(int argc, char **argv) {
                            "\"cpu_percent_per_loop_48k\":{" +
                            "\"buffer_equivalent_samples\":512," +
                            "\"offline_generate_ms\":" + std::to_string(genMs) + "," +
-                           "\"cpu_percent\":" + std::to_string(cpuPercent) + "}" + "}";
+                           "\"cpu_percent\":" + std::to_string(cpuPercent) + "}," +
+                           "\"attack_max_sample_step_first_256\":{" +
+                           "\"kick\":" + std::to_string(kickAttackStep) + ",\"snare\":" +
+                           std::to_string(snareAttackStep) + ",\"closed_hat\":" +
+                           std::to_string(hatAttackStep) + "}" + "}";
 
   std::cout << json << '\n';
   if (!jsonPath.empty()) {

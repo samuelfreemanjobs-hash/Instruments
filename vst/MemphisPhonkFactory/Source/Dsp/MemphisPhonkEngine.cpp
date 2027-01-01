@@ -166,13 +166,17 @@ std::vector<float> MemphisPhonkEngine::cassetteFx(std::vector<float> audio, floa
     filterLowpass(audio, preTanhLowpassHz, 2);
   }
   Rng rng(settings_.seed != 0 ? settings_.seed : 1337);
-  const float steps = static_cast<float>(1 << (bitDepth - 1));
+  const float steps = static_cast<float>(1 << (std::min(bitDepth, 15) - 1));
+  float hissSmooth = 0.0f;
   for (float &x : audio) {
     x = tanhNorm(x, drive);
-    x = std::round(x * steps) / steps;
-    if (std::abs(x) > 0.001f) {
-      x += rng.normal(hissLevel);
+    if (bitDepth < 16) {
+      const float crushed = std::round(x * steps) / steps;
+      x = crushed * 0.9f + x * 0.1f;
     }
+    hissSmooth = hissSmooth * 0.965f + rng.normal(hissLevel * 1.35f) * 0.035f;
+    const float hissGain = juce::jlimit(0.0f, 1.0f, std::abs(x) * 12.0f);
+    x += hissSmooth * hissGain;
   }
   filterLowpass(audio, lpfCutoff, 2);
   normalizePeakLocal(audio, kOneShotCeilingLin * 0.995f);
@@ -243,26 +247,42 @@ std::vector<float> MemphisPhonkEngine::generateHihat(float duration, bool openHa
     duration = 0.32f;
   }
   const int n = static_cast<int>(sampleRate_ * duration);
-  std::vector<float> hat(static_cast<size_t>(n), 0.0f);
+  std::vector<float> metal(static_cast<size_t>(n), 0.0f);
+  std::vector<float> noise(static_cast<size_t>(n), 0.0f);
+  for (int i = 0; i < n; ++i) {
+    noise[static_cast<size_t>(i)] = rng.normal(0.5f);
+  }
+  filterLowpass(noise, 11500.0f, 2);
+  filterHighpass(noise, 6500.0f, 2);
+
   const float freqs[] = {205.3f, 304.4f, 369.6f, 522.7f, 540.0f, 800.0f};
   const int numFreqs = 6;
   for (int i = 0; i < n; ++i) {
     const float t = static_cast<float>(i) / static_cast<float>(sampleRate_);
-    float metal = 0.0f;
+    float partials = 0.0f;
     for (int f = 0; f < numFreqs; ++f) {
-      metal += signf(std::sin(2.0f * static_cast<float>(kPi) * freqs[f] * t));
+      partials += std::sin(2.0f * static_cast<float>(kPi) * freqs[f] * t);
     }
-    metal /= static_cast<float>(numFreqs);
-    const float noise = rng.normal(0.5f);
-    hat[static_cast<size_t>(i)] = metal + noise;
+    metal[static_cast<size_t>(i)] = std::tanh(partials * 1.35f);
   }
-  filterHighpass(hat, 6500.0f, 3);
+  filterLowpass(metal, 4800.0f, 2);
+
+  std::vector<float> hat(static_cast<size_t>(n), 0.0f);
   for (size_t i = 0; i < hat.size(); ++i) {
     const float t = static_cast<float>(i) / static_cast<float>(sampleRate_);
     const float decay = openHat ? 7.5f : 48.0f;
-    hat[i] *= std::exp(-t * decay);
+    const float onset = 1.0f - std::exp(-t * 20000.0f);
+    const float env = onset * std::exp(-t * decay);
+    hat[i] = (metal[i] * 0.45f + noise[i] * 0.95f) * env;
   }
-  auto out = cassetteFx(std::move(hat), 2.0f, 12, settings_.hissLevel, 11000.0f);
+  auto out = cassetteFx(std::move(hat), 1.75f, 16, settings_.hissLevel, 11000.0f, 7800.0f);
+  const int attackFade =
+      std::max(8, static_cast<int>(sampleRate_ * 0.0020)); // 2 ms cosine fade-in (post-FX)
+  for (int i = 0; i < attackFade && i < static_cast<int>(out.size()); ++i) {
+    const float g = static_cast<float>(i) / static_cast<float>(attackFade - 1);
+    const float win = 0.5f - 0.5f * std::cos(kPi * g);
+    out[static_cast<size_t>(i)] *= win;
+  }
   finalizeOneShot(out, sampleRate_);
   return out;
 }

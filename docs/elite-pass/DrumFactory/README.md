@@ -55,6 +55,17 @@ Evidence: `metrics_tuning.json`, `spectrum_kick_fundamental_tuning.png`, `wav_tu
 
 Engine changes: analytic phase for exponential pitch sweep, click fade-in gate, pre-tanh lowpass on kick cassette chain.
 
+## Hat alias pass (PR stacked on #197 — elite CI #3)
+
+| Closed hat 15–22 kHz band (rel dB) | Before | After |
+|------------------------------------|--------|-------|
+| Alias / HF leak | **−13.94** | **−49.13** |
+| Max sample step (first 256) | **1.076** | **0.640** |
+
+Evidence: `metrics_pass3.json`, `spectrum_hat_pass3_before_after.png`, `waveform_hat_onset_pass3.png`, `wav_pass3_before/` / `wav_pass3_after/`.
+
+Engine: band-limited hat partials, split metal/noise filter paths, smoothed cassette hiss, hat-specific Occult Tape chain.
+
 ## Not claimed here
 
 - Not DAW-tested (offline export engine + ctest only)
