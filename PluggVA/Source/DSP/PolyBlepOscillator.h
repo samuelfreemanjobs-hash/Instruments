@@ -34,6 +34,12 @@ public:
         unisonOversampleBias_ = std::clamp (bias, 0.0f, 0.55f);
     }
 
+    /** Pass #5 square path (2× polyBLEP only) for offline before/after. */
+    void setPass5SquareUnisonBaselineForMeasurement (bool enabled) noexcept
+    {
+        pass5SquareUnisonBaseline_ = enabled;
+    }
+
     /** PR #224 / pass #4 baseline: single-rate polyBLEP only. */
     float pass4Process (Waveform wave, float pulseWidth) noexcept
     {
@@ -51,6 +57,12 @@ public:
         {
             if (wave == Waveform::saw)
                 return processBandlimitedSaw();
+            if (wave == Waveform::square)
+            {
+                if (pass5SquareUnisonBaseline_)
+                    return processOversampledN (wave, pulseWidth, 2);
+                return processBandlimitedSquare();
+            }
             return processOversampledN (wave, pulseWidth, 2);
         };
 
@@ -124,6 +136,37 @@ private:
 
         // Same rising-saw polarity as processSingleStep (2t - 1), not inverted Fourier convention.
         return -static_cast<float> (sum * (2.0 / 3.141592653589793));
+    }
+
+    /** Odd-harmonic Fourier series; matches polyBLEP square polarity (±1). */
+    float processBandlimitedSquare() noexcept
+    {
+        const double f0 = std::max (1.0, phaseInc_ * sampleRate_);
+        const int hNyquist = static_cast<int> (std::floor (0.45 * sampleRate_ / f0));
+        const int hMax = std::clamp (hNyquist, 1, 96);
+        const double angle = phase_ * 6.283185307179586;
+        const double sa = std::sin (angle);
+        const double ca = std::cos (angle);
+        const double sin2a = 2.0 * sa * ca;
+        const double cos2a = ca * ca - sa * sa;
+
+        double sum = sa;
+        double sh = sa;
+        double ch = ca;
+        for (int h = 3; h <= hMax; h += 2)
+        {
+            const double nsh = sh * cos2a + ch * sin2a;
+            const double nch = ch * cos2a - sh * sin2a;
+            sh = nsh;
+            ch = nch;
+            sum += sh / static_cast<double> (h);
+        }
+
+        phase_ += phaseInc_;
+        if (phase_ >= 1.0)
+            phase_ -= 1.0;
+
+        return static_cast<float> ((4.0 / 3.141592653589793) * sum);
     }
 
     float processOversampledN (Waveform wave, float pulseWidth, int factor) noexcept
@@ -207,6 +250,7 @@ private:
     float phaseInc_ = 0.0f;
     float integrator_ = 0.0f;
     float unisonOversampleBias_ = 0.0f;
+    bool pass5SquareUnisonBaseline_ = false;
 };
 
 } // namespace pluggva::dsp

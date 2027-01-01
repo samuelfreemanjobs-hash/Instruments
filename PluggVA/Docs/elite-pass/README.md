@@ -9,18 +9,17 @@ python3 scripts/pluggva/plot_elite_pass_spectra.py
 ctest --test-dir build -R PluggVAElitePassVerify --output-on-failure
 ```
 
-## Focus (latest: continuous improvement pass #5)
+## Focus (latest: continuous improvement pass #6)
 
-**High-note unison / supersaw aliasing** — passes #1–#4 hardened drive OS, filter tracking, and macro hygiene; the remaining gap on PR #224 was **detuned five-voice saw stacks** folding non-harmonic energy. Pass #5 keeps PR #224 behavior via `PolyBlepOscillator::pass4Process` / `setPass4UnisonOscForMeasurement`. Production uses **pitch-aware band-limited saw** (rising-saw polarity matched to polyBLEP; Fourier partials up to `min(floor(0.45·sr/f₀), 96)` via harmonic recurrence) blended in via smoothstep on phase increment plus unison bias. **Square, pulse, and triangle** still use **2× boxcar-averaged polyBLEP** when the blend is active (not additive band-limiting). No output lowpass and no Hz hard gate.
+**High-note square unison aliasing** — pass #5 hardened detuned saw stacks; **square** (common in phonk/trap factory presets) still relied on **2× boxcar-averaged polyBLEP** when the pitch blend was active. At 96 kHz that left **more** non-harmonic HF than the pass #5 baseline on the same five-voice D#6 stress (MIDI 93, spread 38¢). Pass #6 adds **Fourier odd-harmonic band-limited square** (partial sum up to `min(floor(0.45·sr/f₀), 96)` odd terms, ±1 polarity matched to polyBLEP) in the same smoothstep blend path as saw. Offline A/B uses `setPass5SquareUnisonBaselineForMeasurement` for the before path.
 
-Automated gate: `PluggVATests` sweeps MIDI 24–96 for RMS flatness (E4 / crossfade band vs pass #4) and low-unison brightness vs pass #4.
-
-Primary metric: `pass5_primary_improvement_delta_db` = `osc_only_alias_floor_delta_db` (10·log₁₀ harmonic/alias energy, unison-aware bins, MIDI 93 five-voice saw isolation). Full-chain lead stress: `unison_hf_alias_delta_db` with harmonic-brightness matching. CPU at 48 kHz: `cpu_us_per_sample_16v_pass4_osc_48k` vs `cpu_us_per_sample_16v_pass5_osc_48k`. Earlier pass metrics remain for regression.
+Primary metric: `pass6_primary_improvement_delta_db` = `square_osc_alias_floor_delta_db` at 44.1 kHz, with matching ≥2 dB gains at 48 and 96 kHz. NH-HF suppression and harmonic-matched HF alias ratio are co-reported. CPU: `cpu_us_per_sample_16v_pass5_square_48k` vs `cpu_us_per_sample_16v_pass6_square_48k`. Pass #5 saw metrics remain for regression.
 
 ## Artifacts
 
 | File | Description |
 |------|-------------|
-| `measurements.json` | Summary + pass #5 unison + 48 kHz CPU + filter tracking |
-| `spectrum_unison_lead_before_after.png` | Supersaw FFT + delta panel |
-| `demo_*_unison_lead_*.wav` | −0.5 dBFS peak lead demos |
+| `measurements.json` | Summary + pass #6 square unison + multi-rate + CPU |
+| `spectrum_unison_square_before_after.png` | Square supersaw FFT + delta panel |
+| `demo_*_unison_square_*.wav` | −0.5 dBFS peak square unison demos |
+| Earlier pass WAVs/PNGs | Drive, filter zip, cutoff steps, saw unison, self-osc |
