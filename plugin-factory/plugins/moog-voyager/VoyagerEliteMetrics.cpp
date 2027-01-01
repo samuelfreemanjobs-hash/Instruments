@@ -9,7 +9,7 @@
 
 namespace
 {
-constexpr double kSampleRate = 48000.0;
+double gSampleRate = 48000.0;
 constexpr int kBlockSize = 512;
 
 void setParam01(juce::AudioProcessorValueTreeState& apvts, std::string_view id, float value01)
@@ -86,8 +86,8 @@ void initTriangleOnly(MoogVoyagerAudioProcessor& proc)
 
 void resetVoiceState(MoogVoyagerAudioProcessor& proc)
 {
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
     proc.hardResetVoicesForOfflineHarness();
     juce::AudioBuffer<float> block(2, kBlockSize);
     juce::MidiBuffer allOff;
@@ -120,7 +120,7 @@ double detectDominantFundamentalHz(const juce::AudioBuffer<float>& buf, int fftO
         window[static_cast<size_t>(i)] = buf.getSample(0, start + i) * w;
     }
     fft.performFrequencyOnlyForwardTransform(window.data());
-    const double binHz = kSampleRate / static_cast<double>(fftSize);
+    const double binHz = gSampleRate / static_cast<double>(fftSize);
     const int nyquistBin = fftSize / 2;
     int peakBin = 1;
     float peakMag = 0.0f;
@@ -167,9 +167,9 @@ juce::AudioBuffer<float> renderHoldNote(MoogVoyagerAudioProcessor& proc, int mid
                                         int noteOnOffsetSamples = 0)
 {
     resetVoiceState(proc);
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
-    const int totalSamples = static_cast<int>(durationSec * kSampleRate);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
+    const int totalSamples = static_cast<int>(durationSec * gSampleRate);
     juce::AudioBuffer<float> acc(1, totalSamples);
     acc.clear();
     juce::AudioBuffer<float> block(2, kBlockSize);
@@ -237,7 +237,7 @@ float aliasPeakDbfs(const juce::AudioBuffer<float>& buf, double fundamentalHz, i
 
     fft.performFrequencyOnlyForwardTransform(window.data());
 
-    const double binHz = kSampleRate / static_cast<double>(fftSize);
+    const double binHz = gSampleRate / static_cast<double>(fftSize);
     const int nyquistBin = fftSize / 2;
     float maxAlias = 0.0f;
     float fundPeak = 0.0f;
@@ -269,6 +269,50 @@ float aliasPeakDbfs(const juce::AudioBuffer<float>& buf, double fundamentalHz, i
     return aliasDb;
 }
 
+float harmonicPeakDbfs(const juce::AudioBuffer<float>& buf, double fundamentalHz, int fftOrder = 14)
+{
+    const int fftSize = 1 << fftOrder;
+    juce::dsp::FFT fft(fftOrder);
+    std::vector<float> window(static_cast<size_t>(fftSize * 2), 0.0f);
+    const int start = buf.getNumSamples() / 4;
+    const int end = juce::jmin(start + fftSize, buf.getNumSamples());
+    const int copyN = end - start;
+    for (int i = 0; i < copyN; ++i)
+    {
+        const float w = 0.5f * (1.0f - std::cos(juce::MathConstants<float>::twoPi * static_cast<float>(i)
+                                                  / static_cast<float>(juce::jmax(1, copyN - 1))));
+        window[static_cast<size_t>(i)] = buf.getSample(0, start + i) * w;
+    }
+
+    fft.performFrequencyOnlyForwardTransform(window.data());
+
+    const double binHz = gSampleRate / static_cast<double>(fftSize);
+    const int nyquistBin = fftSize / 2;
+    float fundPeak = 0.0f;
+
+    auto isNearHarmonic = [&](double freqHz) {
+        if (fundamentalHz < 1.0)
+            return false;
+        const double ratio = freqHz / fundamentalHz;
+        const double nearest = std::round(ratio);
+        if (nearest < 1.0 || nearest > 96.0)
+            return false;
+        const double errHz = std::abs(freqHz - nearest * fundamentalHz);
+        const double tolHz = juce::jmax(90.0, fundamentalHz * 0.11);
+        return errHz < tolHz;
+    };
+
+    for (int bin = 1; bin < nyquistBin; ++bin)
+    {
+        const float mag = window[static_cast<size_t>(bin)];
+        const double freq = bin * binHz;
+        if (isNearHarmonic(freq))
+            fundPeak = juce::jmax(fundPeak, mag);
+    }
+
+    return fundPeak > 1.0e-9f ? juce::Decibels::gainToDecibels(fundPeak) : -120.0f;
+}
+
 float fundamentalHzFromMidi(int note)
 {
     return 440.0f * std::pow(2.0f, static_cast<float>(note - 69) / 12.0f);
@@ -278,8 +322,8 @@ juce::AudioBuffer<float> renderRetriggerClickDemo(MoogVoyagerAudioProcessor& pro
 {
     initDrySaw(proc);
     setParamReal(proc.getApvts(), SynthParamIDs::glideTime, 0.0f);
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
     const int blockRepeats = 12;
     const int total = blockRepeats * kBlockSize;
     juce::AudioBuffer<float> acc(1, total);
@@ -305,8 +349,8 @@ float measureClickPeakDb(MoogVoyagerAudioProcessor& proc)
 {
     initDrySaw(proc);
     setParamReal(proc.getApvts(), SynthParamIDs::glideTime, 0.0f);
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
     juce::AudioBuffer<float> block(2, kBlockSize);
     float worst = 0.0f;
     const int midiNote = 42;
@@ -338,9 +382,9 @@ juce::AudioBuffer<float> renderCutoffZipperStress(MoogVoyagerAudioProcessor& pro
     setParamReal(apvts, SynthParamIDs::filterCutoff, 420.0f);
     setParamReal(apvts, SynthParamIDs::filterResonance, 0.72f);
     setParamReal(apvts, SynthParamIDs::filterEnvAmount, 0.0f);
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
-    const int total = static_cast<int>(0.55 * kSampleRate);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
+    const int total = static_cast<int>(0.55 * gSampleRate);
     juce::AudioBuffer<float> acc(1, total);
     acc.clear();
     juce::AudioBuffer<float> block(2, kBlockSize);
@@ -374,8 +418,8 @@ float measureFilterRunawayDb(MoogVoyagerAudioProcessor& proc)
 float measureZipperDb(MoogVoyagerAudioProcessor& proc)
 {
     initDrySaw(proc);
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
     auto& apvts = proc.getApvts();
     juce::AudioBuffer<float> block(2, kBlockSize);
     juce::MidiBuffer midi;
@@ -407,9 +451,9 @@ juce::AudioBuffer<float> renderResonanceZipperStress(MoogVoyagerAudioProcessor& 
     setParamReal(apvts, SynthParamIDs::filterResonance, 0.22f);
     setParamReal(apvts, SynthParamIDs::filterEnvAmount, 0.0f);
     setParamReal(apvts, SynthParamIDs::filterDrive, 1.85f);
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
-    const int total = static_cast<int>(0.55 * kSampleRate);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
+    const int total = static_cast<int>(0.55 * gSampleRate);
     juce::AudioBuffer<float> acc(1, total);
     acc.clear();
     juce::AudioBuffer<float> block(2, kBlockSize);
@@ -437,9 +481,9 @@ juce::AudioBuffer<float> renderFilterScrapeStress(MoogVoyagerAudioProcessor& pro
     setParamReal(apvts, SynthParamIDs::filterCutoff, 220.0f);
     setParamReal(apvts, SynthParamIDs::filterEnvAmount, 0.0f);
     setParamReal(apvts, SynthParamIDs::filterDrive, 2.05f);
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
-    const int total = static_cast<int>(0.55 * kSampleRate);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
+    const int total = static_cast<int>(0.55 * gSampleRate);
     juce::AudioBuffer<float> acc(1, total);
     acc.clear();
     juce::AudioBuffer<float> block(2, kBlockSize);
@@ -462,8 +506,8 @@ juce::AudioBuffer<float> renderFilterScrapeStress(MoogVoyagerAudioProcessor& pro
 float measureFilterScrapeZipperDb(MoogVoyagerAudioProcessor& proc)
 {
     initDrySaw(proc);
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
     auto& apvts = proc.getApvts();
     setParamReal(apvts, SynthParamIDs::filterEnvAmount, 0.0f);
     setParamReal(apvts, SynthParamIDs::filterDrive, 2.0f);
@@ -492,8 +536,8 @@ float measureFilterScrapeZipperDb(MoogVoyagerAudioProcessor& proc)
 float measureResonanceZipperDb(MoogVoyagerAudioProcessor& proc)
 {
     initDrySaw(proc);
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
     auto& apvts = proc.getApvts();
     setParamReal(apvts, SynthParamIDs::filterCutoff, 620.0f);
     setParamReal(apvts, SynthParamIDs::filterEnvAmount, 0.0f);
@@ -522,8 +566,8 @@ float measureResonanceZipperDb(MoogVoyagerAudioProcessor& proc)
 double measureCpuPercentOneVoice(MoogVoyagerAudioProcessor& proc)
 {
     initDrySaw(proc);
-    proc.setPlayConfigDetails(0, 2, kSampleRate, kBlockSize);
-    proc.prepareToPlay(kSampleRate, kBlockSize);
+    proc.setPlayConfigDetails(0, 2, gSampleRate, kBlockSize);
+    proc.prepareToPlay(gSampleRate, kBlockSize);
     juce::AudioBuffer<float> block(2, kBlockSize);
     juce::MidiBuffer midi;
     midi.addEvent(juce::MidiMessage::noteOn(1, 40, static_cast<juce::uint8>(110)), 0);
@@ -537,7 +581,7 @@ double measureCpuPercentOneVoice(MoogVoyagerAudioProcessor& proc)
         proc.processBlock(block, midi);
     auto t1 = std::chrono::steady_clock::now();
     const double sec = std::chrono::duration<double>(t1 - t0).count();
-    const double audioSec = static_cast<double>(iterations * kBlockSize) / kSampleRate;
+    const double audioSec = static_cast<double>(iterations * kBlockSize) / gSampleRate;
     return 100.0 * sec / audioSec;
 }
 
@@ -568,7 +612,7 @@ bool writeWav(const juce::File& file, const juce::AudioBuffer<float>& monoIn)
         return false;
     juce::WavAudioFormat wav;
     std::unique_ptr<juce::AudioFormatWriter> writer(
-        wav.createWriterFor(stream.get(), kSampleRate, 1, 24, {}, 0));
+        wav.createWriterFor(stream.get(), gSampleRate, 1, 24, {}, 0));
     if (writer == nullptr)
         return false;
     stream.release();
@@ -592,6 +636,9 @@ int main(int argc, char** argv)
                       .getChildFile("elite-pass")
                       .getChildFile("VVoyager");
 
+    if (argc >= 3)
+        gSampleRate = juce::jlimit(8000.0, 384000.0, juce::String(argv[2]).getDoubleValue());
+
     MoogVoyagerAudioProcessor proc;
 
     const int sawNote = 88; // ~ E5, harsh alias visibility
@@ -599,7 +646,9 @@ int main(int argc, char** argv)
     initDrySaw(proc);
     auto sawBuf = renderHoldNote(proc, sawNote, 1.0);
     assertDominantMidiMatches(sawNote, sawBuf, "saw");
-    const float sawAlias = aliasPeakDbfs(sawBuf, fundamentalHzFromMidi(sawNote));
+    const float sawFundHz = fundamentalHzFromMidi(sawNote);
+    const float sawAlias = aliasPeakDbfs(sawBuf, sawFundHz);
+    const float sawHarmPeak = harmonicPeakDbfs(sawBuf, sawFundHz);
 
     resetVoiceState(proc);
     initSubOnly(proc);
@@ -645,10 +694,11 @@ int main(int argc, char** argv)
     writeWav(outRoot.getChildFile("demo_filter_scrape.wav"), scrapeBuf);
 
     std::cout << "{\n";
-    std::cout << "  \"sampleRateHz\": " << kSampleRate << ",\n";
+    std::cout << "  \"sampleRateHz\": " << gSampleRate << ",\n";
     std::cout << "  \"blockSize\": " << kBlockSize << ",\n";
     std::cout << "  \"sawOutputPeakDbfs\": " << peakDbfs(sawBuf) << ",\n";
     std::cout << "  \"sawAliasPeakDbfs\": " << sawAlias << ",\n";
+    std::cout << "  \"sawHarmonicPeakDbfs\": " << sawHarmPeak << ",\n";
     std::cout << "  \"subOscAliasPeakDbfs\": " << subAlias << ",\n";
     std::cout << "  \"pulseAliasPeakDbfs\": " << pulseAlias << ",\n";
     std::cout << "  \"triangleAliasPeakDbfs\": " << triAlias << ",\n";

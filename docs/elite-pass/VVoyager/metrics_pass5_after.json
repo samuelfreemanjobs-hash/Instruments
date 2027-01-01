@@ -1,0 +1,58 @@
+{
+  "label": "pass5_after",
+  "ratesHz": [
+    44100,
+    48000,
+    96000
+  ],
+  "byRate": {
+    "44100": {
+      "sampleRateHz": 44100,
+      "blockSize": 512,
+      "sawOutputPeakDbfs": -15.3635,
+      "sawAliasPeakDbfs": 9.88926,
+      "sawHarmonicPeakDbfs": 55.5599,
+      "subOscAliasPeakDbfs": -18.9887,
+      "pulseAliasPeakDbfs": 12.2659,
+      "triangleAliasPeakDbfs": -28.5393,
+      "retriggerClickPeakDbfs": -14.3354,
+      "filterHighResPeakDbfs": -12.813,
+      "cutoffZipperDeltaDbfs": -25.5468,
+      "resonanceZipperDeltaDbfs": -33.7815,
+      "filterScrapeZipperDeltaDbfs": -38.6925,
+      "cpuPercentOneVoice": 1.77108
+    },
+    "48000": {
+      "sampleRateHz": 48000,
+      "blockSize": 512,
+      "sawOutputPeakDbfs": -15.3762,
+      "sawAliasPeakDbfs": 9.08033,
+      "sawHarmonicPeakDbfs": 55.4339,
+      "subOscAliasPeakDbfs": -19.0872,
+      "pulseAliasPeakDbfs": 12.359,
+      "triangleAliasPeakDbfs": -37.0983,
+      "retriggerClickPeakDbfs": -14.7467,
+      "filterHighResPeakDbfs": -12.7839,
+      "cutoffZipperDeltaDbfs": -26.3698,
+      "resonanceZipperDeltaDbfs": -34.4983,
+      "filterScrapeZipperDeltaDbfs": -39.1501,
+      "cpuPercentOneVoice": 1.91047
+    },
+    "96000": {
+      "sampleRateHz": 96000,
+      "blockSize": 512,
+      "sawOutputPeakDbfs": -15.2673,
+      "sawAliasPeakDbfs": 3.46545,
+      "sawHarmonicPeakDbfs": 55.5074,
+      "subOscAliasPeakDbfs": -18.4993,
+      "pulseAliasPeakDbfs": 6.54729,
+      "triangleAliasPeakDbfs": -35.8317,
+      "retriggerClickPeakDbfs": -16.8902,
+      "filterHighResPeakDbfs": -12.5927,
+      "cutoffZipperDeltaDbfs": -31.8189,
+      "resonanceZipperDeltaDbfs": -41.1684,
+      "filterScrapeZipperDeltaDbfs": -46.6101,
+      "cpuPercentOneVoice": 4.06819
+    }
+  }
+}
