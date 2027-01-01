@@ -87,6 +87,24 @@ target_compile_definitions (Wave909CpuBench
 )
 add_dependencies (Wave909CpuBench Wave909)
 
+add_executable (Wave909ParamZipperBench tools/ParamZipperBench.cpp)
+target_link_libraries (Wave909ParamZipperBench
+    PRIVATE
+        Wave909
+        juce::juce_audio_processors
+        juce::juce_audio_utils
+)
+target_include_directories (Wave909ParamZipperBench PRIVATE
+    Source
+    "${CMAKE_BINARY_DIR}/Wave909/Wave909_artefacts/JuceLibraryCode"
+)
+target_compile_definitions (Wave909ParamZipperBench
+    PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+)
+add_dependencies (Wave909ParamZipperBench Wave909)
+
 add_executable (Wave909Tests
     Tests/DSP/WavetableBankTests.cpp
     Tests/DSP/EliteDspTests.cpp

@@ -47,7 +47,6 @@ private:
     void refreshParameters() noexcept;
     void pushParamsToEngine() noexcept;
     wave909::SynthParams readParamsFromApvts() const noexcept;
-    void applyParameterSmoothing (int numSamples) noexcept;
 
     juce::AudioProcessorValueTreeState apvts_;
     wave909::engine::SynthEngine engine_;

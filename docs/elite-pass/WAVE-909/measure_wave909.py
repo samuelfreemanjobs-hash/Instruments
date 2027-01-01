@@ -4,11 +4,9 @@ from __future__ import annotations
 
 import json
 import math
-import os
 import subprocess
 import sys
 import time
-import wave
 from dataclasses import dataclass, asdict
 from pathlib import Path
 
@@ -114,11 +112,23 @@ def inharmonic_alias_peak_db(
     return alias_db
 
 
-def click_peak_db(x: np.ndarray, sr: float, window_ms: float = 3.0) -> float:
+def click_peak_db(
+    x: np.ndarray,
+    sr: float,
+    window_ms: float = 3.0,
+    center_s: float | None = None,
+) -> float:
     n = int(window_ms * 0.001 * sr)
     if n < 4:
         return -120.0
-    head = x[:n]
+    if center_s is not None:
+        center = int(center_s * sr)
+        half = n // 2
+        i0 = max(0, center - half)
+        i1 = min(len(x), i0 + n)
+        head = x[i0:i1]
+    else:
+        head = x[:n]
     # High-pass-ish: sample-to-sample delta emphasis for clicks
     d = np.diff(head)
     p = float(np.max(np.abs(d)))
@@ -186,13 +196,21 @@ def cpu_bench_seconds() -> float:
     exe = REPO / "build/Wave909/Wave909CpuBench"
     if not exe.is_file():
         return float("nan")
-    t0 = time.perf_counter()
     r = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
-    elapsed = time.perf_counter() - t0
-    # output: realtime_factor on last line
     lines = r.stdout.strip().splitlines()
     for line in lines:
         if line.startswith("cpu_pct_one_instance"):
+            return float(line.split("=")[1])
+    return float("nan")
+
+
+def param_zipper_dbfs(sample_rate: float) -> float:
+    exe = REPO / "build/Wave909/Wave909ParamZipperBench"
+    if not exe.is_file():
+        return float("nan")
+    r = subprocess.run([str(exe), str(int(sample_rate))], capture_output=True, text=True, check=True)
+    for line in r.stdout.splitlines():
+        if line.startswith("param_zipper_max_step_dbfs="):
             return float(line.split("=")[1])
     return float("nan")
 
@@ -217,25 +235,26 @@ SCENARIOS = [
 ]
 
 
-def run_suite(tag: str) -> dict:
+def run_suite(tag: str, sample_rate: float = SR) -> dict:
     wav_dir = OUT_DIR / f"wav_{tag}"
     spec_dir = OUT_DIR / f"spectrum_{tag}"
     wav_dir.mkdir(parents=True, exist_ok=True)
     spec_dir.mkdir(parents=True, exist_ok=True)
 
     results: dict = {
-        "sample_rate_hz": SR,
+        "sample_rate_hz": sample_rate,
         "block_size": BLOCK,
         "tag": tag,
         "scenarios": {},
-        "cpu_pct_one_instance_16voice": cpu_bench_seconds(),
+        "cpu_pct_one_instance_16voice": cpu_bench_seconds() if sample_rate == SR else None,
+        "param_zipper_max_step_dbfs": param_zipper_dbfs(sample_rate),
         "preset_count": 8,
     }
 
     for sc in SCENARIOS:
         wav_path = wav_dir / f"{sc.id}.wav"
         mode = "poly17hold" if sc.id == "voice_steal_poly17" else None
-        render_wav(wav_path, sc.program, sc.note, seconds=sc.seconds, mode=mode)
+        render_wav(wav_path, sc.program, sc.note, seconds=sc.seconds, sr=sample_rate, mode=mode)
         x, sr = read_wav_mono(wav_path)
         # normalize peak to -0.5 dBFS for fair spectral compare
         pk = float(np.max(np.abs(x)))
@@ -248,7 +267,12 @@ def run_suite(tag: str) -> dict:
         hf_alias_db = hf_alias_band_dbfs(x, sr)
         thd = thd_percent(x, sr, f0)
         measure_click = sc.id in ("pluck_click", "voice_steal_poly17")
-        click_db = click_peak_db(x, sr, window_ms=10.0 if sc.id == "voice_steal_poly17" else 3.0) if measure_click else None
+        if measure_click and sc.id == "voice_steal_poly17":
+            click_db = click_peak_db(x, sr, window_ms=12.0, center_s=0.085)
+        elif measure_click:
+            click_db = click_peak_db(x, sr, window_ms=3.0)
+        else:
+            click_db = None
         pk_db = peak_dbfs(x)
 
         freqs, db = spectrum_db(steady_slice(x, sr), sr)
@@ -396,6 +420,35 @@ def write_pass_metrics(pass_num: int, before: dict, after: dict) -> None:
     out.write_text(json.dumps(payload, indent=2) + "\n")
 
 
+def run_multi_rate_suite(tag: str) -> dict:
+    merged: dict = {"tag": tag, "sample_rates_hz": [], "by_sample_rate": {}, "cpu_pct_one_instance_16voice": cpu_bench_seconds()}
+    for sr in (44100.0, 48000.0, 96000.0):
+        merged["sample_rates_hz"].append(sr)
+        merged["by_sample_rate"][str(int(sr))] = run_suite(f"{tag}_{int(sr)}", sample_rate=sr)
+    return merged
+
+
+def write_pass4_metrics(before: dict, after: dict) -> None:
+    payload = {
+        "plugin": "WAVE-909",
+        "pass": 4,
+        "gate": {
+            "scenario": "param_zipper_split_block",
+            "metric": "param_zipper_max_step_dbfs",
+            "description": "512-sample blocks; cutoff steps at samples 64 and 300 (Haunted Keys preset)",
+        },
+        "before": before,
+        "after": after,
+        "zipper_delta_dbfs": {},
+    }
+    for sr in before.get("by_sample_rate", {}):
+        b = before["by_sample_rate"][sr].get("param_zipper_max_step_dbfs")
+        a = after["by_sample_rate"][sr].get("param_zipper_max_step_dbfs")
+        if b is not None and a is not None:
+            payload["zipper_delta_dbfs"][sr] = round(a - b, 2)
+    (OUT_DIR / "metrics.json").write_text(json.dumps(payload, indent=2) + "\n")
+
+
 def main() -> int:
     global OUT_DIR
     if not RENDER.is_file():
@@ -405,9 +458,25 @@ def main() -> int:
     tag = "run"
     if args and args[0] in ("before", "after", "run"):
         tag = args.pop(0)
+    pass_num = 0
     if args and args[0] == "--pass3":
         OUT_DIR = ROOT_OUT / "pass3"
+        pass_num = 3
         args.pop(0)
+    if args and args[0] == "--pass4":
+        OUT_DIR = ROOT_OUT / "pass4"
+        pass_num = 4
+        args.pop(0)
+
+    if pass_num == 4:
+        data = run_multi_rate_suite(tag)
+        out_json = OUT_DIR / f"metrics_{tag}.json"
+        out_json.write_text(json.dumps(data, indent=2) + "\n")
+        if tag == "after" and (OUT_DIR / "metrics_before.json").is_file():
+            before = json.loads((OUT_DIR / "metrics_before.json").read_text())
+            write_pass4_metrics(before, data)
+        print(json.dumps(data, indent=2))
+        return 0
 
     data = run_suite(tag)
     out_json = OUT_DIR / f"metrics_{tag}.json"
