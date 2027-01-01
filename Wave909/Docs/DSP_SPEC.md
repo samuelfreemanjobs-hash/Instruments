@@ -44,6 +44,8 @@ Output gain + soft limiter
 
 ## Oversampling / anti-alias
 
+**Elite pass #4:** Per-sample `SmoothedValue` for cutoff, wavetable position, and drive in `processBlock` (split-block automation / zipper probe −6 dB @ 48 kHz [measured]).
+
 **Elite pass #3 (rework):** Corrected pitch-aware `OscillatorAntiAlias` (bypass → stronger retention as phase increment rises); pristine drive always uses `TwoTimesNonlinear` (no threshold click); destructive path stays single-rate like pass #2 for voice-steal parity; WT-scan scales down at high phase increment. Wavetable bank unchanged from pass #2 (pass #3 mip/FM rebuild regressed steal probes [measured]).
 
 **Why:** Pass #2 metrics — weakest probe `wt_high_darkbell_c7` inharmonic alias; inverted one-pole and drive threshold caused silence/clicks [measured].

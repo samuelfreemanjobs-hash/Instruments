@@ -201,22 +201,13 @@ void Wave909AudioProcessor::pushParamsToEngine() noexcept
     engine_.setParams (liveParams_);
 }
 
-void Wave909AudioProcessor::applyParameterSmoothing (int numSamples) noexcept
-{
-    smoothedCutoff_.setTargetValue (liveParams_.filterCutoff);
-    smoothedWtPosition_.setTargetValue (liveParams_.wtPosition);
-    smoothedDrive_.setTargetValue (liveParams_.drive);
-    liveParams_.filterCutoff = smoothedCutoff_.skip (numSamples);
-    liveParams_.wtPosition = smoothedWtPosition_.skip (numSamples);
-    liveParams_.drive = smoothedDrive_.skip (numSamples);
-}
-
 void Wave909AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
     refreshParameters();
-    applyParameterSmoothing (buffer.getNumSamples());
-    pushParamsToEngine();
+    smoothedCutoff_.setTargetValue (liveParams_.filterCutoff);
+    smoothedWtPosition_.setTargetValue (liveParams_.wtPosition);
+    smoothedDrive_.setTargetValue (liveParams_.drive);
 
     const int numSamples = buffer.getNumSamples();
     auto* left = buffer.getWritePointer (0);
@@ -224,25 +215,37 @@ void Wave909AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce
 
     buffer.clear();
 
-    for (const auto metadata : midi)
-    {
-        const auto msg = metadata.getMessage();
-        if (msg.isNoteOn())
-            engine_.noteOn (msg.getNoteNumber(), msg.getFloatVelocity());
-        else if (msg.isNoteOff())
-            engine_.noteOff (msg.getNoteNumber());
-    }
-
-    engine_.render (left, right, numSamples);
-
     const float gain = juce::Decibels::decibelsToGain (liveParams_.outputGainDb, -100.0f);
-    buffer.applyGain (gain);
 
-    for (int i = 0; i < numSamples; ++i)
+    for (int sample = 0; sample < numSamples; ++sample)
     {
-        left[i] = std::tanh (left[i]);
+        for (const auto metadata : midi)
+        {
+            if (metadata.samplePosition != sample)
+                continue;
+
+            const auto msg = metadata.getMessage();
+            if (msg.isNoteOn())
+                engine_.noteOn (msg.getNoteNumber(), msg.getFloatVelocity());
+            else if (msg.isNoteOff())
+                engine_.noteOff (msg.getNoteNumber());
+        }
+
+        liveParams_.filterCutoff = smoothedCutoff_.getNextValue();
+        liveParams_.wtPosition = smoothedWtPosition_.getNextValue();
+        liveParams_.drive = smoothedDrive_.getNextValue();
+        pushParamsToEngine();
+
+        float sampleL = 0.0f;
+        float sampleR = 0.0f;
+        engine_.render (&sampleL, &sampleR, 1);
+
+        sampleL = std::tanh (sampleL) * gain;
+        sampleR = std::tanh (sampleR) * gain;
+
+        left[sample] = sampleL;
         if (buffer.getNumChannels() > 1)
-            right[i] = std::tanh (right[i]);
+            right[sample] = sampleR;
     }
 }
 
