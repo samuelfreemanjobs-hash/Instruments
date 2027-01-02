@@ -1,0 +1,59 @@
+{
+  "sustain_frac": [
+    0.35,
+    0.55
+  ],
+  "highband_hz_min": 400.0,
+  "pairs": [
+    {
+      "name": "phonk_dist_808.wav",
+      "before": {
+        "path": "docs/elite-pass/sendback/before/phonk_dist_808.wav",
+        "peak_dbfs": -0.5000006792333399,
+        "click_onset_db": -10.679298215199607,
+        "highband_mean_db_sustain": -65.52386504566542,
+        "sustain_window_sec": [
+          0.7,
+          1.1
+        ]
+      },
+      "after": {
+        "path": "docs/elite-pass/sendback/after/phonk_dist_808.wav",
+        "peak_dbfs": -2.9641973879959527,
+        "click_onset_db": -12.97543093764034,
+        "highband_mean_db_sustain": -63.77880978422427,
+        "sustain_window_sec": [
+          0.7,
+          1.1
+        ]
+      },
+      "highband_delta_db": 1.745055261441145,
+      "click_delta_db": -2.296132722440733
+    },
+    {
+      "name": "preset_bass_808_chrome.wav",
+      "before": {
+        "path": "docs/elite-pass/sendback/before/preset_bass_808_chrome.wav",
+        "peak_dbfs": -1.7619052912779312,
+        "click_onset_db": -39.74171378313877,
+        "highband_mean_db_sustain": -95.81614462781319,
+        "sustain_window_sec": [
+          0.7,
+          1.1
+        ]
+      },
+      "after": {
+        "path": "docs/elite-pass/sendback/after/preset_bass_808_chrome.wav",
+        "peak_dbfs": -2.1464779883481953,
+        "click_onset_db": -44.27449891715487,
+        "highband_mean_db_sustain": -100.4503831101326,
+        "sustain_window_sec": [
+          0.7,
+          1.1
+        ]
+      },
+      "highband_delta_db": -4.634238482319418,
+      "click_delta_db": -4.532785134016102
+    }
+  ]
+}

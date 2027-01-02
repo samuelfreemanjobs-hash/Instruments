@@ -90,6 +90,7 @@ void printUsage()
         << "  category-probe <index> <wav>        category phrase + chord probe\n"
         << "  category-probe-json <preset.json> <wav>  probe without bank index\n"
         << "  elite-note <preset.json> <midi> <hold_sec> <wav>  held-note elite probe\n"
+        << "  elite-cutoff-ramp <preset.json> <midi> <hold_sec> <startHz> <endHz> <wav>\n"
         << "  cpu-benchmark [num_blocks]  RT processBlock wall time\n"
         << "  mpc <preset_index> <parent_dir> [layers]  MPC keygroup export\n";
 }
@@ -284,6 +285,26 @@ int runEliteNote (const juce::File& jsonFile, int midiNote, float holdSeconds, c
     return writeWavFile (wavFile, audio, sr, 24) ? kExitOk : kExitFail;
 }
 
+int runEliteCutoffRamp (const juce::File& jsonFile,
+                        int midiNote,
+                        float holdSeconds,
+                        float startHz,
+                        float endHz,
+                        const juce::File& wavFile)
+{
+    juce::ScopedJuceInitialiser_GUI juceInit;
+    TrapLordSynthAudioProcessor proc;
+    if (! proc.applyParamsFromJsonFile (jsonFile))
+        return kExitFail;
+    const double sr = OfflineAudition::kSampleRate;
+    const int samples = juce::jmax (1, int (std::round (holdSeconds * sr)));
+    juce::AudioBuffer<float> audio (2, samples);
+    if (! proc.renderNoteWithCutoffRamp (midiNote, 110, audio, sr, startHz, endHz))
+        return kExitFail;
+    normalizePeakDbfs (audio, -0.5f);
+    return writeWavFile (wavFile, audio, sr, 24) ? kExitOk : kExitFail;
+}
+
 int runCpuBenchmark (int numBlocks)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
@@ -409,6 +430,15 @@ int main (int argc, char* argv[])
             return kExitFail;
         return runEliteNote (juce::File (argv[2]), std::atoi (argv[3]), float (std::atof (argv[4])),
                              juce::File (argv[5]));
+    }
+
+    if (command == "elite-cutoff-ramp")
+    {
+        if (argc < 8)
+            return kExitFail;
+        return runEliteCutoffRamp (juce::File (argv[2]), std::atoi (argv[3]), float (std::atof (argv[4])),
+                                   float (std::atof (argv[5])), float (std::atof (argv[6])),
+                                   juce::File (argv[7]));
     }
 
     if (command == "cpu-benchmark")
