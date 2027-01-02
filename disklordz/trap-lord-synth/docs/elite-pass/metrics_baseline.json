@@ -1,0 +1,35 @@
+{
+  "tag": "baseline",
+  "cpu_ms_per_block_16voice": 3.00158,
+  "cpu_note": "Wall-clock mean ms for 4000\u00d7512-sample RT processBlock calls @ 44.1 kHz, 16-note chord held.",
+  "scenarios": [
+    {
+      "name": "alias_supersaw",
+      "midi_note": 96,
+      "fund_hz": 2093.004522404789,
+      "alias_residual_db": -22.961767594938387,
+      "alias_above_nyq_db": -17.571681686006567,
+      "click_onset_db": -3.0802664867024676,
+      "peak_dbfs": -2.3591210727514103
+    },
+    {
+      "name": "alias_wavetable",
+      "midi_note": 90,
+      "fund_hz": 1479.9776908465376,
+      "alias_residual_db": -19.72868542184787,
+      "alias_above_nyq_db": -16.337586291943772,
+      "click_onset_db": -2.148595404183008,
+      "peak_dbfs": -2.672245797983602
+    },
+    {
+      "name": "phonk_dist_808",
+      "midi_note": 40,
+      "fund_hz": 82.4068892282175,
+      "alias_residual_db": -1.953041376720457,
+      "alias_above_nyq_db": -50.611311032102165,
+      "click_onset_db": -8.32158867633476,
+      "peak_dbfs": -0.5000006792333399
+    }
+  ],
+  "mean_alias_residual_db": -14.881164797835572
+}

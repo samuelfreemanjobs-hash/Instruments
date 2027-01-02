@@ -588,6 +588,49 @@ bool TrapLordSynthAudioProcessor::renderNoteOffline (int midiNote,
     return true;
 }
 
+bool TrapLordSynthAudioProcessor::applyParamsFromJsonFile (const juce::File& jsonFile)
+{
+    const auto parsed = juce::JSON::parse (jsonFile);
+    if (! parsed.isObject())
+        return false;
+    PresetLibrary::instance().applyParamsObject (state, parsed);
+    currentPresetIndex = -1;
+    return true;
+}
+
+double TrapLordSynthAudioProcessor::benchmarkProcessBlockSeconds (int numBlocks)
+{
+    constexpr double sr = 44100.;
+    constexpr int block = 512;
+    prepareToPlay (sr, block);
+    synth.allNotesOff (0, true);
+
+  const int chordNotes[] = { 36, 43, 48, 51, 55, 58, 60, 63, 67, 70, 72, 75, 79, 82, 84, 87 };
+    for (int n : chordNotes)
+        synth.noteOn (1, n, 0.92f);
+
+    juce::MidiBuffer midi;
+    const auto warmup = juce::Time::getHighResolutionTicks();
+    for (int i = 0; i < 200; ++i)
+    {
+        juce::AudioBuffer<float> buf (2, block);
+        buf.clear();
+        processBlock (buf, midi);
+    }
+    (void) warmup;
+
+    const auto t0 = juce::Time::getHighResolutionTicks();
+    for (int i = 0; i < numBlocks; ++i)
+    {
+        juce::AudioBuffer<float> buf (2, block);
+        buf.clear();
+        processBlock (buf, midi);
+    }
+    const auto t1 = juce::Time::getHighResolutionTicks();
+    synth.allNotesOff (0, true);
+    return juce::Time::highResolutionTicksToSeconds (t1 - t0);
+}
+
 bool TrapLordSynthAudioProcessor::exportMpcKeygroupOffline (const juce::File& parentFolder,
                                                              const KeygroupExportOptions& options,
                                                              std::atomic<bool>& abortFlag,

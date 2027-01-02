@@ -141,6 +141,7 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
     pitchEnv = patch.pitchEnvSemi > 0.01f ? 1.f : 0.f;
     activeSample.reset();
     noiseSeed = note * 13.17 + vel * 991.0;
+    driveOsPrev = 0.f;
     pitchWheelMoved (wheel);
     env.noteOn();
 }
@@ -214,6 +215,20 @@ float TrapVoice::blepPulse (double ph, double dt, float width)
     out -= polyBlep (ph, dt);
     out += polyBlep (wrap (ph - w), dt);
     return out;
+}
+
+float TrapVoice::saturateDrive (float x)
+{
+    const float d = juce::jmax (0.01f, patch.drive);
+    const float norm = std::max (.001f, std::tanh (d));
+    if (d < 3.0f || midiNote < 84)
+        return std::tanh (x * d) / norm;
+
+    const auto sat = [&] (float s) { return std::tanh (s * d) / norm; };
+    const float mid = 0.5f * (driveOsPrev + x);
+    const float y = 0.5f * (sat (mid) + sat (x));
+    driveOsPrev = x;
+    return y;
 }
 
 float TrapVoice::ladderStep (float in, float& z1, float& z2, float& z3, float& z4, float g)
@@ -427,10 +442,9 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         noiseSeed += 17.31;
 
         const float filtered = applyFilter (std::isfinite (x) ? x : 0.f, dynamicCutoff, patch.resonance);
-        const float normDrive = std::max (.001f, std::tanh (juce::jmax (0.01f, patch.drive)));
         const float envAmp = env.getNextSample();
         const float swellGain = 1.f + swellAmt * (0.35f + 0.55f * envAmp);
-        float y = (std::tanh (filtered * patch.drive) / normDrive) * envAmp * velocity * patch.gain * swellGain;
+        float y = saturateDrive (filtered) * envAmp * velocity * patch.gain * swellGain;
         if (! std::isfinite (y))
             y = 0.f;
 
