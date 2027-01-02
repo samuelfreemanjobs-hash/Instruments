@@ -103,6 +103,29 @@ add_executable (JunovaEliteProof tools/JunovaEliteProof.cpp
     Source/DSP/DiagTone.cpp
     Source/Presets/FactoryPresets.cpp
 )
+
+add_executable (Pass8CandidateScan tools/Pass8CandidateScan.cpp
+    Source/DSP/SynthEngine.cpp
+    Source/DSP/BbdChorus.cpp
+    Source/DSP/DiagTone.cpp
+    Source/Presets/FactoryPresets.cpp
+)
+target_include_directories (Pass8CandidateScan PRIVATE Source
+    "${CMAKE_BINARY_DIR}/Junova-X/JunovaX_artefacts/JuceLibraryCode"
+)
+add_dependencies (Pass8CandidateScan JunovaX)
+target_compile_features (Pass8CandidateScan PRIVATE cxx_std_20)
+target_compile_definitions (Pass8CandidateScan PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_link_libraries (Pass8CandidateScan
+    PRIVATE
+        juce::juce_core
+        juce::juce_audio_basics
+        juce::juce_audio_formats
+        juce::juce_audio_utils
+        juce::juce_dsp
+        juce::juce_recommended_config_flags
+        juce::juce_recommended_warning_flags
+)
 target_include_directories (JunovaEliteProof PRIVATE Source
     "${CMAKE_BINARY_DIR}/Junova-X/JunovaX_artefacts/JuceLibraryCode"
 )

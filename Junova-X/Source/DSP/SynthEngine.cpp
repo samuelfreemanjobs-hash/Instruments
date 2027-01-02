@@ -4,6 +4,8 @@ namespace junovax::dsp
 {
 namespace
 {
+constexpr float kDcoNoiseLpHz = 360.0f;
+
 float midiNoteToHz (int note) noexcept
 {
     return 440.0f * std::pow (2.0f, (static_cast<float> (note) - 69.0f) / 12.0f);
@@ -72,6 +74,8 @@ void SynthEngine::prepare (double sampleRate, int maxBlockSize) noexcept
         applyHpfCoefficients (220.0f);
     }
     chorus_.prepare (sampleRate);
+    noiseLpCoeff_ = 1.0f - std::exp (-2.0f * juce::MathConstants<float>::pi * kDcoNoiseLpHz
+                                      / static_cast<float> (sampleRate > 0.0 ? sampleRate : 44100.0));
     rng_.setSeed (0x4a434u);
     reset();
 }
@@ -639,7 +643,8 @@ float SynthEngine::renderVoiceSample (Voice& v, float lfo, float smCutoff, float
                           : pwmManual;
 
     const float rawNoise = rng_.nextFloat() * 2.0f - 1.0f;
-    v.noiseLp += 0.08f * (rawNoise - v.noiseLp);
+    const float noiseCoeff = params_.measurementLegacyNoiseLp ? 0.08f : noiseLpCoeff_;
+    v.noiseLp += noiseCoeff * (rawNoise - v.noiseLp);
 
     const float filtLevel = v.filtEnv.getNextSample();
     const float cutoff = cutoffHzForVoice (v, filtLevel, lfo, smCutoff);

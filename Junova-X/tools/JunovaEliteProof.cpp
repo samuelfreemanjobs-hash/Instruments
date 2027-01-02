@@ -1104,6 +1104,85 @@ int main (int argc, char** argv)
         chorusBench << "cpu_percent_chorus_iii_ship=" << cpuChorusShip << "\n";
         chorusBench << "cpu_delta_pp=" << (cpuChorusShip - cpuChorusLegacy) << "\n";
         std::cout << "chorus_iii_cpu_legacy_pct=" << cpuChorusLegacy << " ship_pct=" << cpuChorusShip << "\n";
+
+        auto renderNoiseSr = [&] (double sampleRateHz, bool legacyNoise, juce::AudioBuffer<float>& buf)
+        {
+            junovax::dsp::RuntimeParams np = dryC7SawBase();
+            np.dcoSawOn = false;
+            np.dcoPulseOn = false;
+            np.dcoSubOn = false;
+            np.dcoNoise = 100.0f;
+            np.filterCutoff = 1.0f;
+            np.filterRes = 0.0f;
+            np.chorusMode = 0;
+            np.hpfMode = 0;
+            np.vcaGateMode = false;
+            np.ampSustain = 1.0f;
+            np.measurementLegacyNoiseLp = legacyNoise;
+            renderEngine (engine, np, 60, 2.0, sampleRateHz, buf);
+        };
+
+        auto noiseBandRatioDb = [&] (const juce::AudioBuffer<float>& buf, double sampleRateHz) -> float
+        {
+            const int use = juce::jmin (buf.getNumSamples(), juce::jmin (16384, static_cast<int> (sampleRateHz * 1.5)));
+            const int offset = juce::jmax (0, buf.getNumSamples() - use);
+            auto bandRms = [&] (float lo, float hi) -> double
+            {
+                double sum = 0.0;
+                int bins = 0;
+                for (int k = 1; k < use / 2; ++k)
+                {
+                    const float freq = static_cast<float> (k) * static_cast<float> (sampleRateHz) / static_cast<float> (use);
+                    if (freq < lo || freq >= hi)
+                        continue;
+                    float re = 0.0f;
+                    float im = 0.0f;
+                    const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (use);
+                    for (int i = 0; i < use; ++i)
+                    {
+                        const float s = buf.getSample (0, offset + i);
+                        re += s * std::cos (omega * static_cast<float> (i));
+                        im -= s * std::sin (omega * static_cast<float> (i));
+                    }
+                    sum += static_cast<double> (re * re + im * im);
+                    ++bins;
+                }
+                return bins > 0 ? std::sqrt (sum / static_cast<double> (bins)) / static_cast<double> (use) : 1.0e-12;
+            };
+            const double hf = bandRms (6500.0f, 16000.0f);
+            const double mid = bandRms (400.0f, 2500.0f);
+            return static_cast<float> (20.0 * std::log10 ((hf / (mid + 1.0e-12)) + 1.0e-12));
+        };
+
+        struct SrRow
+        {
+            const char* tag;
+            double hz;
+        };
+        const SrRow noiseRates[] = { { "44k1", 44100.0 }, { "48k", 48000.0 }, { "96k", 96000.0 } };
+        std::ofstream noiseBench (outDir.getChildFile ("noise-hf-metrics.txt").getFullPathName().toStdString());
+        noiseBench << "legacy_noise_lp=fixed_0.08_per_sample\nship_noise_lp_hz=360\n";
+        std::cout << "noise_hf_metrics:\n";
+        for (const auto& row : noiseRates)
+        {
+            juce::AudioBuffer<float> bufBefore;
+            juce::AudioBuffer<float> bufAfter;
+            renderNoiseSr (row.hz, true, bufBefore);
+            renderNoiseSr (row.hz, false, bufAfter);
+            normalizePeakCeiling (bufBefore);
+            normalizePeakCeiling (bufAfter);
+            writeWav (outDir.getChildFile ("noise-" + juce::String (row.tag) + "-before.wav"), bufBefore, row.hz);
+            writeWav (outDir.getChildFile ("noise-" + juce::String (row.tag) + "-after.wav"), bufAfter, row.hz);
+            const float ratioBefore = noiseBandRatioDb (bufBefore, row.hz);
+            const float ratioAfter = noiseBandRatioDb (bufAfter, row.hz);
+            const float improvement = ratioBefore - ratioAfter;
+            noiseBench << "sr=" << static_cast<int> (row.hz)
+                       << " ratio_before=" << ratioBefore
+                       << " ratio_after=" << ratioAfter
+                       << " improvement_db=" << improvement << "\n";
+            std::cout << "  sr=" << static_cast<int> (row.hz) << " improvement_db=" << improvement << "\n";
+        }
+        runPythonPlot ("plot_noise_hf.py", outDir);
     }
 
     runPlotScript (outDir, fundHz);

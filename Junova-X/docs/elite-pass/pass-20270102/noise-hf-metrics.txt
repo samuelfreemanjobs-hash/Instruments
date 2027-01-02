@@ -1,0 +1,5 @@
+legacy_noise_lp=fixed_0.08_per_sample
+ship_noise_lp_hz=360
+sr=44100 ratio_before=-18.8095 ratio_after=-19.8775 improvement_db=1.06805
+sr=48000 ratio_before=-18.4806 ratio_after=-19.8031 improvement_db=1.32258
+sr=96000 ratio_before=-14.6323 ratio_after=-18.7362 improvement_db=4.10388

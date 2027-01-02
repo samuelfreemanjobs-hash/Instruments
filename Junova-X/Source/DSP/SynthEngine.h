@@ -103,6 +103,8 @@ struct RuntimeParams
     bool measurementLegacyFastVcfSmooth = false;
     /** Elite A/B: #218 BBD chorus (fixed 0.14/0.06 coeffs, shared dual-tap wet state). */
     bool measurementLegacyChorus = false;
+    /** Elite A/B: per-sample 0.08 noise LP (pre-pass-8 SR drift above ~6 kHz at 48/96 kHz). */
+    bool measurementLegacyNoiseLp = false;
 };
 
 class SynthEngine
@@ -191,5 +193,7 @@ private:
     juce::dsp::ProcessSpec spec_{};
 
     BbdChorus chorus_;
+
+    float noiseLpCoeff_ = 0.08f;
 };
 } // namespace junovax::dsp

@@ -2,7 +2,19 @@
 
 Offline renders and plots for measurable DSP quality (no DAW claims).
 
-## Latest pass (`pass-20261223`)
+## Latest pass (`pass-20270102`)
+
+| Area | Why chosen | Before | After |
+|------|------------|--------|-------|
+| **DCO noise HF vs sample rate** | Fixed 0.08 LP drifts brighter @ 48/96 kHz; **+4.15 dB** excess HF:mid @ 96 kHz vs legacy @ 44.1 kHz parity target | `noise-96k-before.wav` | SR-aware **360 Hz** one-pole (`noise-96k-after.wav`) — `noise-hf-metrics.json` |
+
+```bash
+cmake --build build -j --target JunovaEliteProof
+./build/Junova-X/JunovaEliteProof Junova-X/docs/elite-pass/pass-20270102
+python3 Junova-X/tools/plot_noise_hf.py Junova-X/docs/elite-pass/pass-20270102
+```
+
+## Previous pass (`pass-20261223`)
 
 | Area | Why chosen | Before | After |
 |------|------------|--------|-------|
