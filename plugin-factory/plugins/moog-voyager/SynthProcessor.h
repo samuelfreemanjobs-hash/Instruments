@@ -82,6 +82,9 @@ public:
 
     juce::MidiKeyboardState& getKeyboardState() noexcept { return keyboardState; }
 
+    /** Immediate all-voice silence for offline metrics (no release tail). */
+    void hardResetVoicesForOfflineHarness() noexcept;
+
 private:
     static juce::AudioProcessorValueTreeState::ParameterLayout createParameterLayout();
 
@@ -106,7 +109,8 @@ private:
         void renderNextBlock(juce::AudioBuffer<float>& outputBuffer, int startSample, int numSamples) override;
 
     private:
-        static float waveFromPhase(float phase01, float phaseIncrement, int waveIndex) noexcept;
+        float waveFromPhaseOsc(int oscIndex, float phase01, float phaseIncrement, int waveIndex,
+                               float fundamentalHz) noexcept;
         static float mixerSaturate(float sample, float drive) noexcept;
         static float computeCutoffHz(const VoiceParams& params, float filterEnv, float lfo,
                                      int midiNote) noexcept;

@@ -36,6 +36,10 @@ add_executable(VoyagerPresetTests VoyagerPresetTests.cpp)
 target_link_libraries(VoyagerPresetTests PRIVATE MoogVoyager)
 add_test(NAME VoyagerPresetBank COMMAND VoyagerPresetTests)
 
+add_executable(VoyagerMixerDriveTests VoyagerMixerDriveTests.cpp)
+target_include_directories(VoyagerMixerDriveTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
+add_test(NAME VoyagerMixerDriveContinuity COMMAND VoyagerMixerDriveTests)
+
 add_executable(VoyagerEliteMetrics VoyagerEliteMetrics.cpp)
 target_link_libraries(VoyagerEliteMetrics PRIVATE MoogVoyager juce::juce_audio_formats)
 target_compile_definitions(VoyagerEliteMetrics PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
