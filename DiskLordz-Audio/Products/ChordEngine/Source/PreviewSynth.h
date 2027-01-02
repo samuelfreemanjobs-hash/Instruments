@@ -33,14 +33,22 @@ private:
         float phaseInc = 0.0f;
         float amp = 0.0f;
         float targetAmp = 0.0f;
+        float releaseRamp = 0.0f;
+        float attackProgress = 0.0f;
     };
 
     static constexpr double kAttackMs = 4.0;
     static constexpr double kReleaseMs = 85.0;
+    /** Ease into exponential release so sustain→release has continuous envelope slope. */
+    static constexpr double kReleaseRampMs = 5.0;
 
     double sampleRate_ = 44100.0;
     float attackCoeff_ = 0.01f;
-    float releaseCoeff_ = 0.01f;
+    float attackRampSamples_ = 192.0f;
+    float releaseDecayPerSample_ = 0.999f;
+    float releaseStepPerSample_ = 0.001f;
+    float releaseRampSamples_ = 240.0f;
+    static constexpr float kVoiceBaseGain = 0.15f;
     std::array<Voice, kMaxVoices> voices_{};
 
     float timeConstantToCoeff(double ms) const noexcept;
