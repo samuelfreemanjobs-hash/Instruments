@@ -87,6 +87,11 @@ public:
     double getSampleCounterForTest() const noexcept { return sampleCounter; }
     int64_t getGlobalTickIndexForTest() const noexcept { return globalTickIndex; }
 
+    DrumVoice& getVoiceForTest(int voiceIndex) noexcept;
+    int findVoiceSlotForTest() noexcept;
+    void allocateVoiceForTest(int voiceIndex, std::shared_ptr<SampleData> sample, float gain) noexcept;
+    void setSoloVoiceForTest(int voiceIndex) noexcept;
+
 private:
     void syncSequencerFromHostTimeline() noexcept;
 
@@ -113,6 +118,7 @@ private:
 
     void renderVoices(juce::AudioBuffer<float>& buffer, int startSample, int numSamples) noexcept;
     int findFreeVoiceIndex() noexcept;
+    void allocateVoiceAt(int voiceIdx, std::shared_ptr<SampleData> sample, float gain) noexcept;
 
     void pullPatternBitsIntoTracks() noexcept;
 
@@ -148,6 +154,9 @@ private:
     std::array<juce::String, kNumTracks> midiPatternFolders;
 
     std::array<DrumVoice, kMaxVoices> voices {};
+    std::array<uint32_t, kMaxVoices> voiceGenerations {};
+    uint32_t nextVoiceGeneration { 0 };
+    int soloVoiceForTest { -1 };
 
     double hostSampleRate { 44100.0 };
     double currentBpm { 120.0 };

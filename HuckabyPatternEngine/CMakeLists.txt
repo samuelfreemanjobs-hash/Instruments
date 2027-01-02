@@ -106,4 +106,25 @@ target_include_directories(HuckabyPatternEngine_EliteMeasure
 add_dependencies(HuckabyPatternEngine_EliteMeasure HuckabyPatternEngine)
 
 add_test(NAME HuckabyPatternEngine_EliteMeasure COMMAND HuckabyPatternEngine_EliteMeasure
-    "${CMAKE_SOURCE_DIR}/docs/elite-pass/Huckaby" post)
+    "${CMAKE_SOURCE_DIR}/docs/elite-pass/Huckaby" post-pass3)
+
+add_executable(HuckabyPatternEngine_VoiceStealMidBlock
+    Tests/VoiceStealMidBlockTest.cpp
+)
+
+target_link_libraries(HuckabyPatternEngine_VoiceStealMidBlock
+    PRIVATE
+        HuckabyPatternEngine
+        juce::juce_gui_basics
+)
+
+target_include_directories(HuckabyPatternEngine_VoiceStealMidBlock
+    PRIVATE
+        Source
+        Tests
+        "${CMAKE_CURRENT_BINARY_DIR}/HuckabyPatternEngine_artefacts/JuceLibraryCode"
+)
+
+add_dependencies(HuckabyPatternEngine_VoiceStealMidBlock HuckabyPatternEngine)
+
+add_test(NAME HuckabyPatternEngine_VoiceStealMidBlock COMMAND HuckabyPatternEngine_VoiceStealMidBlock)

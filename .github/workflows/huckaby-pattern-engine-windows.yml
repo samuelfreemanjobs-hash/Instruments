@@ -41,7 +41,7 @@ jobs:
       - name: Build Huckaby Pattern Engine
         run: >
           cmake --build build -j
-          --target HuckabyPatternEngine_VST3 HuckabyPatternEngine_Standalone HuckabyPatternEngine_Smoke HuckabyPatternEngine_AudioQa HuckabyPatternEngine_EliteMeasure
+          --target HuckabyPatternEngine_VST3 HuckabyPatternEngine_Standalone HuckabyPatternEngine_Smoke HuckabyPatternEngine_AudioQa HuckabyPatternEngine_EliteMeasure HuckabyPatternEngine_VoiceStealMidBlock
 
       - name: Unit tests
         run: ctest --test-dir build -R HuckabyPatternEngine --output-on-failure
