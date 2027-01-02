@@ -40,6 +40,15 @@ add_executable(VoyagerMixerDriveTests VoyagerMixerDriveTests.cpp)
 target_include_directories(VoyagerMixerDriveTests PRIVATE ${CMAKE_CURRENT_SOURCE_DIR})
 add_test(NAME VoyagerMixerDriveContinuity COMMAND VoyagerMixerDriveTests)
 
+add_executable(VoyagerSawAliasTests VoyagerSawAliasTests.cpp)
+target_link_libraries(VoyagerSawAliasTests PRIVATE MoogVoyager juce::juce_audio_formats)
+target_compile_definitions(VoyagerSawAliasTests PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)
+target_include_directories(VoyagerSawAliasTests PRIVATE
+    ${CMAKE_CURRENT_SOURCE_DIR}
+    "${CMAKE_BINARY_DIR}/plugins/moog-voyager/MoogVoyager_artefacts/JuceLibraryCode")
+add_dependencies(VoyagerSawAliasTests MoogVoyager)
+add_test(NAME VoyagerSawOscAlias COMMAND VoyagerSawAliasTests)
+
 add_executable(VoyagerEliteMetrics VoyagerEliteMetrics.cpp)
 target_link_libraries(VoyagerEliteMetrics PRIVATE MoogVoyager juce::juce_audio_formats)
 target_compile_definitions(VoyagerEliteMetrics PRIVATE JUCE_WEB_BROWSER=0 JUCE_USE_CURL=0)

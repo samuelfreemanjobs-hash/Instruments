@@ -3,42 +3,12 @@
 #include "MoogStackLineage.h"
 #include "VoyagerPresetBank.h"
 #include "MoogVoyagerMixerSaturation.h"
+#include "MoogVoyagerBandLimitedWaves.h"
 
 namespace
 {
 constexpr int kNumVoices = 1;
 constexpr float kTwoPi = juce::MathConstants<float>::twoPi;
-
-/** Odd-harmonic triangle (Fourier) — alias-free when harmonic count respects Nyquist. */
-float bandLimitedTriangle(float phase01, float fundamentalHz, float sampleRate) noexcept
-{
-    const float f0 = juce::jmax(16.0f, fundamentalHz);
-    const int maxHarmonic =
-        juce::jmax(1, juce::jmin(63, static_cast<int>(0.41f * sampleRate / f0)));
-    const float x = phase01 * kTwoPi;
-    float sum = 0.0f;
-    for (int k = 1; k <= maxHarmonic; k += 2)
-    {
-        const float sign = ((k - 1) / 2) % 2 == 0 ? 1.0f : -1.0f;
-        const float kf = static_cast<float>(k);
-        sum += sign * std::sin(kf * x) / (kf * kf);
-    }
-    constexpr float kNorm = 8.0f / (juce::MathConstants<float>::pi * juce::MathConstants<float>::pi);
-    return juce::jlimit(-1.05f, 1.05f, sum * kNorm);
-}
-
-/** Odd-harmonic square (Gibbs rolloff) — alias-free for bass fundamentals at 48 kHz. */
-float bandLimitedOddSquare(float phase01, float fundamentalHz, float sampleRate) noexcept
-{
-    const float f0 = juce::jmax(16.0f, fundamentalHz);
-    const int maxHarmonic =
-        juce::jmax(1, juce::jmin(31, static_cast<int>(0.41f * sampleRate / f0)));
-    const float x = phase01 * kTwoPi;
-    float sum = 0.0f;
-    for (int k = 1; k <= maxHarmonic; k += 2)
-        sum += std::sin(static_cast<float>(k) * x) / static_cast<float>(k);
-    return juce::jlimit(-1.05f, 1.05f, sum * (4.0f / juce::MathConstants<float>::pi));
-}
 
 float polyBlep(float phase, float dt) noexcept
 {
@@ -140,7 +110,8 @@ float MoogVoyagerAudioProcessor::SynthVoice::waveFromPhaseOsc(int oscIndex, floa
             return sq + polyBlep(phase01, dt) - polyBlep(std::fmod(phase01 + 0.5f, 1.0f), dt);
         }
         case 2:
-            return bandLimitedTriangle(phase01, fundamentalHz, static_cast<float>(getSampleRate()));
+            return moogvoyager::bandLimitedTriangle(phase01, fundamentalHz,
+                                                    static_cast<float>(getSampleRate()));
         case 3:
         {
             constexpr float kPulseWidth = 0.25f;
@@ -150,7 +121,8 @@ float MoogVoyagerAudioProcessor::SynthVoice::waveFromPhaseOsc(int oscIndex, floa
         }
         case 0:
         default:
-            return (2.0f * phase01 - 1.0f) - polyBlep(phase01, dt);
+            return moogvoyager::bandLimitedSaw(phase01, fundamentalHz,
+                                               static_cast<float>(getSampleRate()));
     }
 }
 
@@ -290,7 +262,7 @@ void MoogVoyagerAudioProcessor::SynthVoice::renderNextBlock(juce::AudioBuffer<fl
             float subOut = 0.0f;
             if (subHz < 360.0f)
             {
-                subOut = bandLimitedOddSquare(subPhase, subHz, sr);
+                subOut = moogvoyager::bandLimitedOddSquare(subPhase, subHz, sr);
             }
             else
             {

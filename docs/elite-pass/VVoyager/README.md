@@ -2,6 +2,18 @@
 
 Commercial trap/phonk/drill focus: measurable DSP quality, not GUI.
 
+## Pass #5 (band-limited saw — default OSC1)
+
+**Fourier saw for lead range + PolyBLEP fallback on subs.** After pass #4, triangle was clean; the loudest remaining **default-wave** alias on wide-open stress was **saw** (`sawAliasPeakDbfs` **+11.52 dBFS** @ 48 kHz, MIDI 88). Hybrid **bandLimitedSaw** (Fourier when ≤48 partials, else PolyBLEP) pulls that to **+9.08 dBFS** (**~2.4 dB** at 48 kHz; **~8.0 dB** at 96 kHz vs pass #4’s 48 kHz baseline). Pulse is still ~+12.4 dBFS on the same harness (pass #1 territory). CPU one-voice **~1.9% → ~4.6%** @ 48 kHz / 512; trap-stack block **~3.0%** (mono synth — see `cpuPercentTrapStackBlock`).
+
+Plots: `saw_alias_compare.png` from `demo_saw_before.wav` / `demo_saw.wav`.
+
+```bash
+python3 docs/elite-pass/VVoyager/scripts/plot_saw.py
+```
+
+Snapshots: [`metrics_pass5_before.json`](metrics_pass5_before.json) / [`metrics_pass5_after.json`](metrics_pass5_after.json). Plugin doc: [`plugin-factory/plugins/moog-voyager/docs/elite-pass/PASS5.md`](../../plugin-factory/plugins/moog-voyager/docs/elite-pass/PASS5.md).
+
 ## Pass #4 (triangle OSC + continuous mixer saturation)
 
 **Band-limited triangle + click-free mixer drive.** After pass #3, the loudest remaining wide-open oscillator spur on **triangle** (OSC1 triangle, MIDI 85) was a naive ramp (`triangleAliasPeakDbfs` **−25.58 dBFS** with a corrected harness). **Fourier band-limited triangle** pulls that spur to **−37.10 dBFS** (**~11.5 dB** quieter alias energy). Mixer drive now **always** uses `tanh(x·d)/tanh(d)` (audit removed a **drive ≤ 1.02** bypass that caused a **~+2.4 dB** level step); `VoyagerMixerDriveContinuity` sweeps **0.99–1.05**. The metrics harness sends **noteOff**, **hard-resets** the mono voice, and **asserts** the measured fundamental matches each test MIDI note. CPU **0.75% → 1.92%** one-voice @ 48 kHz / 512.
