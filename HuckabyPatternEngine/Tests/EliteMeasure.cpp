@@ -31,13 +31,23 @@ struct Metrics final
     double internalOnsetJitterMsMax { 0.0 };
     double triggerClickPeakDbfs { -120.0 };
     double gainZipperHFPeakDbfs { -120.0 };
+    double gainZipperHFPeakDbfsHost44100 { -120.0 };
+    double gainZipperHFPeakDbfsHost48000 { -120.0 };
+    double gainZipperHFPeakDbfsHost96000 { -120.0 };
     double aliasPeakDbfs { -120.0 };
+    double aliasPeakDbfsHost44100 { -120.0 };
+    double aliasPeakDbfsHost48000 { -120.0 };
+    double aliasPeakDbfsHost96000 { -120.0 };
     double hatRollOnsetAliasDbfs { -120.0 };
+    double hatRollOnsetAliasDbfsHost44100 { -120.0 };
+    double hatRollOnsetAliasDbfsHost48000 { -120.0 };
+    double hatRollOnsetAliasDbfsHost96000 { -120.0 };
     double voiceStealClickPeakDbfs { -120.0 };
     double attackPeakDbfsAt1msHost44100 { -120.0 };
     double attackPeakDbfsAt1msHost48000 { -120.0 };
     double attackPeakDbfsAt1msHost96000 { -120.0 };
     double cpuMicrosPerBlockMedian { 0.0 };
+    double cpuMicrosPerBlockMedianHost96000 { 0.0 };
     int patternFactoryTracksSeeded { 0 };
 };
 
@@ -199,7 +209,7 @@ void measureClickPeak(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
     m.triggerClickPeakDbfs = linearToDbfs(clickOvershoot > 0.0f ? clickOvershoot : peak);
 }
 
-void measureGainZipper(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
+double measureGainZipperAtHost(huckaby::HuckabyAudioProcessor& processor, double hostHz)
 {
     setParamNormalized(processor, "internal_transport", 1.0f);
     setParamNormalized(processor, "internal_play", 1.0f);
@@ -207,9 +217,9 @@ void measureGainZipper(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
         bpmP->setValueNotifyingHost(bpmP->convertTo0to1(static_cast<float>(kBpm)));
 
     processor.resetTransportCounters();
-    processor.prepareToPlay(kSampleRate, kBlockSize);
+    processor.prepareToPlay(hostHz, kBlockSize);
     processor.setPatternBits(0, 0xffffu);
-    processor.assignSampleForTest(0, 0, huckaby::measure::makeSineClick(kSampleRate, 1000.0f, 0.7f));
+    processor.assignSampleForTest(0, 0, huckaby::measure::makeSineClick(hostHz, 1000.0f, 0.7f));
 
     juce::AudioBuffer<float> buffer(2, kBlockSize);
     juce::MidiBuffer midi;
@@ -232,7 +242,17 @@ void measureGainZipper(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
         }
     }
 
-    m.gainZipperHFPeakDbfs = linearToDbfs(hfPeak);
+    return static_cast<double>(linearToDbfs(hfPeak));
+}
+
+void measureGainZipper(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
+{
+    m.gainZipperHFPeakDbfsHost44100 = measureGainZipperAtHost(processor, 44100.0);
+    huckaby::HuckabyAudioProcessor p48;
+    m.gainZipperHFPeakDbfsHost48000 = measureGainZipperAtHost(p48, kSampleRate);
+    huckaby::HuckabyAudioProcessor p96;
+    m.gainZipperHFPeakDbfsHost96000 = measureGainZipperAtHost(p96, 96000.0);
+    m.gainZipperHFPeakDbfs = m.gainZipperHFPeakDbfsHost48000;
 }
 
 float clickFromCaptureWindow(const juce::AudioBuffer<float>& capture, int scanEnd) noexcept
@@ -300,16 +320,16 @@ void measureVoiceStealClick(huckaby::HuckabyAudioProcessor& processor, Metrics& 
     m.voiceStealClickPeakDbfs = linearToDbfs(stepPeak);
 }
 
-void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
+double measureSteadyAliasDb(huckaby::HuckabyAudioProcessor& processor, double hostHz)
 {
     setParamNormalized(processor, "internal_transport", 1.0f);
     setParamNormalized(processor, "internal_play", 1.0f);
     setParamNormalized(processor, "master_gain_db", 1.0f);
 
     processor.resetTransportCounters();
-    processor.prepareToPlay(kSampleRate, kBlockSize);
+    processor.prepareToPlay(hostHz, kBlockSize);
     processor.setPatternBits(0, 1u);
-    constexpr double kFileRate = 96000.0;
+    const double kFileRate = hostHz * 2.0;
     constexpr float kSourceFundHz = 7000.0f;
     constexpr float kSourceHfHz = 20500.0f;
     processor.assignSampleForTest(0,
@@ -325,16 +345,10 @@ void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
     juce::AudioBuffer<float> buffer(2, kBlockSize);
     juce::MidiBuffer midi;
 
-    std::vector<double> cpuUs;
-
     for (int block = 0; block < 256; ++block)
     {
         buffer.clear();
-        const auto t0 = std::chrono::steady_clock::now();
         processor.processBlock(buffer, midi);
-        const auto t1 = std::chrono::steady_clock::now();
-        cpuUs.push_back(static_cast<double>(
-            std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count()));
 
         if (block >= 4 && block < 48)
         {
@@ -343,20 +357,17 @@ void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
         }
     }
 
-    std::partial_sort(cpuUs.begin(), cpuUs.begin() + cpuUs.size() / 2 + 1, cpuUs.end());
-    m.cpuMicrosPerBlockMedian = cpuUs[cpuUs.size() / 2];
-
     for (int i = 0; i < fftSize; ++i)
         timeDomain[static_cast<size_t>(i)] = accum[static_cast<size_t>(i)];
 
     fft.performFrequencyOnlyForwardTransform(timeDomain.data());
 
-    const double outputFundHz = static_cast<double>(kSourceFundHz) * (kFileRate / kSampleRate);
+    const double outputFundHz = static_cast<double>(kSourceFundHz) * (kFileRate / hostHz);
 
-    const double repitch = kFileRate / kSampleRate;
-    const double foldbackHz = kSampleRate - repitch * static_cast<double>(kSourceHfHz);
-    const int fundBin = static_cast<int>(std::round(outputFundHz * static_cast<double>(fftSize) / kSampleRate));
-    const int aliasBin = static_cast<int>(std::round(foldbackHz * static_cast<double>(fftSize) / kSampleRate));
+    const double repitch = kFileRate / hostHz;
+    const double foldbackHz = hostHz - repitch * static_cast<double>(kSourceHfHz);
+    const int fundBin = static_cast<int>(std::round(outputFundHz * static_cast<double>(fftSize) / hostHz));
+    const int aliasBin = static_cast<int>(std::round(foldbackHz * static_cast<double>(fftSize) / hostHz));
 
     float fundMag = 0.0f;
     float aliasMag = 0.0f;
@@ -369,7 +380,66 @@ void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
             aliasMag = juce::jmax(aliasMag, mag);
     }
 
-    m.aliasPeakDbfs = linearToDbfs(aliasMag / juce::jmax(fundMag, 1.0e-9f));
+    return static_cast<double>(linearToDbfs(aliasMag / juce::jmax(fundMag, 1.0e-9f)));
+}
+
+void measureAliasAndCpu(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
+{
+    huckaby::HuckabyAudioProcessor alias441;
+    m.aliasPeakDbfsHost44100 = measureSteadyAliasDb(alias441, 44100.0);
+    huckaby::HuckabyAudioProcessor alias480;
+    m.aliasPeakDbfsHost48000 = measureSteadyAliasDb(alias480, kSampleRate);
+    huckaby::HuckabyAudioProcessor alias96;
+    m.aliasPeakDbfsHost96000 = measureSteadyAliasDb(alias96, 96000.0);
+    m.aliasPeakDbfs = m.aliasPeakDbfsHost48000;
+
+    setParamNormalized(processor, "internal_transport", 1.0f);
+    setParamNormalized(processor, "internal_play", 1.0f);
+    setParamNormalized(processor, "master_gain_db", 1.0f);
+    processor.resetTransportCounters();
+    processor.prepareToPlay(kSampleRate, kBlockSize);
+    processor.setPatternBits(0, 1u);
+    processor.assignSampleForTest(0, 0, huckaby::measure::makeRepitchAliasProbe(96000.0, 7000.0f, 20500.0f, 0.95f));
+
+    juce::AudioBuffer<float> buffer(2, kBlockSize);
+    juce::MidiBuffer midi;
+    std::vector<double> cpuUs;
+    for (int block = 0; block < 256; ++block)
+    {
+        buffer.clear();
+        const auto t0 = std::chrono::steady_clock::now();
+        processor.processBlock(buffer, midi);
+        const auto t1 = std::chrono::steady_clock::now();
+        cpuUs.push_back(static_cast<double>(
+            std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count()));
+    }
+
+    std::partial_sort(cpuUs.begin(), cpuUs.begin() + cpuUs.size() / 2 + 1, cpuUs.end());
+    m.cpuMicrosPerBlockMedian = cpuUs[cpuUs.size() / 2];
+
+    huckaby::HuckabyAudioProcessor cpu96;
+    setParamNormalized(cpu96, "internal_transport", 1.0f);
+    setParamNormalized(cpu96, "internal_play", 1.0f);
+    setParamNormalized(cpu96, "master_gain_db", 1.0f);
+    cpu96.resetTransportCounters();
+    cpu96.prepareToPlay(96000.0, kBlockSize);
+    cpu96.setPatternBits(0, 0xffffu);
+    cpu96.assignSampleForTest(0,
+                              0,
+                              huckaby::measure::makeRepitchAliasProbe(192000.0, 7000.0f, 20500.0f, 0.9f));
+    std::vector<double> cpu96Us;
+    for (int block = 0; block < 256; ++block)
+    {
+        buffer.clear();
+        const auto t0 = std::chrono::steady_clock::now();
+        cpu96.processBlock(buffer, midi);
+        const auto t1 = std::chrono::steady_clock::now();
+        cpu96Us.push_back(static_cast<double>(
+            std::chrono::duration_cast<std::chrono::microseconds>(t1 - t0).count()));
+    }
+
+    std::partial_sort(cpu96Us.begin(), cpu96Us.begin() + cpu96Us.size() / 2 + 1, cpu96Us.end());
+    m.cpuMicrosPerBlockMedianHost96000 = cpu96Us[cpu96Us.size() / 2];
 }
 
 double measureAttackPeakAt1ms(double hostHz, double fileHz) noexcept
@@ -400,7 +470,7 @@ void measureHostRateOnsetPeaks(Metrics& m) noexcept
     m.attackPeakDbfsAt1msHost96000 = measureAttackPeakAt1ms(96000.0, 48000.0);
 }
 
-void measureHatRollOnsetAlias(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
+double measureHatRollAliasDb(huckaby::HuckabyAudioProcessor& processor, double hostHz)
 {
     setParamNormalized(processor, "internal_transport", 1.0f);
     setParamNormalized(processor, "internal_play", 1.0f);
@@ -409,10 +479,10 @@ void measureHatRollOnsetAlias(huckaby::HuckabyAudioProcessor& processor, Metrics
         bpmP->setValueNotifyingHost(bpmP->convertTo0to1(140.0f));
 
     processor.resetTransportCounters();
-    processor.prepareToPlay(kSampleRate, kBlockSize);
+    processor.prepareToPlay(hostHz, kBlockSize);
     processor.setPatternBits(0, 0xffffu);
 
-    constexpr double kFileRate = 96000.0;
+    const double kFileRate = hostHz * 2.0;
     constexpr float kSourceFundHz = 7000.0f;
     constexpr float kSourceHfHz = 20500.0f;
     processor.assignSampleForTest(
@@ -444,11 +514,11 @@ void measureHatRollOnsetAlias(huckaby::HuckabyAudioProcessor& processor, Metrics
 
     fft.performFrequencyOnlyForwardTransform(timeDomain.data());
 
-    const double outputFundHz = static_cast<double>(kSourceFundHz) * (kFileRate / kSampleRate);
-    const double repitch = kFileRate / kSampleRate;
-    const double foldbackHz = kSampleRate - repitch * static_cast<double>(kSourceHfHz);
-    const int fundBin = static_cast<int>(std::round(outputFundHz * static_cast<double>(fftSize) / kSampleRate));
-    const int aliasBin = static_cast<int>(std::round(foldbackHz * static_cast<double>(fftSize) / kSampleRate));
+    const double outputFundHz = static_cast<double>(kSourceFundHz) * (kFileRate / hostHz);
+    const double repitch = kFileRate / hostHz;
+    const double foldbackHz = hostHz - repitch * static_cast<double>(kSourceHfHz);
+    const int fundBin = static_cast<int>(std::round(outputFundHz * static_cast<double>(fftSize) / hostHz));
+    const int aliasBin = static_cast<int>(std::round(foldbackHz * static_cast<double>(fftSize) / hostHz));
 
     float fundMag = 0.0f;
     float aliasMag = 0.0f;
@@ -461,7 +531,17 @@ void measureHatRollOnsetAlias(huckaby::HuckabyAudioProcessor& processor, Metrics
             aliasMag = juce::jmax(aliasMag, mag);
     }
 
-    m.hatRollOnsetAliasDbfs = linearToDbfs(aliasMag / juce::jmax(fundMag, 1.0e-9f));
+    return static_cast<double>(linearToDbfs(aliasMag / juce::jmax(fundMag, 1.0e-9f)));
+}
+
+void measureHatRollOnsetAlias(huckaby::HuckabyAudioProcessor& processor, Metrics& m)
+{
+    huckaby::HuckabyAudioProcessor p441;
+    m.hatRollOnsetAliasDbfsHost44100 = measureHatRollAliasDb(p441, 44100.0);
+    m.hatRollOnsetAliasDbfsHost48000 = measureHatRollAliasDb(processor, kSampleRate);
+    huckaby::HuckabyAudioProcessor p96;
+    m.hatRollOnsetAliasDbfsHost96000 = measureHatRollAliasDb(p96, 96000.0);
+    m.hatRollOnsetAliasDbfs = m.hatRollOnsetAliasDbfsHost48000;
 }
 
 juce::AudioBuffer<float> renderVoiceOnsetBuffer(double hostHz, double fileHz, double seconds = 0.25)
@@ -653,8 +733,17 @@ void writeJson(const juce::File& file, const char* phase, const Metrics& m)
     juce::DynamicObject::Ptr audio = new juce::DynamicObject();
     audio->setProperty("trigger_click_peak_dbfs", m.triggerClickPeakDbfs);
     audio->setProperty("gain_zipper_hf_peak_dbfs", m.gainZipperHFPeakDbfs);
+    audio->setProperty("gain_zipper_hf_peak_dbfs_host_44100", m.gainZipperHFPeakDbfsHost44100);
+    audio->setProperty("gain_zipper_hf_peak_dbfs_host_48000", m.gainZipperHFPeakDbfsHost48000);
+    audio->setProperty("gain_zipper_hf_peak_dbfs_host_96000", m.gainZipperHFPeakDbfsHost96000);
     audio->setProperty("alias_peak_dbfs_relative", m.aliasPeakDbfs);
+    audio->setProperty("alias_peak_dbfs_relative_host_44100", m.aliasPeakDbfsHost44100);
+    audio->setProperty("alias_peak_dbfs_relative_host_48000", m.aliasPeakDbfsHost48000);
+    audio->setProperty("alias_peak_dbfs_relative_host_96000", m.aliasPeakDbfsHost96000);
     audio->setProperty("hat_roll_onset_alias_dbfs_relative", m.hatRollOnsetAliasDbfs);
+    audio->setProperty("hat_roll_onset_alias_dbfs_relative_host_44100", m.hatRollOnsetAliasDbfsHost44100);
+    audio->setProperty("hat_roll_onset_alias_dbfs_relative_host_48000", m.hatRollOnsetAliasDbfsHost48000);
+    audio->setProperty("hat_roll_onset_alias_dbfs_relative_host_96000", m.hatRollOnsetAliasDbfsHost96000);
     audio->setProperty("voice_steal_click_peak_dbfs", m.voiceStealClickPeakDbfs);
     audio->setProperty("attack_peak_dbfs_at_1ms_host_44100", m.attackPeakDbfsAt1msHost44100);
     audio->setProperty("attack_peak_dbfs_at_1ms_host_48000", m.attackPeakDbfsAt1msHost48000);
@@ -662,11 +751,15 @@ void writeJson(const juce::File& file, const char* phase, const Metrics& m)
     root->setProperty("audio", audio.get());
 
     root->setProperty("cpu_microseconds_per_block_median", m.cpuMicrosPerBlockMedian);
+    root->setProperty("cpu_microseconds_per_block_median_host_96000", m.cpuMicrosPerBlockMedianHost96000);
     int factoryMidiMax = factoryMidiSeedsPerTrackMax();
     if (juce::String(phase) == "before-pass4")
         factoryMidiMax = huckaby::kFactoryPatternSeedsPerTrack + 2;
     root->setProperty("pattern_factory_midis_per_track_max", factoryMidiMax);
-    if (juce::String(phase) == "post-pass4")
+    if (juce::String(phase) == "post-pass5")
+        root->setProperty("weakest_area_fixed",
+                          "master-gain automation zipper (smoother + per-tick gain apply)");
+    else if (juce::String(phase) == "post-pass4")
         root->setProperty("weakest_area_fixed", "trap/phonk factory MIDI depth (voice matches PR #235)");
     else if (juce::String(phase) == "post-pass3")
         root->setProperty("weakest_area_fixed", "oldest-voice steal micro-fade tail");
@@ -735,7 +828,7 @@ int main(int argc, char** argv)
     const auto jsonPath = outDir.getChildFile(juce::String("metrics_") + phase + ".json");
     writeJson(jsonPath, phase, metrics);
 
-    if (juce::String(phase) == "post-pass4")
+    if (juce::String(phase) == "post-pass5" || juce::String(phase) == "post-pass4")
     {
         renderTrapHatDemoWav(outDir.getChildFile("demo_trap_hat_roll_after.wav"));
 

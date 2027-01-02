@@ -106,7 +106,7 @@ target_include_directories(HuckabyPatternEngine_EliteMeasure
 add_dependencies(HuckabyPatternEngine_EliteMeasure HuckabyPatternEngine)
 
 add_test(NAME HuckabyPatternEngine_EliteMeasure COMMAND HuckabyPatternEngine_EliteMeasure
-    "${CMAKE_SOURCE_DIR}/docs/elite-pass/Huckaby" post-pass4)
+    "${CMAKE_SOURCE_DIR}/docs/elite-pass/Huckaby" post-pass5)
 
 add_executable(HuckabyPatternEngine_VoiceStealMidBlock
     Tests/VoiceStealMidBlockTest.cpp
@@ -152,3 +152,5 @@ add_dependencies(HuckabyPatternEngine_OnsetFidelity HuckabyPatternEngine)
 add_test(NAME HuckabyPatternEngine_OnsetFidelity COMMAND HuckabyPatternEngine_OnsetFidelity)
 set_tests_properties(HuckabyPatternEngine_OnsetFidelity PROPERTIES
     WORKING_DIRECTORY "${CMAKE_SOURCE_DIR}")
+
+

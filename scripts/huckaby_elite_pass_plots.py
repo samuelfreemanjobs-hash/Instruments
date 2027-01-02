@@ -189,8 +189,11 @@ def main() -> int:
     out_dir = repo / "docs" / "elite-pass" / "Huckaby"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    before_path = out_dir / "metrics_before-pass4.json"
-    after_path = out_dir / "metrics_post-pass4.json"
+    before_path = out_dir / "metrics_before-pass5.json"
+    after_path = out_dir / "metrics_post-pass5.json"
+    if not before_path.exists() or not after_path.exists():
+        before_path = out_dir / "metrics_before-pass4.json"
+        after_path = out_dir / "metrics_post-pass4.json"
     if not before_path.exists():
         before_path = out_dir / "metrics_before-pass3.json"
     if not after_path.exists():
