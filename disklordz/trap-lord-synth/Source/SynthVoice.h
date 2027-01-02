@@ -101,6 +101,8 @@ private:
     int driveDeclickSamples = 1;
     int noiseOnsetCounter = 0;
     int noiseOnsetSamples = 1;
+    int filterOnsetCounter = 0;
+    int filterOnsetSamples = 1;
     float pitchTrackedCutoff (float baseHz) const;
     static constexpr double tau = juce::MathConstants<double>::twoPi;
 };

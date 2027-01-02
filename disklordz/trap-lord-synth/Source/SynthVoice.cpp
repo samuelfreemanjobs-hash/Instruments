@@ -145,10 +145,17 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
     noiseSeed = note * 13.17 + vel * 991.0;
     driveOsPrev = 0.f;
     const bool bassEngine = patch.engine == 4 || patch.engine == 22;
-    driveDeclickSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.003))) : 1;
+    driveDeclickSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.0055))) : 1;
     driveDeclickCounter = 0;
     noiseOnsetSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.004))) : 1;
     noiseOnsetCounter = 0;
+    filterOnsetSamples = bassEngine ? juce::jmax (1, int (std::round (sampleRate * 0.006))) : 1;
+    filterOnsetCounter = 0;
+    if (bassEngine)
+    {
+        ladderZ1 = ladderZ2 = ladderZ3 = ladderZ4 = 0.f;
+        svf.reset();
+    }
     pitchWheelMoved (wheel);
     env.noteOn();
 }
@@ -460,7 +467,14 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         phase3 = wrap (phase3 + step * 0.9971);
         noiseSeed += 17.31;
 
-        const float filtered = applyFilter (std::isfinite (x) ? x : 0.f, dynamicCutoff, patch.resonance);
+        float filtered = applyFilter (std::isfinite (x) ? x : 0.f, dynamicCutoff, patch.resonance);
+        if (filterOnsetSamples > 1 && filterOnsetCounter < filterOnsetSamples)
+        {
+            const float t = float (filterOnsetCounter) / float (filterOnsetSamples);
+            const float w = 0.5f - 0.5f * std::cos (juce::MathConstants<float>::pi * t);
+            filtered = x * (1.f - w) + filtered * w;
+            ++filterOnsetCounter;
+        }
         float driveIn = filtered;
         if (driveDeclickSamples > 1 && driveDeclickCounter < driveDeclickSamples)
         {
