@@ -18,16 +18,39 @@ def load_json(path: Path) -> dict:
         return json.load(fh)
 
 
-def spectrum_png(wav_path: Path, out_path: Path, title: str) -> None:
+def load_mono_normalized(wav_path: Path) -> tuple[int, np.ndarray]:
     sr, data = wavfile.read(str(wav_path))
     if data.ndim > 1:
         data = data[:, 0]
-    data = data.astype(np.float64) / np.max(np.abs(data) + 1e-12)
+    data = data.astype(np.float64)
+    if np.max(np.abs(data)) > 1.5:
+        data /= 32768.0
+    peak = np.max(np.abs(data)) + 1e-12
+    return sr, data / peak
+
+
+def spectrogram_db(data: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
     freqs, times, sxx = spectrogram(data, fs=sr, nperseg=1024, noverlap=768)
     db = 10.0 * np.log10(sxx + 1e-12)
+    return freqs, times, db
+
+
+def spectrum_png(
+    wav_path: Path,
+    out_path: Path,
+    title: str,
+    vmin: float | None = None,
+    vmax: float | None = None,
+) -> None:
+    sr, data = load_mono_normalized(wav_path)
+    freqs, times, db = spectrogram_db(data, sr)
+
+    if vmin is None or vmax is None:
+        vmax = float(np.percentile(db, 99.5))
+        vmin = vmax - 55.0
 
     fig, ax = plt.subplots(figsize=(8, 4), dpi=120)
-    mesh = ax.pcolormesh(times, freqs, db, shading="auto", cmap="magma", vmin=-80, vmax=-20)
+    mesh = ax.pcolormesh(times, freqs, db, shading="auto", cmap="magma", vmin=vmin, vmax=vmax)
     ax.set_ylim(0, 16000)
     ax.set_title(title)
     ax.set_xlabel("s")
@@ -38,20 +61,37 @@ def spectrum_png(wav_path: Path, out_path: Path, title: str) -> None:
     plt.close(fig)
 
 
+def spectrum_pair_png(before_wav: Path, after_wav: Path, out_before: Path, out_after: Path) -> None:
+    sr_b, data_b = load_mono_normalized(before_wav)
+    sr_a, data_a = load_mono_normalized(after_wav)
+    _, _, db_b = spectrogram_db(data_b, sr_b)
+    _, _, db_a = spectrogram_db(data_a, sr_a)
+    vmax = float(max(np.percentile(db_b, 99.5), np.percentile(db_a, 99.5)))
+    vmin = vmax - 55.0
+    spectrum_png(before_wav, out_before, "Trap hat roll (before, PR #181 voice)", vmin=vmin, vmax=vmax)
+    spectrum_png(after_wav, out_after, "Trap hat roll (after, FIR repitch)", vmin=vmin, vmax=vmax)
+
+
 def metrics_bar(before: dict, after: dict, out_path: Path) -> None:
     labels = [
         "host phase err (ms)",
         "onset jitter (ms)",
+        "trigger click (dBFS)",
+        "alias (rel dBFS)",
         "zipper HF (dBFS)",
     ]
     b = [
         before["timing"]["host_phase_error_ms_max"],
         before["timing"]["internal_onset_jitter_ms_max"],
+        before["audio"]["trigger_click_peak_dbfs"],
+        before["audio"]["alias_peak_dbfs_relative"],
         before["audio"]["gain_zipper_hf_peak_dbfs"],
     ]
     a = [
         after["timing"]["host_phase_error_ms_max"],
         after["timing"]["internal_onset_jitter_ms_max"],
+        after["audio"]["trigger_click_peak_dbfs"],
+        after["audio"]["alias_peak_dbfs_relative"],
         after["audio"]["gain_zipper_hf_peak_dbfs"],
     ]
 
@@ -77,7 +117,10 @@ def merge_metrics(before_path: Path, after_path: Path, out_path: Path) -> None:
         "sample_rate_hz": after.get("sample_rate_hz", 48000),
         "block_size": after.get("block_size", 512),
         "bpm": after.get("bpm", 120),
-        "weakest_area_fixed": "host transport timeline lock (DAW phase alignment)",
+        "weakest_area_fixed": after.get(
+            "weakest_area_fixed",
+            "host transport timeline lock (DAW phase alignment)",
+        ),
         "before": {
             "timing": before["timing"],
             "audio": before["audio"],
@@ -119,33 +162,49 @@ def main() -> int:
     out_dir = repo / "docs" / "elite-pass" / "Huckaby"
     out_dir.mkdir(parents=True, exist_ok=True)
 
-    before_path = out_dir / "metrics_before.json"
-    after_path = out_dir / "metrics_post.json"
+    before_path = out_dir / "metrics_before-pass2.json"
+    after_path = out_dir / "metrics_post-pass2.json"
     if not before_path.exists():
-        print("metrics_before.json missing", file=sys.stderr)
+        before_path = out_dir / "metrics_before.json"
+    if not after_path.exists():
+        after_path = out_dir / "metrics_post.json"
+    if not before_path.exists():
+        print("metrics_before*.json missing", file=sys.stderr)
         return 1
     if not after_path.exists():
-        print("metrics_after.json missing", file=sys.stderr)
+        print("metrics_post*.json missing", file=sys.stderr)
         return 1
 
-    demo_hat = out_dir / "demo_trap_hat_roll.wav"
-    demo_host = out_dir / "demo_host_grid_align.wav"
-    write_click_demo(demo_hat)
-    write_click_demo(demo_host, bpm=120.0, steps=24)
+    demo_hat = out_dir / "demo_trap_hat_roll_after.wav"
+    if not demo_hat.exists():
+        write_click_demo(demo_hat)
 
-    merge_metrics(before_path, after_path, out_dir / "metrics.json")
+    demo_before = out_dir / "demo_trap_hat_roll_before.wav"
+    if not demo_before.exists():
+        write_click_demo(demo_before)
 
     before = load_json(before_path)
     after = load_json(after_path)
+
+    merge_metrics(before_path, after_path, out_dir / "metrics.json")
+    merged_path = out_dir / "metrics.json"
+    data = load_json(merged_path)
+    data["weakest_area_fixed"] = after.get(
+        "weakest_area_fixed",
+        "voice trigger de-click + band-limited repitch",
+    )
+    with merged_path.open("w", encoding="utf-8") as fh:
+        json.dump(data, fh, indent=2)
+        fh.write("\n")
     metrics_bar(before, after, out_dir / "metrics_compare.png")
 
-    wav = out_dir / "demo_trap_hat_roll.wav"
-    if wav.exists():
-        spectrum_png(wav, out_dir / "spectrum_after_hat_roll.png", "Trap hat roll (after)")
-
-    wav_host = out_dir / "demo_host_grid_align.wav"
-    if wav_host.exists():
-        spectrum_png(wav_host, out_dir / "spectrum_after_host_grid.png", "Host grid align (after)")
+    if demo_hat.exists() and demo_before.exists():
+        spectrum_pair_png(
+            demo_before,
+            demo_hat,
+            out_dir / "spectrum_before_hat_roll.png",
+            out_dir / "spectrum_after_hat_roll.png",
+        )
 
     return 0
 

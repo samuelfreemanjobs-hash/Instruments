@@ -215,6 +215,9 @@ void HuckabyAudioProcessor::prepareToPlay(double sampleRate, int)
 
     masterGainLinear.reset(hostSampleRate, 0.025);
     masterGainLinear.setCurrentAndTargetValue(1.0f);
+
+    for (auto& voice : voices)
+        voice.setHostSampleRate(sampleRate);
 }
 
 void HuckabyAudioProcessor::releaseResources() {}

@@ -29,6 +29,9 @@ bool exportPatternToMidiFile(const juce::File& file,
 /** Create default pattern MIDIs under …/HuckabyPatternEngine/MidiPatterns/track_N/ (once). */
 void ensureFactoryMidiPatternsOnDisk();
 
+/** Number of stochastic + curated .mid seeds written per track on first launch. */
+constexpr int kFactoryPatternSeedsPerTrack = 12;
+
 juce::File getDefaultMidiPatternsRoot();
 
 } // namespace huckaby

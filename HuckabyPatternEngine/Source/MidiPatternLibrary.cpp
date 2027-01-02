@@ -46,9 +46,71 @@ void writeOneBarPatternMidi(const juce::File& file, uint64_t bits, const std::ar
         mf.writeTo(out);
 }
 
+void writeCuratedGenrePattern(const juce::File& file,
+                              uint64_t bits,
+                              const std::array<float, kMaxSteps>& velocities,
+                              int numSteps)
+{
+    writeOneBarPatternMidi(file, bits, velocities, numSteps);
+}
+
+void seedTrapPhonkFactoryPresets(const juce::File& folder, int trackIndex)
+{
+    std::array<float, kMaxSteps> vel {};
+    vel.fill(0.88f);
+
+    auto writeNamed = [&](const char* name, uint64_t bits, int steps) {
+        writeCuratedGenrePattern(folder.getChildFile(name), bits, vel, steps);
+    };
+
+    switch (trackIndex)
+    {
+        case 0: {
+            uint64_t phonk808 = (1ull << 0) | (1ull << 8) | (1ull << 10);
+            vel[0] = 1.0f;
+            vel[8] = 0.95f;
+            vel[10] = 0.72f;
+            writeNamed("phonk_808_two_step.mid", phonk808, 16);
+            uint64_t drift = (1ull << 0) | (1ull << 3) | (1ull << 6) | (1ull << 9) | (1ull << 12) | (1ull << 15);
+            writeNamed("phonk_808_drift.mid", drift, 16);
+            break;
+        }
+        case 1: {
+            uint64_t trapHats = 0;
+            for (int s = 0; s < 16; s += 2)
+                trapHats |= (1ull << s);
+            for (int s = 1; s < 16; s += 4)
+            {
+                trapHats |= (1ull << s);
+                vel[static_cast<size_t>(s)] = 0.45f;
+            }
+            writeNamed("trap_hat_roll.mid", trapHats, 16);
+            uint64_t tripletFill = (1ull << 0) | (1ull << 2) | (1ull << 3) | (1ull << 5) | (1ull << 6) | (1ull << 8);
+            writeNamed("trap_hat_triplet.mid", tripletFill, 16);
+            break;
+        }
+        case 2: {
+            uint64_t snare = (1ull << 4) | (1ull << 12);
+            vel[4] = 0.92f;
+            vel[12] = 0.85f;
+            writeNamed("trap_snare_backbeat.mid", snare, 16);
+            break;
+        }
+        case 3: {
+            uint64_t perc = (1ull << 7) | (1ull << 11) | (1ull << 14);
+            writeNamed("underground_perc_stabs.mid", perc, 16);
+            break;
+        }
+        default:
+            break;
+    }
+}
+
 void createFactoryPatternsForTrack(const juce::File& folder, int trackIndex)
 {
     folder.createDirectory();
+
+    seedTrapPhonkFactoryPresets(folder, trackIndex);
 
     const int n = 12;
     for (int p = 0; p < n; ++p)
