@@ -47,6 +47,19 @@ std::vector<int> buildVoicedChord(int rootPc,
                                   float spread01,
                                   int baseOctaveMidi = 48);
 
+/**
+ * Progression voicing: close trap register + optional voice-leading from previous step.
+ * When `previousMidi` is non-empty, octave-shifts the close voicing to minimize motion.
+ */
+std::vector<int> buildProgressionVoicing(int rootPc,
+                                         ScaleType scale,
+                                         int scaleDegree1Based,
+                                         ChordQuality quality,
+                                         int inversion,
+                                         float spread01,
+                                         int baseOctaveMidi,
+                                         const std::vector<int>* previousMidi);
+
 const char* scaleName(ScaleType scale);
 const char* chordQualitySymbol(ChordQuality q);
 const char* noteNameFromPc(int pc);

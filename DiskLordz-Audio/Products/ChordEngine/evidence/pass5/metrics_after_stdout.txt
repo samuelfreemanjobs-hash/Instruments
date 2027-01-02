@@ -1,0 +1,5 @@
+progression_max_leap_semitones=7
+progression_max_midi_note=76
+progression_muddy_low_steps=0
+independent_max_leap_semitones=7
+independent_max_midi_note=76

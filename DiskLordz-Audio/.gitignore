@@ -11,3 +11,5 @@ CMakeFiles/
 *.exp
 *.pdb
 .elite-pass4-tmp
+.elite-pass5-tmp
+tmp/

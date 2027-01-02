@@ -36,6 +36,28 @@ if(DISKLOORDZ_AUDIO_BUILD_TESTS)
         ${CMAKE_CURRENT_LIST_DIR}
         ${CMAKE_CURRENT_LIST_DIR}/DPF-MIDI/MusicTheory
     )
+    add_executable(ChordEngine_VoicingMetrics
+        Tests/VoicingMetrics/ChordEngineVoicingMetrics.cpp
+        DPF-MIDI/MusicTheory/MusicTheory.cpp
+        Products/ChordEngine/Source/ProgressionLibrary.cpp
+    )
+    target_include_directories(ChordEngine_VoicingMetrics PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}
+        ${CMAKE_CURRENT_LIST_DIR}/DPF-MIDI/MusicTheory
+        ${CMAKE_CURRENT_LIST_DIR}/Products/ChordEngine/Source
+    )
+    add_test(NAME ChordEngine_VoicingMetrics COMMAND ChordEngine_VoicingMetrics)
+
+    add_executable(ChordEngine_VoicingContractTests
+        Tests/MusicTheoryTests/ChordEngineVoicingContractTests.cpp
+        DPF-MIDI/MusicTheory/MusicTheory.cpp
+    )
+    target_include_directories(ChordEngine_VoicingContractTests PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}
+        ${CMAKE_CURRENT_LIST_DIR}/DPF-MIDI/MusicTheory
+    )
+    add_test(NAME ChordEngine_VoicingContractTests COMMAND ChordEngine_VoicingContractTests)
+
     add_test(NAME ChordEngine_MusicTheoryTests COMMAND ChordEngine_MusicTheoryTests)
     add_test(NAME ChordEngine_PreviewSynthMetrics COMMAND ChordEngine_PreviewSynthMetrics all)
 
