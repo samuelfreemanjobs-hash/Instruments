@@ -79,6 +79,50 @@ void renderChord(disklordz::chordengine::PreviewSynth& synth,
     }
 }
 
+/** Log10 ratio of HF (>4 kHz) to full-band RMS (negative = darker / less HF). */
+double measureHfExcessDb(const std::vector<float>& mono, double sampleRate, double hfStartHz = 4000.0)
+{
+    const int n = static_cast<int>(mono.size());
+    if (n < 4096)
+        return 0.0;
+
+    constexpr int fftOrder = 14;
+    constexpr int fftSize = 1 << fftOrder;
+    juce::dsp::FFT fft(fftOrder);
+
+    std::vector<float> windowed(static_cast<size_t>(fftSize * 2), 0.0f);
+    const int start = std::max(0, n - fftSize);
+    for (int i = 0; i < fftSize; ++i)
+    {
+        const float w = 0.5f
+                        * (1.0f
+                           - std::cos(juce::MathConstants<float>::twoPi * static_cast<float>(i)
+                                      / static_cast<float>(fftSize - 1)));
+        windowed[static_cast<size_t>(i)] = mono[static_cast<size_t>(start + i)] * w;
+    }
+
+    fft.performRealOnlyForwardTransform(windowed.data());
+
+    const double binHz = sampleRate / static_cast<double>(fftSize);
+    const int hfBin = static_cast<int>(hfStartHz / binHz);
+
+    double powTotal = 0.0;
+    double powHf = 0.0;
+    for (int bin = 1; bin < fftSize / 2; ++bin)
+    {
+        const float re = windowed[static_cast<size_t>(bin * 2)];
+        const float im = windowed[static_cast<size_t>(bin * 2 + 1)];
+        const double p = static_cast<double>(re * re + im * im);
+        powTotal += p;
+        if (bin >= hfBin)
+            powHf += p;
+    }
+
+    if (powTotal <= 1.0e-24 || powHf <= 1.0e-24)
+        return -120.0;
+    return 10.0 * std::log10(powHf / powTotal);
+}
+
 /** Strongest FFT bin above ~4 kHz excluding narrow guards around expected harmonics. */
 double measureAliasPeakDbfs(const std::vector<float>& mono, double sampleRate, float fundamentalHz)
 {
@@ -233,6 +277,8 @@ struct Metrics
     double output_peak_dbfs_1voice = -120.0;
     double output_peak_dbfs_chord = -120.0;
     double output_peak_dbfs_8voice = -120.0;
+    double hf_energy_ratio_db_trap_chord = -120.0;
+    double hf_energy_ratio_db_midi84 = -120.0;
     double cpu_percent_8_voice = 0.0;
 };
 
@@ -244,6 +290,7 @@ Metrics captureAll()
     std::vector<float> mono;
 
     renderNote(synth, 84, 0.9f, 1.5, mono);
+    m.hf_energy_ratio_db_midi84 = measureHfExcessDb(mono, kSampleRate);
     m.alias_peak_dbfs_midi84 =
         measureAliasPeakDbfs(mono, kSampleRate, juce::MidiMessage::getMidiNoteInHertz(84));
 
@@ -304,6 +351,11 @@ Metrics captureAll()
     constexpr int denseChord[] = { 52, 55, 58, 62, 65, 69, 72, 76 };
     renderChord(synth, denseChord, 8, 0.9f, kPeakRenderSec, mono);
     m.output_peak_dbfs_8voice = measurePeakDbfs(mono);
+
+    synth.reset();
+    constexpr int trapChord[] = { 45, 48, 51, 57 };
+    renderChord(synth, trapChord, 4, 0.9f, 6.0, mono);
+    m.hf_energy_ratio_db_trap_chord = measureHfExcessDb(mono, kSampleRate);
 
     m.cpu_percent_8_voice = benchmarkCpuPercentFullChord();
     return m;
@@ -440,6 +492,8 @@ int main(int argc, char** argv)
     std::printf("output_peak_dbfs_1voice=%.3f\n", m.output_peak_dbfs_1voice);
     std::printf("output_peak_dbfs_chord=%.3f\n", m.output_peak_dbfs_chord);
     std::printf("output_peak_dbfs_8voice=%.3f\n", m.output_peak_dbfs_8voice);
+    std::printf("hf_energy_ratio_db_trap_chord=%.3f\n", m.hf_energy_ratio_db_trap_chord);
+    std::printf("hf_energy_ratio_db_midi84=%.3f\n", m.hf_energy_ratio_db_midi84);
     std::printf("cpu_percent_8_voice=%.4f\n", m.cpu_percent_8_voice);
     return 0;
 }

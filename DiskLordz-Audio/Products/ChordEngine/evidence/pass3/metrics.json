@@ -1,0 +1,69 @@
+{
+  "plugin": "CHORD ENGINE",
+  "pass": "elite-continuous-improvement-3",
+  "date_utc": "2026-12-19",
+  "base_branch": "cursor/chord-engine-release-declick-3d84",
+  "stack_parent_pr": 204,
+  "conditions": {
+    "sample_rate_hz": 48000,
+    "buffer_samples": 512,
+    "harness": "ChordEngine_PreviewSynthMetrics all",
+    "hf_metric": "10*log10(HF power >4kHz / total power) on steady renders [measured]",
+    "sub_osc": "\u22121 octave sine, gated until 4 ms attack completes [implemented]"
+  },
+  "weakest_area": {
+    "subsystem": "Preview audition genre timbre (dark trap / phonk voicing)",
+    "diagnosis": "[measured] HF energy ratio only ~\u221214 dB on trap chord vs bass-heavy genre expectation; no post-attack weighting",
+    "fix": "Attack-preserving dual mix: legacy 65/35 saw+sine during attack; 52/28/20 saw+sine+sub after attack settles"
+  },
+  "before_parent_branch": {
+    "alias_peak_dbfs_midi84": -72.609,
+    "alias_peak_dbfs_midi72": -67.272,
+    "note_on_click_dbfs_midi60": -42.037,
+    "note_off_click_dbfs_midi60": -20.796,
+    "note_on_transient_excess_dbfs_midi60": -120.0,
+    "note_off_transient_excess_dbfs_midi60": -120.0,
+    "output_peak_dbfs_1voice": -21.392,
+    "output_peak_dbfs_chord": -10.128,
+    "output_peak_dbfs_8voice": -8.365,
+    "hf_energy_ratio_db_trap_chord": -14.13,
+    "hf_energy_ratio_db_midi84": -4.693,
+    "cpu_percent_8_voice": 0.4482
+  },
+  "after_this_pr": {
+    "alias_peak_dbfs_midi84": -74.547,
+    "alias_peak_dbfs_midi72": -69.211,
+    "note_on_click_dbfs_midi60": -42.037,
+    "note_off_click_dbfs_midi60": -21.985,
+    "note_on_transient_excess_dbfs_midi60": -120.0,
+    "note_off_transient_excess_dbfs_midi60": -120.0,
+    "output_peak_dbfs_1voice": -21.559,
+    "output_peak_dbfs_chord": -12.014,
+    "output_peak_dbfs_8voice": -10.026,
+    "hf_energy_ratio_db_trap_chord": -15.526,
+    "hf_energy_ratio_db_midi84": -6.835,
+    "cpu_percent_8_voice": 0.7076
+  },
+  "delta": {
+    "alias_peak_dbfs_midi72": -1.939,
+    "alias_peak_dbfs_midi84": -1.938,
+    "cpu_percent_8_voice": 0.259,
+    "hf_energy_ratio_db_midi84": -2.142,
+    "hf_energy_ratio_db_trap_chord": -1.396,
+    "note_off_click_dbfs_midi60": -1.189,
+    "note_off_transient_excess_dbfs_midi60": 0.0,
+    "note_on_click_dbfs_midi60": 0.0,
+    "note_on_transient_excess_dbfs_midi60": 0.0,
+    "output_peak_dbfs_1voice": -0.167,
+    "output_peak_dbfs_8voice": -1.661,
+    "output_peak_dbfs_chord": -1.886
+  },
+  "claims": {
+    "note_on_click": "[measured] Unchanged HP click vs PR #204 branch when sub is attack-gated",
+    "trap_darkness": "[measured] Lower HF/total ratio on trap chord (more negative dB)",
+    "alias_midi72": "[measured] Lower alias spur with sub-weighted sustain spectrum",
+    "cpu": "[measured] Modest CPU increase; still <2% of realtime @ 8 voices",
+    "daw": "[not tested] Offline harness + ctest + pluginval strictness 5 Linux",
+    "preset_bank": "[unchanged] Six starter progressions; timbre-only pass"
+  }
+}
