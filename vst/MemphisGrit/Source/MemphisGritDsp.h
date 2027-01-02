@@ -72,7 +72,8 @@ private:
   std::vector<float> decimLpState_;
   std::vector<int> holdXfadeLeft_;
   std::vector<float> holdXfadeFrom_;
-  static constexpr int kHoldCrossfadeSamples = 4;
+  static constexpr float kHoldCrossfadeSeconds = 0.000105f; // ~105 µs (5 samples @ 48 kHz)
+  int holdCrossfadeSamples_ = 4;
   static constexpr size_t kOsFactor = 4;
 
   std::vector<float> wetDriveStep_;

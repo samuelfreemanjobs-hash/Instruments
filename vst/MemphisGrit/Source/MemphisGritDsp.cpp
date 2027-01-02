@@ -64,6 +64,9 @@ void MemphisGritDsp::prepare(double sampleRate, int maxBlockSize, int numChannel
   mixSmooth_.reset(mixTarget_);
   gainSmooth_.reset(outputGainDbTarget_);
 
+  holdCrossfadeSamples_ =
+      juce::jmax(2, static_cast<int>(std::lround(kHoldCrossfadeSeconds * sampleRate_)));
+
   reset();
 }
 
@@ -140,7 +143,7 @@ void MemphisGritDsp::runPostDecimationSample(float& sample, float lofi, int chan
     if (holdEvery > 1) {
       xfadeFrom = holdVal;
       holdVal = x;
-      xfadeLeft = kHoldCrossfadeSamples;
+      xfadeLeft = holdCrossfadeSamples_;
     } else {
       holdVal = x;
       xfadeLeft = 0;
@@ -149,7 +152,7 @@ void MemphisGritDsp::runPostDecimationSample(float& sample, float lofi, int chan
   }
   if (holdEvery > 1) {
     if (xfadeLeft > 0) {
-      const float denom = static_cast<float>(kHoldCrossfadeSamples);
+      const float denom = static_cast<float>(holdCrossfadeSamples_);
       const float t = 1.0f - static_cast<float>(xfadeLeft) / denom;
       x = xfadeFrom + t * (holdVal - xfadeFrom);
       --xfadeLeft;
