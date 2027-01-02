@@ -71,10 +71,10 @@ int main() {
   EXPECT(!snare.empty(), "snare should have samples");
   EXPECT(peak(snare) <= kCeilingLin + 1.0e-4f, "snare peak <= -0.5 dBFS export ceiling");
   const float snareStep = VoiceSpectralChecks::maxSampleStepFirst(snare);
-  EXPECT(snareStep < 0.66f, "snare transient max step (first 256) below 0.66");
+  EXPECT(snareStep < 0.52f, "snare transient max step (first 256) below 0.52 (pass #8 gate)");
   EXPECT(VoiceSpectralChecks::bandEnergyRelDb(snare, engine.getSampleRate(), 15000.0f, 22000.0f) <
-             -48.0f,
-         "snare 15-22 kHz alias band below -48 dB rel");
+             -59.0f,
+         "snare 15-22 kHz alias band below -59 dB rel (pass #8 gate)");
 
   {
     const float defaultF0 = KickPitchMeasure::estimateFundamentalHz(kick, engine.getSampleRate());

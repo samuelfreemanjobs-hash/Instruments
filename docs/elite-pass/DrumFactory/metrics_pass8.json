@@ -1,0 +1,58 @@
+{
+  "pass": "snare_oversampled_saturation_ci8",
+  "stacked_on_branch": "cursor/drum-factory-open-hat-pass6-6d12",
+  "stacked_on_pr": 248,
+  "branch": "cursor/drum-factory-snare-onset-pass8-14a7",
+  "weakest_area_fixed": "snare_cassette_alias_and_attack_zipper_multirate",
+  "baseline_rationale": "Multi-rate MemphisPhonkEliteMeasure scan on pass #6 head: snare had the worst 15–22 kHz rel energy at 96 kHz (−46.2 dB) and the largest attack max-step at 44.1 kHz (0.608), worse than closed/open hat and kick; cowbell tail/HF lanes explicitly rejected (PR #256).",
+  "gate_metrics": {
+    "snare_hf_15k_22k_rel_db": { "better": "more_negative" },
+    "snare_attack_max_sample_step_first_256": { "better": "lower" }
+  },
+  "multirate_before": {
+    "source": "MemphisPhonkEliteMeasure --sample-rate (pass #6 head engine)",
+    "44100": { "snare_hf_15k_22k_rel_db": -58.901268, "snare_attack_max_sample_step_first_256": 0.607996 },
+    "48000": { "snare_hf_15k_22k_rel_db": -58.174725, "snare_attack_max_sample_step_first_256": 0.526253 },
+    "96000": { "snare_hf_15k_22k_rel_db": -46.218964, "snare_attack_max_sample_step_first_256": 0.1664 }
+  },
+  "multirate_after": {
+    "source": "MemphisPhonkEliteMeasure --sample-rate (pass #8)",
+    "44100": { "snare_hf_15k_22k_rel_db": -65.806587, "snare_attack_max_sample_step_first_256": 0.437187 },
+    "48000": { "snare_hf_15k_22k_rel_db": -66.766624, "snare_attack_max_sample_step_first_256": 0.36963 },
+    "96000": { "snare_hf_15k_22k_rel_db": -63.775124, "snare_attack_max_sample_step_first_256": 0.061492 }
+  },
+  "hf_improvement_db": {
+    "44100": 6.905319,
+    "48000": 8.591899,
+    "96000": 17.55616
+  },
+  "cpu_percent_per_loop": {
+    "before_48k": 0.6529,
+    "after_48k": 0.6917,
+    "before_96k": 0.6768,
+    "after_96k": 1.3555
+  },
+  "engineering": [
+    "Split snare body/wire onset rates; 2.8 ms pre-FX + 5.0 ms post-FX cosine ramps",
+    "Pre-tape soft bus + 2× linear oversample on snare cassette (tanh/bit/hiss) only",
+    "Export attack slew cap tightened to 0.52 on snare",
+    "EliteMeasure accepts --sample-rate for multi-rate gates"
+  ],
+  "artifacts": {
+    "spectrum": "spectrum_snare_pass8_before_after.png",
+    "waveform_onset": "waveform_snare_onset_pass8.png",
+    "wav_before": "wav_pass8_before/",
+    "wav_after": "wav_pass8_after/"
+  },
+  "regression_checks_48k": {
+    "closed_hat_hf_15k_22k_rel_db": -60.974236,
+    "open_hat_hf_15k_22k_rel_db": -75.624802,
+    "kick_pitch_error_hz": 0.329266,
+    "peak_ceiling_dbfs": -0.543538
+  },
+  "claims": {
+    "daw_tested": false,
+    "pluginval_strictness_5": "passed locally (xvfb)",
+    "windows_vst3_artifact": "drum-factory-memphis-phonk-vst3-windows-x64"
+  }
+}

@@ -73,8 +73,13 @@ private:
                                 float preTanhLowpassHz = 0.0f) const;
   std::vector<float> applyWowFlutter(const std::vector<float> &loop) const;
 
-  void filterLowpass(std::vector<float> &data, float cutoffHz, int order) const;
-  void filterHighpass(std::vector<float> &data, float cutoffHz, int order) const;
+  void filterLowpass(std::vector<float> &data, float cutoffHz, int order,
+                     double sampleRate = -1.0) const;
+  void filterHighpass(std::vector<float> &data, float cutoffHz, int order,
+                      double sampleRate = -1.0) const;
+  std::vector<float> cassetteFxAtRate(std::vector<float> audio, float drive, int bitDepth,
+                                      float hissLevel, float lpfCutoff, float preTanhLowpassHz,
+                                      double sampleRate) const;
 
   static float tanhNorm(float x, float drive);
   static void normalizePeak(std::vector<float> &data, float targetPeak);

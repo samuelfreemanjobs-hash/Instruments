@@ -87,6 +87,30 @@ struct Rng {
 };
 
 float signf(float x) { return x >= 0.0f ? 1.0f : -1.0f; }
+
+std::vector<float> upsample2xLinear(const std::vector<float> &in) {
+  if (in.empty()) {
+    return {};
+  }
+  std::vector<float> out(in.size() * 2, 0.0f);
+  for (size_t i = 0; i + 1 < in.size(); ++i) {
+    out[i * 2] = in[i];
+    out[i * 2 + 1] = 0.5f * (in[i] + in[i + 1]);
+  }
+  out[(in.size() - 1) * 2] = in.back();
+  if (in.size() > 1) {
+    out[(in.size() - 1) * 2 + 1] = in.back();
+  }
+  return out;
+}
+
+std::vector<float> downsample2xPick(const std::vector<float> &in) {
+  std::vector<float> out(in.size() / 2);
+  for (size_t i = 0; i < out.size(); ++i) {
+    out[i] = in[i * 2];
+  }
+  return out;
+}
 } // namespace
 
 MemphisPhonkEngine::MemphisPhonkEngine(double sampleRate) : sampleRate_(sampleRate) {}
@@ -143,22 +167,26 @@ void MemphisPhonkEngine::addInPlace(std::vector<float> &dest, int offset,
 
 float MemphisPhonkEngine::lerp(float a, float b, float t) { return a + (b - a) * t; }
 
-void MemphisPhonkEngine::filterLowpass(std::vector<float> &data, float cutoffHz, int order) const {
+void MemphisPhonkEngine::filterLowpass(std::vector<float> &data, float cutoffHz, int order,
+                                       double sampleRate) const {
+  const double sr = sampleRate > 0.0 ? sampleRate : sampleRate_;
   const int stages = std::max(1, order / 2);
   for (int s = 0; s < stages; ++s) {
     DspBiquad bq;
-    bq.setLowpass(static_cast<float>(sampleRate_), cutoffHz, 0.707f);
+    bq.setLowpass(static_cast<float>(sr), cutoffHz, 0.707f);
     for (float &x : data) {
       x = bq.process(x);
     }
   }
 }
 
-void MemphisPhonkEngine::filterHighpass(std::vector<float> &data, float cutoffHz, int order) const {
+void MemphisPhonkEngine::filterHighpass(std::vector<float> &data, float cutoffHz, int order,
+                                        double sampleRate) const {
+  const double sr = sampleRate > 0.0 ? sampleRate : sampleRate_;
   const int stages = std::max(1, order / 2);
   for (int s = 0; s < stages; ++s) {
     DspBiquad bq;
-    const float w0 = 6.28318530718f * cutoffHz / static_cast<float>(sampleRate_);
+    const float w0 = 6.28318530718f * cutoffHz / static_cast<float>(sr);
     const float cosw0 = std::cos(w0);
     const float sinw0 = std::sin(w0);
     const float q = 0.707f;
@@ -175,11 +203,12 @@ void MemphisPhonkEngine::filterHighpass(std::vector<float> &data, float cutoffHz
   }
 }
 
-std::vector<float> MemphisPhonkEngine::cassetteFx(std::vector<float> audio, float drive,
-                                                  int bitDepth, float hissLevel,
-                                                  float lpfCutoff, float preTanhLowpassHz) const {
+std::vector<float> MemphisPhonkEngine::cassetteFxAtRate(std::vector<float> audio, float drive,
+                                                        int bitDepth, float hissLevel,
+                                                        float lpfCutoff, float preTanhLowpassHz,
+                                                        double sampleRate) const {
   if (preTanhLowpassHz > 200.0f) {
-    filterLowpass(audio, preTanhLowpassHz, 2);
+    filterLowpass(audio, preTanhLowpassHz, 2, sampleRate);
   }
   Rng rng(settings_.seed != 0 ? settings_.seed : 1337);
   const float steps = static_cast<float>(1 << (std::min(bitDepth, 15) - 1));
@@ -194,9 +223,16 @@ std::vector<float> MemphisPhonkEngine::cassetteFx(std::vector<float> audio, floa
     const float hissGain = juce::jlimit(0.0f, 1.0f, std::abs(x) * 12.0f);
     x += hissSmooth * hissGain;
   }
-  filterLowpass(audio, lpfCutoff, 2);
+  filterLowpass(audio, lpfCutoff, 2, sampleRate);
   normalizePeakLocal(audio, kOneShotCeilingLin * 0.995f);
   return audio;
+}
+
+std::vector<float> MemphisPhonkEngine::cassetteFx(std::vector<float> audio, float drive,
+                                                  int bitDepth, float hissLevel, float lpfCutoff,
+                                                  float preTanhLowpassHz) const {
+  return cassetteFxAtRate(std::move(audio), drive, bitDepth, hissLevel, lpfCutoff, preTanhLowpassHz,
+                          sampleRate_);
 }
 
 std::vector<float> MemphisPhonkEngine::generateKick(float duration, float startFreq, float endFreq,
@@ -256,10 +292,11 @@ std::vector<float> MemphisPhonkEngine::generateSnare(float duration, float toneF
          pitchDrop * (1.0 - std::exp(-pitchTau * static_cast<double>(t))) / pitchTau);
     const float bodyOsc = std::tanh(static_cast<float>(std::sin(phase)) * 1.15f);
     const float envBody = std::exp(-t * 18.0f * decayScale);
-    const float onset = 1.0f - std::exp(-t * 16000.0f);
-    bodyLayer[static_cast<size_t>(i)] = bodyOsc * envBody * onset;
+    const float bodyOnset = 1.0f - std::exp(-t * 14500.0f);
+    const float wireOnset = 1.0f - std::exp(-t * 7800.0f);
+    bodyLayer[static_cast<size_t>(i)] = bodyOsc * envBody * bodyOnset;
     const float envWire = std::exp(-t * 12.0f * decayScale);
-    noiseLayer[static_cast<size_t>(i)] = noise[static_cast<size_t>(i)] * envWire * onset;
+    noiseLayer[static_cast<size_t>(i)] = noise[static_cast<size_t>(i)] * envWire * wireOnset;
   }
   filterLowpass(bodyLayer, 5400.0f, 2);
   filterHighpass(noiseLayer, 1800.0f, 2);
@@ -269,22 +306,32 @@ std::vector<float> MemphisPhonkEngine::generateSnare(float duration, float toneF
     snare[static_cast<size_t>(i)] =
         bodyLayer[static_cast<size_t>(i)] * 0.62f + noiseLayer[static_cast<size_t>(i)] * 0.88f;
   }
-  const int preFxFade = std::max(8, static_cast<int>(sampleRate_ * 0.0018)); // 1.8 ms pre-saturation
+  const int preFxFade = std::max(8, static_cast<int>(sampleRate_ * 0.0028)); // 2.8 ms pre-saturation
   for (int i = 0; i < preFxFade && i < n; ++i) {
     const float g = static_cast<float>(i) / static_cast<float>(preFxFade - 1);
     const float win = 0.5f - 0.5f * std::cos(static_cast<float>(kPi) * g);
     snare[static_cast<size_t>(i)] *= win;
   }
-  auto out = cassetteFx(std::move(snare), 2.35f, 16, settings_.hissLevel, 8600.0f, 6800.0f);
+  for (float &x : snare) {
+    x = std::tanh(x * 1.06f) * 0.95f;
+  }
+  filterLowpass(snare, 5600.0f, 2);
+  const double sr2 = sampleRate_ * 2.0;
+  auto hi = upsample2xLinear(snare);
+  filterLowpass(hi, static_cast<float>(sampleRate_ * 0.42), 2, sr2);
+  hi = cassetteFxAtRate(std::move(hi), 2.12f, 16, settings_.hissLevel * 0.88f, 9000.0f, 6100.0f,
+                        sr2);
+  filterLowpass(hi, static_cast<float>(sampleRate_ * 0.44), 2, sr2);
+  auto out = downsample2xPick(hi);
   const int attackFade =
-      std::max(16, static_cast<int>(sampleRate_ * 0.0035)); // 3.5 ms cosine fade-in (post-FX)
+      std::max(16, static_cast<int>(sampleRate_ * 0.0050)); // 5.0 ms cosine fade-in (post-FX)
   for (int i = 0; i < attackFade && i < static_cast<int>(out.size()); ++i) {
     const float g = static_cast<float>(i) / static_cast<float>(attackFade - 1);
     const float win = 0.5f - 0.5f * std::cos(static_cast<float>(kPi) * g);
     out[static_cast<size_t>(i)] *= win;
   }
   finalizeOneShot(out, sampleRate_);
-  limitMaxSampleStepFirst(out, 256, 0.63f);
+  limitMaxSampleStepFirst(out, 256, 0.52f);
   normalizePeakLocal(out, kOneShotCeilingLin * 0.995f);
   return out;
 }
