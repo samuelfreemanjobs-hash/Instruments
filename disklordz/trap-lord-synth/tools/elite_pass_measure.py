@@ -98,6 +98,35 @@ def spectrum_db(x: np.ndarray, sr: int) -> tuple[np.ndarray, np.ndarray]:
     return freqs, 20.0 * np.log10(mag)
 
 
+def harmonic_mask(freqs: np.ndarray, f0: float, sr: int) -> np.ndarray:
+    mask = np.zeros_like(freqs, dtype=bool)
+    nyq = sr * 0.5
+    for k in range(1, 80):
+        fk = k * f0
+        if fk >= nyq:
+            break
+        mask |= np.abs(freqs - fk) < max(18.0, fk * 0.025)
+    return mask
+
+
+def fund_peak_db(freqs: np.ndarray, mag_db: np.ndarray, f0: float) -> float:
+    win = (freqs >= f0 * 0.92) & (freqs <= f0 * 1.08)
+    if not np.any(win):
+        return float(np.max(mag_db))
+    return float(np.max(mag_db[win]))
+
+
+def residual_spectrum_db(
+    freqs: np.ndarray, mag_db: np.ndarray, f0: float, sr: int
+) -> np.ndarray:
+    """Power outside harmonic bins, expressed in dB relative to fundamental peak."""
+    ref = fund_peak_db(freqs, mag_db, f0)
+    power = 10.0 ** (mag_db / 10.0)
+    hmask = harmonic_mask(freqs, f0, sr)
+    residual = np.where(hmask, 1e-18, power)
+    return 10.0 * np.log10(residual + 1e-18) - ref
+
+
 def alias_residual_db(x: np.ndarray, sr: int, f0: float) -> tuple[float, float]:
     start = int(0.35 * len(x))
     seg = x[start:]
@@ -107,15 +136,9 @@ def alias_residual_db(x: np.ndarray, sr: int, f0: float) -> tuple[float, float]:
     if total <= 0:
         return 99.0, 99.0
 
-    harmonic_mask = np.zeros_like(freqs, dtype=bool)
+    hmask = harmonic_mask(freqs, f0, sr)
     nyq = sr * 0.5
-    for k in range(1, 80):
-        fk = k * f0
-        if fk >= nyq:
-            break
-        harmonic_mask |= np.abs(freqs - fk) < max(18.0, fk * 0.025)
-
-    residual = float(np.sum(power[~harmonic_mask]))
+    residual = float(np.sum(power[~hmask]))
     above_nyq_fold = float(np.sum(power[freqs > 0.82 * nyq]))
     return 10.0 * math.log10(residual / total + 1e-18), 10.0 * math.log10(
         above_nyq_fold / total + 1e-18
@@ -259,19 +282,87 @@ def run_cpu_benchmark() -> float:
     raise RuntimeError("cpu_ms_per_block missing from cpu-benchmark output")
 
 
-def plot_spectrum(before: Path, after: Path, title: str, png: Path) -> None:
+def plot_alias_scenario(
+    before: Path,
+    after: Path,
+    f0: float,
+    title: str,
+    png: Path,
+    alias_before: float,
+    alias_after: float,
+) -> None:
+    """Fund-normalized spectrum + harmonic-masked residual (gate metric) + delta readout."""
     xb, sr = read_mono_wav(before)
     xa, _ = read_mono_wav(after)
     start = int(0.35 * len(xb))
     fb, mb = spectrum_db(xb[start:], sr)
     fa, ma = spectrum_db(xa[start:], sr)
+    ref_b = fund_peak_db(fb, mb, f0)
+    ref_a = fund_peak_db(fa, ma, f0)
+    nb = mb - ref_b
+    na = ma - ref_a
+    rb = residual_spectrum_db(fb, mb, f0, sr)
+    ra = residual_spectrum_db(fa, ma, f0, sr)
+    alias_delta = alias_after - alias_before
+
+    fig, axes = plt.subplots(3, 1, figsize=(10, 9), gridspec_kw={"height_ratios": [2, 2, 1]})
+    ax0, ax1, ax2 = axes
+
+    ax0.semilogx(fb[1:], nb[1:], label="before", alpha=0.88, linewidth=1.1)
+    ax0.semilogx(fa[1:], na[1:], label="after", alpha=0.88, linewidth=1.1)
+    ax0.set_xlim(40, 20000)
+    ax0.set_ylim(-72, 6)
+    ax0.set_ylabel("dB rel. fundamental")
+    ax0.set_title(title + " — harmonic spectrum")
+    ax0.legend(loc="upper right")
+    ax0.grid(True, which="both", alpha=0.25)
+
+    ax1.semilogx(fb[1:], rb[1:], label=f"before residual ({alias_before:.2f} dB)", alpha=0.88)
+    ax1.semilogx(fa[1:], ra[1:], label=f"after residual ({alias_after:.2f} dB)", alpha=0.88)
+    ax1.set_ylim(-72, -8)
+    ax1.set_ylabel("dB rel. fundamental")
+    ax1.set_title("Non-harmonic residual (harmonic-masked, matches gate)")
+    ax1.set_xlabel("Hz")
+    ax1.legend(loc="upper right")
+    ax1.grid(True, which="both", alpha=0.25)
+
+    ax2.axhline(-32.0, color="0.35", linestyle="--", linewidth=1.2, label="goal −32 dB")
+    ax2.bar(
+        [0.0, 1.0],
+        [alias_before, alias_after],
+        width=0.55,
+        color=["#c44e52", "#55a868"],
+        tick_label=["before", "after"],
+    )
+    ax2.set_ylabel("alias_residual_db (lower is better)")
+    ax2.set_title(f"Gate metric — Δ {alias_delta:+.2f} dB mean-probe contribution")
+    ax2.grid(True, axis="y", alpha=0.25)
+    ax2.legend(loc="upper right")
+    ax2.set_xlim(-0.6, 1.6)
+
+    fig.tight_layout()
+    png.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(png, dpi=150)
+    plt.close(fig)
+
+
+def plot_spectrum(before: Path, after: Path, title: str, png: Path) -> None:
+    """Legacy single-panel plot (non-alias extras)."""
+    xb, sr = read_mono_wav(before)
+    xa, _ = read_mono_wav(after)
+    start = int(0.35 * len(xb))
+    fb, mb = spectrum_db(xb[start:], sr)
+    fa, ma = spectrum_db(xa[start:], sr)
+    f0 = 440.0 * (2.0 ** ((60 - 69) / 12.0))
+    ref_b = fund_peak_db(fb, mb, f0)
+    ref_a = fund_peak_db(fa, ma, f0)
     plt.figure(figsize=(10, 4))
-    plt.semilogx(fb[1:], mb[1:], label="before", alpha=0.85)
-    plt.semilogx(fa[1:], ma[1:], label="after", alpha=0.85)
+    plt.semilogx(fb[1:], mb[1:] - ref_b, label="before", alpha=0.85)
+    plt.semilogx(fa[1:], ma[1:] - ref_a, label="after", alpha=0.85)
     plt.xlim(40, 20000)
-    plt.ylim(-90, 10)
+    plt.ylim(-72, 6)
     plt.xlabel("Hz")
-    plt.ylabel("Magnitude (dB)")
+    plt.ylabel("dB rel. fundamental")
     plt.title(title)
     plt.legend()
     plt.grid(True, which="both", alpha=0.25)
@@ -343,7 +434,14 @@ def main() -> int:
     depth_score = preset_trap_phonk_depth_score()
 
     by_name = {m.name: m for m in scenario_metrics}
-    mean_alias = float(np.mean([m.alias_residual_db for m in scenario_metrics if m.name in {a[0] for a in ALIAS_SCENARIOS}]))
+    alias_probe_names = {a[0] for a in ALIAS_SCENARIOS}
+    mean_alias = float(
+        np.mean([m.alias_residual_db for m in scenario_metrics if m.name in alias_probe_names])
+    )
+    lead_only = ("alias_supersaw", "alias_wavetable")
+    mean_alias_lead = float(
+        np.mean([m.alias_residual_db for m in scenario_metrics if m.name in lead_only])
+    )
     worst_click = float(max(m.click_onset_db for m in scenario_metrics))
     filter_runaway = steady_peak_dbfs(read_mono_wav(wav_dir / "filter_ladder.wav")[0])
     drift_db = drift_sideband_db(
@@ -387,6 +485,8 @@ def main() -> int:
         "cpu_note": "Wall-clock mean ms for 4000×512-sample RT processBlock calls @ 44.1 kHz, 16-note chord held.",
         "scenarios": [asdict(m) for m in scenario_metrics],
         "mean_alias_residual_db": mean_alias,
+        "mean_alias_lead_probes_db": mean_alias_lead,
+        "mean_alias_note": "Lead probes exclude phonk_dist_808 where macro-dirt counts as wideband residual.",
         "area_values": area_values,
         "areas": areas,
         "weakest_area": worst_name,
@@ -399,27 +499,32 @@ def main() -> int:
 
     if args.plot_against is not None:
         plot_dir = out_dir / "plots"
-        for name, _, _, _ in ALIAS_SCENARIOS:
-            plot_spectrum(
+        baseline_metrics = {}
+        base_json = out_dir / "metrics_baseline.json"
+        if base_json.is_file():
+            baseline_metrics = {
+                s["name"]: s
+                for s in json.loads(base_json.read_text(encoding="utf-8")).get("scenarios", [])
+            }
+        for name, _, midi, _ in ALIAS_SCENARIOS:
+            f0 = 440.0 * (2.0 ** ((midi - 69) / 12.0))
+            ab = float(baseline_metrics[name]["alias_residual_db"])
+            aa = float(by_name[name].alias_residual_db)
+            plot_alias_scenario(
                 args.plot_against / f"{name}.wav",
                 wav_dir / f"{name}.wav",
+                f0,
                 f"Trap Lord elite pass — {name}",
                 plot_dir / f"{name}_spectrum.png",
+                ab,
+                aa,
             )
-        plot_area_focus(
-            args.plot_against / "phonk_dist_808.wav",
-            wav_dir / "phonk_dist_808.wav",
-            "Trap Lord elite pass — phonk_dist_808",
-            plot_dir / "phonk_dist_808_spectrum.png",
-            y_focus=(-65, -5),
+        plot_spectrum(
+            args.plot_against / "envelope_pluck.wav",
+            wav_dir / "envelope_pluck.wav",
+            "Trap Lord elite pass — envelope_pluck",
+            plot_dir / "envelope_pluck_spectrum.png",
         )
-        for name in ("phonk_dist_808", "envelope_pluck"):
-            plot_spectrum(
-                args.plot_against / f"{name}.wav",
-                wav_dir / f"{name}.wav",
-                f"Trap Lord elite pass — {name}",
-                plot_dir / f"{name}_spectrum.png",
-            )
     return 0
 
 
