@@ -90,7 +90,7 @@ void printUsage()
         << "  category-probe <index> <wav>        category phrase + chord probe\n"
         << "  category-probe-json <preset.json> <wav>  probe without bank index\n"
         << "  elite-note <preset.json> <midi> <hold_sec> <wav>  held-note elite probe\n"
-        << "  elite-cutoff-ramp <preset.json> <midi> <hold_sec> <startHz> <endHz> <wav>\n"
+        << "  elite-cutoff-ramp <preset.json> <midi> <hold_sec> <startHz> <endHz> <wav> [sampleRate]\n"
         << "  cpu-benchmark [num_blocks]  RT processBlock wall time\n"
         << "  mpc <preset_index> <parent_dir> [layers]  MPC keygroup export\n";
 }
@@ -290,13 +290,14 @@ int runEliteCutoffRamp (const juce::File& jsonFile,
                         float holdSeconds,
                         float startHz,
                         float endHz,
-                        const juce::File& wavFile)
+                        const juce::File& wavFile,
+                        double sampleRate)
 {
     juce::ScopedJuceInitialiser_GUI juceInit;
     TrapLordSynthAudioProcessor proc;
     if (! proc.applyParamsFromJsonFile (jsonFile))
         return kExitFail;
-    const double sr = OfflineAudition::kSampleRate;
+    const double sr = sampleRate > 0. ? sampleRate : OfflineAudition::kSampleRate;
     const int samples = juce::jmax (1, int (std::round (holdSeconds * sr)));
     juce::AudioBuffer<float> audio (2, samples);
     if (! proc.renderNoteWithCutoffRamp (midiNote, 110, audio, sr, startHz, endHz))
@@ -436,9 +437,10 @@ int main (int argc, char* argv[])
     {
         if (argc < 8)
             return kExitFail;
+        const double sr = argc >= 9 ? std::atof (argv[8]) : OfflineAudition::kSampleRate;
         return runEliteCutoffRamp (juce::File (argv[2]), std::atoi (argv[3]), float (std::atof (argv[4])),
                                    float (std::atof (argv[5])), float (std::atof (argv[6])),
-                                   juce::File (argv[7]));
+                                   juce::File (argv[7]), sr);
     }
 
     if (command == "cpu-benchmark")
