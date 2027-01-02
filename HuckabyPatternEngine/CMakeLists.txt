@@ -86,3 +86,24 @@ target_include_directories(HuckabyPatternEngine_AudioQa
 add_dependencies(HuckabyPatternEngine_AudioQa HuckabyPatternEngine)
 
 add_test(NAME HuckabyPatternEngine_AudioQa COMMAND HuckabyPatternEngine_AudioQa)
+
+add_executable(HuckabyPatternEngine_EliteMeasure
+    Tests/EliteMeasure.cpp
+)
+
+target_link_libraries(HuckabyPatternEngine_EliteMeasure
+    PRIVATE
+        HuckabyPatternEngine
+        juce::juce_gui_basics
+)
+
+target_include_directories(HuckabyPatternEngine_EliteMeasure
+    PRIVATE
+        Source
+        "${CMAKE_CURRENT_BINARY_DIR}/HuckabyPatternEngine_artefacts/JuceLibraryCode"
+)
+
+add_dependencies(HuckabyPatternEngine_EliteMeasure HuckabyPatternEngine)
+
+add_test(NAME HuckabyPatternEngine_EliteMeasure COMMAND HuckabyPatternEngine_EliteMeasure
+    "${CMAKE_SOURCE_DIR}/docs/elite-pass/Huckaby" post)

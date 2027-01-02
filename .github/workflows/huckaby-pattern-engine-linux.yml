@@ -5,12 +5,16 @@ on:
     branches: [main, "cursor/**"]
     paths:
       - "HuckabyPatternEngine/**"
+      - "docs/elite-pass/Huckaby/**"
+      - "scripts/huckaby_elite_pass_plots.py"
       - "CMakeLists.txt"
       - ".github/workflows/huckaby-pattern-engine-linux.yml"
   pull_request:
     branches: [main]
     paths:
       - "HuckabyPatternEngine/**"
+      - "docs/elite-pass/Huckaby/**"
+      - "scripts/huckaby_elite_pass_plots.py"
       - "CMakeLists.txt"
       - ".github/workflows/huckaby-pattern-engine-linux.yml"
   workflow_dispatch:
@@ -37,7 +41,7 @@ jobs:
             -DINSTRUMENTS_ENABLE_CLAP=OFF
 
       - name: Build Huckaby targets
-        run: cmake --build build -j --target HuckabyPatternEngine_VST3 HuckabyPatternEngine_Smoke HuckabyPatternEngine_AudioQa
+        run: cmake --build build -j --target HuckabyPatternEngine_VST3 HuckabyPatternEngine_Smoke HuckabyPatternEngine_AudioQa HuckabyPatternEngine_EliteMeasure
 
       - name: ctest (smoke + audio QA)
         run: ctest --test-dir build -R HuckabyPatternEngine --output-on-failure

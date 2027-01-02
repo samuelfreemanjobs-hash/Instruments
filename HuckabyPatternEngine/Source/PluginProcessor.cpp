@@ -212,6 +212,9 @@ void HuckabyAudioProcessor::prepareToPlay(double sampleRate, int)
 
     samplesPerStep = (hostSampleRate * 60.0) / (currentBpm * 4.0);
     sampleCounter = 0.0;
+
+    masterGainLinear.reset(hostSampleRate, 0.025);
+    masterGainLinear.setCurrentAndTargetValue(1.0f);
 }
 
 void HuckabyAudioProcessor::releaseResources() {}
@@ -265,14 +268,54 @@ void HuckabyAudioProcessor::updateTransportAndTempo()
     samplesPerStep = (hostSampleRate * 60.0) / (currentBpm * 4.0);
 }
 
+void HuckabyAudioProcessor::syncSequencerFromHostTimeline() noexcept
+{
+    const bool internalOn = useInternalTransportParam != nullptr && useInternalTransportParam->load() >= 0.5f;
+    if (internalOn || !isEffectivelyPlaying() || samplesPerStep <= 0.0)
+        return;
+
+    if (auto* hostPlayHead = getPlayHead())
+    {
+        const auto pos = hostPlayHead->getPosition();
+        if (!pos.hasValue())
+            return;
+
+        const auto timeOpt = pos->getTimeInSamples();
+        if (!timeOpt.hasValue())
+            return;
+
+        const int64_t hostSamples = juce::jmax<int64_t>(0, *timeOpt);
+        const double hostSamplesD = static_cast<double>(hostSamples);
+
+        globalTickIndex = static_cast<int64_t>(std::floor(hostSamplesD / samplesPerStep));
+        sampleCounter = hostSamplesD - (static_cast<double>(globalTickIndex) * samplesPerStep);
+
+        if (sampleCounter < 0.0)
+            sampleCounter = 0.0;
+        else if (sampleCounter >= samplesPerStep)
+            sampleCounter = std::fmod(sampleCounter, samplesPerStep);
+    }
+}
+
 void HuckabyAudioProcessor::reconcilePlaybackStartStopEdge()
 {
     const bool playing = isEffectivelyPlaying();
+    const bool internalOn = useInternalTransportParam != nullptr && useInternalTransportParam->load() >= 0.5f;
+
     if (playing && !lastEffectivePlaying)
     {
-        globalTickIndex = 0;
-        playheadGlobalTick.store(0, std::memory_order_release);
-        sampleCounter = 0.0;
+        if (internalOn)
+        {
+            globalTickIndex = 0;
+            playheadGlobalTick.store(0, std::memory_order_release);
+            sampleCounter = 0.0;
+        }
+        else
+        {
+            syncSequencerFromHostTimeline();
+            playheadGlobalTick.store(globalTickIndex, std::memory_order_release);
+        }
+
         for (auto& t : tracks)
             t.resetCounters();
     }
@@ -544,22 +587,37 @@ void HuckabyAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
 
     updateTransportAndTempo();
     reconcilePlaybackStartStopEdge();
+
+    const bool internalOn = useInternalTransportParam != nullptr && useInternalTransportParam->load() >= 0.5f;
+    if (!internalOn && isEffectivelyPlaying())
+        syncSequencerFromHostTimeline();
+
     pullPatternBitsIntoTracks();
 
     buffer.clear();
 
-    const float masterLinear = dbToLinear(outputGainDbParam != nullptr ? outputGainDbParam->load() : 0.0f);
+    const float masterTarget = dbToLinear(outputGainDbParam != nullptr ? outputGainDbParam->load() : 0.0f);
+    masterGainLinear.setTargetValue(masterTarget);
 
     const int numSamples = buffer.getNumSamples();
     int processed = 0;
 
+    auto applyMasterGain = [&](int start, int count) {
+        for (int i = 0; i < count; ++i)
+        {
+            const float g = masterGainLinear.getNextValue();
+            for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
+            {
+                float* data = buffer.getWritePointer(ch);
+                data[start + i] *= g;
+            }
+        }
+    };
+
     if (!isEffectivelyPlaying() || samplesPerStep <= 0.0)
     {
         renderVoices(buffer, 0, numSamples);
-
-        for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-            buffer.applyGain(ch, 0, numSamples, masterLinear);
-
+        applyMasterGain(0, numSamples);
         return;
     }
 
@@ -580,8 +638,7 @@ void HuckabyAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         }
     }
 
-    for (int ch = 0; ch < buffer.getNumChannels(); ++ch)
-        buffer.applyGain(ch, 0, numSamples, masterLinear);
+    applyMasterGain(0, numSamples);
 }
 
 juce::AudioProcessorEditor* HuckabyAudioProcessor::createEditor()
