@@ -37,4 +37,23 @@ if(DISKLOORDZ_AUDIO_BUILD_TESTS)
         ${CMAKE_CURRENT_LIST_DIR}/DPF-MIDI/MusicTheory
     )
     add_test(NAME ChordEngine_MusicTheoryTests COMMAND ChordEngine_MusicTheoryTests)
+    add_test(NAME ChordEngine_PreviewSynthMetrics COMMAND ChordEngine_PreviewSynthMetrics all)
+
+    add_executable(ChordEngine_PreviewSynthMetrics
+        Tests/PreviewSynthMetrics/PreviewSynthMetrics.cpp
+        Products/ChordEngine/Source/PreviewSynth.cpp
+    )
+    target_include_directories(ChordEngine_PreviewSynthMetrics PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}
+        ${CMAKE_CURRENT_LIST_DIR}/Products/ChordEngine/Source
+    )
+    target_link_libraries(ChordEngine_PreviewSynthMetrics PRIVATE
+        juce::juce_audio_basics
+        juce::juce_audio_formats
+        juce::juce_dsp
+    )
+    target_compile_definitions(ChordEngine_PreviewSynthMetrics PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+    )
 endif()
