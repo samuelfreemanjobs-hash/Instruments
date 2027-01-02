@@ -210,16 +210,18 @@ std::string jsonEscape(const std::string &s) {
 int main(int argc, char **argv) {
   std::string jsonPath;
   std::string outDir;
+  double sr = 48000.0;
   for (int i = 1; i < argc; ++i) {
     const std::string arg = argv[i];
     if (arg == "--json" && i + 1 < argc) {
       jsonPath = argv[++i];
     } else if (arg == "--out-dir" && i + 1 < argc) {
       outDir = argv[++i];
+    } else if (arg == "--sample-rate" && i + 1 < argc) {
+      sr = std::atof(argv[++i]);
     }
   }
 
-  constexpr double sr = 48000.0;
   MemphisPhonkEngine engine(sr);
   auto settings = MemphisPhonkEngine::settingsFromDust(0.35f, 7);
   engine.setSettings(settings);
@@ -307,7 +309,7 @@ int main(int argc, char **argv) {
                                      trim(loopClip), sr);
   }
 
-  const std::string json = std::string("{") + "\"sample_rate_hz\":48000," +
+  const std::string json = std::string("{") + "\"sample_rate_hz\":" + std::to_string(sr) + "," +
                            "\"peak_ceiling_dbfs_target\":" + std::to_string(kCeilingDbfs) + "," +
                            "\"voices\":{"
                            "\"kick\":{\"peak_dbfs\":" +

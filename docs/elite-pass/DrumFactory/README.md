@@ -103,6 +103,22 @@ Evidence: `metrics_pass6.json`, `spectrum_open_hat_pass6_before_after.png`, `wav
 
 Engine: open-hat-only slower onset, pre-tape soft bus, longer cassette ramps, 42 ms tail fade, export slew guard.
 
+## Snare 2× saturation + onset pass (PR stacked on #248 — elite CI #8)
+
+| Snare gate (multi-rate offline) | 44.1 kHz | 48 kHz | 96 kHz |
+|---------------------------------|----------|--------|--------|
+| 15–22 kHz alias (rel dB) before | **−58.9** | **−58.2** | **−46.2** |
+| 15–22 kHz alias (rel dB) after | **−65.8** | **−66.8** | **−63.8** |
+| Δ HF (dB, more negative) | **+6.9** | **+8.6** | **+17.6** |
+| Max sample step (first 256) before | **0.608** | **0.526** | **0.166** |
+| Max sample step (first 256) after | **0.437** | **0.370** | **0.061** |
+
+CPU % / 2-bar loop: 48 kHz **0.653 → 0.692**; 96 kHz **0.677 → 1.356** (snare-only 2× cassette path).
+
+Evidence: `metrics_pass8.json`, `spectrum_snare_pass8_before_after.png`, `waveform_snare_onset_pass8.png`, `wav_pass8_before/` / `wav_pass8_after/`.
+
+Engine: split body/wire onsets, longer ramps, pre-tape bus softening, 2× oversampled snare cassette chain, export slew cap 0.52.
+
 ## Not claimed here
 
 - Not DAW-tested (offline export engine + ctest only)
