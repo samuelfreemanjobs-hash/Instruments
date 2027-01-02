@@ -1,0 +1,30 @@
+{
+  "stimulus": "noise_only note_on C4 dcoNoise=100 filter_open chorus_off",
+  "hf_band_hz": [
+    6500,
+    16000
+  ],
+  "mid_band_hz": [
+    400,
+    2500
+  ],
+  "legacy_noise_lp": "fixed_0.08_per_sample",
+  "ship_noise_lp_hz": 360,
+  "rates_hz": {
+    "44100": {
+      "hf_mid_ratio_db_before": -18.532568572522337,
+      "hf_mid_ratio_db_after": -19.5788715292651,
+      "improvement_db": 1.046302956742764
+    },
+    "48000": {
+      "hf_mid_ratio_db_before": -18.809035930838284,
+      "hf_mid_ratio_db_after": -20.114684201653056,
+      "improvement_db": 1.3056482708147712
+    },
+    "96000": {
+      "hf_mid_ratio_db_before": -14.966432025008077,
+      "hf_mid_ratio_db_after": -19.111772996192617,
+      "improvement_db": 4.14534097118454
+    }
+  }
+}

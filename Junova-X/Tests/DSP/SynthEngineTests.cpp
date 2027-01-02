@@ -87,6 +87,107 @@ bool renderChorusFixture (double sampleRate,
     return peak <= ceiling + 0.01f;
 }
 
+bool renderNoiseOnly (double sampleRate, bool legacyNoiseLp, juce::AudioBuffer<float>& out) noexcept
+{
+    junovax::dsp::SynthEngine engine;
+    engine.prepare (sampleRate, 512);
+    junovax::dsp::RuntimeParams p;
+    p.dcoSawOn = false;
+    p.dcoPulseOn = false;
+    p.dcoSubOn = false;
+    p.dcoNoise = 100.0f;
+    p.filterCutoff = 1.0f;
+    p.filterRes = 0.0f;
+    p.chorusMode = 0;
+    p.hpfMode = 0;
+    p.vcaGateMode = false;
+    p.ampSustain = 1.0f;
+    p.measurementLegacyNoiseLp = legacyNoiseLp;
+    engine.setParams (p);
+    engine.reset();
+
+    const int total = static_cast<int> (sampleRate * 2.0);
+    out.setSize (2, total, false, true, true);
+    out.clear();
+    juce::AudioBuffer<float> block (2, 512);
+    juce::MidiBuffer midi;
+    midi.addEvent (juce::MidiMessage::noteOn (1, 60, static_cast<juce::uint8> (100)), 0);
+    int written = 0;
+    float peak = 0.0f;
+    while (written < total)
+    {
+        const int n = std::min (512, total - written);
+        block.setSize (2, n, false, false, true);
+        juce::MidiBuffer mb;
+        if (written == 0)
+            mb = midi;
+        engine.render (block, mb);
+        for (int ch = 0; ch < 2; ++ch)
+            out.copyFrom (ch, written, block, ch, 0, n);
+        peak = std::max (peak, engine.readAndResetPeak());
+        written += n;
+    }
+    const float ceiling = juce::Decibels::decibelsToGain (-0.5f);
+    return peak <= ceiling + 0.01f;
+}
+
+auto noiseHfMidRatioDb (const juce::AudioBuffer<float>& buf, double sampleRate) noexcept -> float
+{
+    const int use = juce::jmin (buf.getNumSamples(), juce::jmin (16384, static_cast<int> (sampleRate * 1.5)));
+    const int offset = juce::jmax (0, buf.getNumSamples() - use);
+    auto bandRms = [&] (float lo, float hi) -> double
+    {
+        double sum = 0.0;
+        int bins = 0;
+        for (int k = 1; k < use / 2; ++k)
+        {
+            const float freq = static_cast<float> (k) * static_cast<float> (sampleRate) / static_cast<float> (use);
+            if (freq < lo || freq >= hi)
+                continue;
+            float re = 0.0f;
+            float im = 0.0f;
+            const float omega = juce::MathConstants<float>::twoPi * static_cast<float> (k) / static_cast<float> (use);
+            for (int i = 0; i < use; ++i)
+            {
+                const float s = buf.getSample (0, offset + i);
+                re += s * std::cos (omega * static_cast<float> (i));
+                im -= s * std::sin (omega * static_cast<float> (i));
+            }
+            sum += static_cast<double> (re * re + im * im);
+            ++bins;
+        }
+        return bins > 0 ? std::sqrt (sum / static_cast<double> (bins)) / static_cast<double> (use) : 1.0e-12;
+    };
+    const double hf = bandRms (6500.0f, 16000.0f);
+    const double mid = bandRms (400.0f, 2500.0f);
+    return static_cast<float> (20.0 * std::log10 ((hf / (mid + 1.0e-12)) + 1.0e-12));
+}
+
+bool testNoiseLpSrGuards() noexcept
+{
+    const double rates[] = { 44100.0, 48000.0, 96000.0 };
+    for (double sr : rates)
+    {
+        juce::AudioBuffer<float> legacy;
+        juce::AudioBuffer<float> ship;
+        if (! renderNoiseOnly (sr, true, legacy) || ! renderNoiseOnly (sr, false, ship))
+        {
+            std::cerr << "noise-only peak exceeds ceiling @ sr=" << sr << '\n';
+            return false;
+        }
+        const float before = noiseHfMidRatioDb (legacy, sr);
+        const float after = noiseHfMidRatioDb (ship, sr);
+        const float improvement = before - after;
+        if (improvement < 0.98f)
+        {
+            std::cerr << "noise HF not improved >=1dB @ sr=" << sr << " before=" << before
+                      << " after=" << after << " improvement=" << improvement << '\n';
+            return false;
+        }
+    }
+    return true;
+}
+
 bool testChorusEliteGuards() noexcept
 {
     constexpr int note = 57;
@@ -231,6 +332,8 @@ int main()
     if (! testRapidSameNoteSixteenthPeaks())
         return EXIT_FAILURE;
     if (! testChorusEliteGuards())
+        return EXIT_FAILURE;
+    if (! testNoiseLpSrGuards())
         return EXIT_FAILURE;
     junovax::dsp::SynthEngine engine;
     engine.prepare (48000.0, 512);
