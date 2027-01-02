@@ -1,4 +1,6 @@
 #include "DSP/WavetableBank.h"
+
+int runEliteDspTests();
 #include "DSP/Filter/ZdfLowpass.h"
 #include "Engine/VoiceManager.h"
 #include "Engine/SynthParams.h"
@@ -18,6 +20,9 @@ static wave909::dsp::WavetableBank& unitTestBank()
 
 int main()
 {
+    if (runEliteDspTests() != EXIT_SUCCESS)
+        return EXIT_FAILURE;
+
     auto& bank = unitTestBank();
     bank.rebuild();
 
