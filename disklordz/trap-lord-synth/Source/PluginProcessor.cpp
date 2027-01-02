@@ -674,9 +674,9 @@ bool TrapLordSynthAudioProcessor::applyParamsFromJsonFile (const juce::File& jso
     return true;
 }
 
-double TrapLordSynthAudioProcessor::benchmarkProcessBlockSeconds (int numBlocks)
+double TrapLordSynthAudioProcessor::benchmarkProcessBlockSeconds (int numBlocks, double sampleRate)
 {
-    constexpr double sr = 44100.;
+    const double sr = sampleRate > 0. ? sampleRate : 44100.;
     constexpr int block = 512;
     prepareToPlay (sr, block);
     synth.allNotesOff (0, true);
