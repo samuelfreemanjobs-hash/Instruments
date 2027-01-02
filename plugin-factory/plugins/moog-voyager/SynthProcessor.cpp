@@ -58,6 +58,9 @@ void MoogVoyagerAudioProcessor::SynthVoice::prepare(double sampleRate, int maxBl
     ladder.reset();
     filterAdsr.setSampleRate(sampleRate);
     ampAdsr.setSampleRate(sampleRate);
+    filterBaseCutoffSmoothed.reset(sampleRate, 0.022);
+    const float cutoff = owner.readVoiceParams().filterCutoffHz;
+    filterBaseCutoffSmoothed.setCurrentAndTargetValue(juce::jmax(20.0f, cutoff));
     prepared = true;
 }
 
@@ -143,6 +146,8 @@ void MoogVoyagerAudioProcessor::SynthVoice::startNote(int midiNoteNumber, float 
         const float sr = static_cast<float>(getSampleRate());
         glideCoeff = 1.0f - std::exp(-1.0f / (params.glideSeconds * sr));
     }
+
+    filterBaseCutoffSmoothed.setCurrentAndTargetValue(juce::jmax(20.0f, params.filterCutoffHz));
 
     filterAdsr.setParameters(params.filterEnv);
     ampAdsr.setParameters(params.ampEnv);
@@ -245,7 +250,11 @@ void MoogVoyagerAudioProcessor::SynthVoice::renderNextBlock(juce::AudioBuffer<fl
         const float filterEnv = filterAdsr.getNextSample();
         const float ampEnv = ampAdsr.getNextSample();
 
-        const float cutoff = computeCutoffHz(params, filterEnv, lfo, currentMidiNote) * params.stackCutoffScale;
+        filterBaseCutoffSmoothed.setTargetValue(juce::jmax(20.0f, params.filterCutoffHz));
+        VoiceParams cutoffParams = params;
+        cutoffParams.filterCutoffHz = filterBaseCutoffSmoothed.getNextValue();
+        const float cutoff =
+            computeCutoffHz(cutoffParams, filterEnv, lfo, currentMidiNote) * params.stackCutoffScale;
 
         ladder.setCutoffFrequencyHz(cutoff);
         ladder.setResonance(juce::jlimit(0.0f, 1.0f, params.filterResonance + params.stackResBias));

@@ -130,6 +130,7 @@ private:
         float pinkNoiseState = 0.0f;
         float driftPhase[3] { 0.0f, 0.0f, 0.0f };
         float subPhase = 0.0f;
+        juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> filterBaseCutoffSmoothed;
         bool prepared = false;
     };
 
