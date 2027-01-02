@@ -2,6 +2,8 @@
 
 namespace
 {
+constexpr double kAliasHeavyFundHz = 360.;
+
 float hashNoise (double& seed)
 {
     seed = seed * 1103515245. + 12345.;
@@ -274,10 +276,15 @@ float TrapVoice::blepTriangle (double ph, double dt)
     return float (2.0 * std::asin (std::sin (tau * ph)) / juce::MathConstants<double>::pi);
 }
 
+bool TrapVoice::fundamentalsNeedBandlimit (double step) const noexcept
+{
+    return step * sampleRate >= kAliasHeavyFundHz;
+}
+
 float TrapVoice::wavetableMorph (double ph, double dt, float morph, double rateStep)
 {
-    const double audioRate = rateStep > 0. ? rateStep : dt;
-    if (audioRate <= 0.031)
+    const double fundStep = rateStep > 0. ? rateStep : dt;
+    if (fundStep * sampleRate < kAliasHeavyFundHz)
         return naiveWavetableMorph (ph, morph);
     const float m = juce::jlimit (0.f, 1.f, morph);
     const float sine = std::sin (float (tau * ph));
@@ -299,8 +306,9 @@ float TrapVoice::saturateDrive (float x)
     const float d = juce::jmax (0.01f, patch.drive);
     const float norm = std::max (.001f, std::tanh (d));
     const bool bassEngine = patch.engine == 4 || patch.engine == 22;
+    const bool wavetableLead = patch.engine == 7 && midiNote >= 78;
     const bool useOversample = bassEngine ? d >= 2.4f
-                                          : (patch.engine == 7 && d >= 3.15f && midiNote >= 86)
+                                          : wavetableLead && d >= 2.05f
                                          || (d >= 3.0f && midiNote >= 84);
 
     if (! useOversample)
@@ -331,7 +339,7 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
     {
         case 0: // supersaw
         {
-            const bool os2 = step > 0.034;
+            const bool os2 = step * sampleRate >= 1400.;
             const double dStep = os2 ? step * 0.5 : step;
             float sum = 0.f;
             const int voices = juce::jmax (1, patch.unisonVoices);
@@ -379,17 +387,25 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
         case 7: // wavetable morph (synth only)
         {
             const auto morphAt = [&] (double p, double st) { return wavetableMorph (p, st, morph, step); };
-            if (step <= 0.032)
+            if (! fundamentalsNeedBandlimit (step))
                 return morphAt (ph, step);
-            const double q = step * 0.25;
-            double p = ph;
-            float acc = 0.f;
-            for (int i = 0; i < 4; ++i)
+
+            const auto integrateMorph = [&] (double phaseIn, double span, int slices) -> float
             {
-                acc += morphAt (p, q);
-                p = wrap (p + q);
-            }
-            return acc * 0.25f;
+                const double q = span / double (slices);
+                double p = phaseIn;
+                float acc = 0.f;
+                for (int i = 0; i < slices; ++i)
+                {
+                    acc += morphAt (p, q);
+                    p = wrap (p + q);
+                }
+                return acc / float (slices);
+            };
+
+            const double half = step * 0.5;
+            const int slices = step * sampleRate >= 1300. ? 12 : 8;
+            return 0.5f * (integrateMorph (ph, half, slices) + integrateMorph (wrap (ph + half), half, slices));
         }
         case 8:
         {
@@ -571,16 +587,17 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
             ++pluckBrightCounter;
         }
         float x = synthesizeEngine (eng, phase, step, morph, pluckBright);
-        if ((patch.engine == 7 || patch.engine == 0) && step > 0.032)
+        if ((patch.engine == 7 || patch.engine == 0) && fundamentalsNeedBandlimit (step))
         {
             const float fc = patch.engine == 7
-                                 ? juce::jmin (9200.f, float (glideFreq) * 6.4f)
+                                 ? juce::jmin (7900.f, float (glideFreq) * 5.15f)
                                  : juce::jmin (12800.f, float (glideFreq) * 11.f);
             const float c = float (1. - std::exp (-tau * fc / sampleRate));
             morphAaLp += c * (x - morphAaLp);
             x = morphAaLp;
         }
-        if (patch.engine != 4 && patch.engine != 22)
+        const bool leadAliasGuard = (patch.engine == 0 || patch.engine == 7) && fundamentalsNeedBandlimit (step);
+        if (patch.engine != 4 && patch.engine != 22 && ! leadAliasGuard)
             x += voiceDrift * std::sin (float (tau * phase * 1.3));
 
         phase = wrap (phase + step);

@@ -232,16 +232,19 @@ def run_cli(args: list[str]) -> None:
     subprocess.check_call([str(CLI), *args], cwd=ROOT)
 
 
-def render_scenario(name: str, probe_json: str, midi: int, hold: float, out_wav: Path) -> None:
-    run_cli(
-        [
-            "elite-note",
-            str(PROBE_DIR / probe_json),
-            str(midi),
-            str(hold),
-            str(out_wav),
-        ]
-    )
+def render_scenario(
+    name: str, probe_json: str, midi: int, hold: float, out_wav: Path, sample_rate: int = SR
+) -> None:
+    args = [
+        "elite-note",
+        str(PROBE_DIR / probe_json),
+        str(midi),
+        str(hold),
+        str(out_wav),
+    ]
+    if sample_rate != SR:
+        args.append(str(sample_rate))
+    run_cli(args)
 
 
 def render_cutoff_ramp(out_wav: Path, sample_rate: int = SR) -> None:

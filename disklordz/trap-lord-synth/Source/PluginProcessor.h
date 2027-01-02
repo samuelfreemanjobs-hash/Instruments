@@ -57,7 +57,7 @@ public:
                                    float startCutoffHz,
                                    float endCutoffHz);
     /** Wall-clock seconds to process `numBlocks` at 44.1 kHz / 512 samples (RT path, no alloc). */
-    double benchmarkProcessBlockSeconds (int numBlocks = 4000);
+    double benchmarkProcessBlockSeconds (int numBlocks = 4000, double sampleRate = 44100.);
     bool applyParamsFromJsonFile (const juce::File& jsonFile);
     juce::AudioProcessorValueTreeState state;
     static const juce::StringArray& factoryNames();
