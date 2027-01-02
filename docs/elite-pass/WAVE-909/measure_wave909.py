@@ -1,0 +1,289 @@
+#!/usr/bin/env python3
+"""Offline measurement suite for WAVE-909 elite sound-quality pass."""
+from __future__ import annotations
+
+import json
+import math
+import os
+import subprocess
+import sys
+import time
+import wave
+from dataclasses import dataclass, asdict
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+
+REPO = Path(__file__).resolve().parents[3]
+RENDER = REPO / "build/Wave909/Wave909OfflineRender"
+OUT_DIR = Path(__file__).resolve().parent
+SR = 48000.0
+BLOCK = 512
+
+
+def midi_to_hz(n: int) -> float:
+    return 440.0 * (2.0 ** ((n - 69) / 12.0))
+
+
+def read_wav_mono(path: Path) -> tuple[np.ndarray, float]:
+    import struct
+
+    data = path.read_bytes()
+    fmt_off = data.find(b"fmt ")
+    if fmt_off < 0:
+        raise RuntimeError(f"invalid wav: {path}")
+    audio_format, ch, sr, _br, _align, bits = struct.unpack_from("<HHIIHH", data, fmt_off + 8)
+    data_off = data.find(b"data")
+    data_size = struct.unpack_from("<I", data, data_off + 4)[0]
+    pcm = data[data_off + 8 : data_off + 8 + data_size]
+    if bits == 24 and audio_format == 1:
+        arr = np.frombuffer(pcm, dtype=np.uint8).reshape(-1, 3)
+        v = (
+            arr[:, 0].astype(np.int32)
+            | (arr[:, 1].astype(np.int32) << 8)
+            | (arr[:, 2].astype(np.int32) << 16)
+        )
+        v = np.where(v & (1 << 23), v - (1 << 24), v)
+        x = v.astype(np.float64) / (2**23)
+        if ch == 2:
+            x = x.reshape(-1, 2).mean(axis=1)
+    elif bits == 16 and audio_format == 1:
+        ints = np.frombuffer(pcm, dtype=np.int16)
+        x = ints.astype(np.float64) / 32768.0
+        if ch == 2:
+            x = x.reshape(-1, 2).mean(axis=1)
+    else:
+        raise RuntimeError(f"unsupported wav {path}: fmt={audio_format} bits={bits}")
+    return x, float(sr)
+
+
+def peak_dbfs(x: np.ndarray) -> float:
+    p = float(np.max(np.abs(x)))
+    if p < 1e-12:
+        return -120.0
+    return 20.0 * math.log10(p)
+
+
+def steady_slice(x: np.ndarray, sr: float, skip_s: float = 0.08, dur_s: float = 0.4) -> np.ndarray:
+    i0 = int(skip_s * sr)
+    i1 = min(len(x), i0 + int(dur_s * sr))
+    return x[i0:i1]
+
+
+def spectrum_db(x: np.ndarray, sr: float) -> tuple[np.ndarray, np.ndarray]:
+    w = np.hanning(len(x))
+    X = np.fft.rfft(x * w)
+    mag = np.abs(X) / (np.sum(w) + 1e-12)
+    mag = np.maximum(mag, 1e-12)
+    freqs = np.fft.rfftfreq(len(x), 1.0 / sr)
+    return freqs, 20.0 * np.log10(mag)
+
+
+def inharmonic_alias_peak_db(
+    x: np.ndarray, sr: float, f0: float, max_harm: int = 32, cents_tol: float = 35.0
+) -> float:
+    seg = steady_slice(x, sr)
+    freqs, db = spectrum_db(seg, sr)
+    nyq = sr * 0.5
+    f0 = max(f0, 20.0)
+    harm_bins = []
+    for h in range(1, max_harm + 1):
+        hf = f0 * h
+        if hf >= nyq * 0.98:
+            break
+        harm_bins.append(hf)
+    alias_db = -120.0
+    for i, f in enumerate(freqs):
+        if f < 80.0 or f > nyq * 0.98:
+            continue
+        is_harm = False
+        for hf in harm_bins:
+            cents = 1200.0 * math.log2(f / hf) if hf > 0 else 9999.0
+            if abs(cents) <= cents_tol:
+                is_harm = True
+                break
+        if not is_harm:
+            alias_db = max(alias_db, float(db[i]))
+    return alias_db
+
+
+def click_peak_db(x: np.ndarray, sr: float, window_ms: float = 3.0) -> float:
+    n = int(window_ms * 0.001 * sr)
+    if n < 4:
+        return -120.0
+    head = x[:n]
+    # High-pass-ish: sample-to-sample delta emphasis for clicks
+    d = np.diff(head)
+    p = float(np.max(np.abs(d)))
+    if p < 1e-12:
+        return -120.0
+    return 20.0 * math.log10(p)
+
+
+def hf_alias_band_dbfs(x: np.ndarray, sr: float, hf_start_hz: float = 12000.0) -> float:
+    seg = steady_slice(x, sr)
+    freqs, db = spectrum_db(seg, sr)
+    mask = freqs >= hf_start_hz
+    if not np.any(mask):
+        return -120.0
+    return float(np.max(db[mask]))
+
+
+def thd_percent(x: np.ndarray, sr: float, f0: float, n_harm: int = 8) -> float:
+    seg = steady_slice(x, sr)
+    freqs, mag_lin = spectrum_db(seg, sr)
+    mag_lin = 10.0 ** (mag_lin / 20.0)
+
+    def bin_at(hz: float) -> int:
+        return int(round(hz / (sr / (2 * (len(mag_lin) - 1)))))
+
+    i0 = bin_at(f0)
+    fund = float(mag_lin[min(max(i0, 0), len(mag_lin) - 1)])
+    if fund < 1e-9:
+        return 0.0
+    harm_power = 0.0
+    for h in range(2, n_harm + 1):
+        hf = f0 * h
+        if hf >= sr * 0.49:
+            break
+        ih = bin_at(hf)
+        harm_power += float(mag_lin[min(max(ih, 0), len(mag_lin) - 1)]) ** 2
+    return 100.0 * math.sqrt(harm_power) / fund
+
+
+def render_wav(
+    out: Path,
+    program: int,
+    note: int,
+    velocity: int = 100,
+    seconds: float = 1.0,
+    sr: float = SR,
+) -> None:
+    out.parent.mkdir(parents=True, exist_ok=True)
+    cmd = [
+        str(RENDER),
+        str(out),
+        str(program),
+        str(note),
+        str(velocity),
+        str(seconds),
+        str(int(sr)),
+    ]
+    subprocess.run(cmd, check=True, capture_output=True, text=True)
+
+
+def cpu_bench_seconds() -> float:
+    exe = REPO / "build/Wave909/Wave909CpuBench"
+    if not exe.is_file():
+        return float("nan")
+    t0 = time.perf_counter()
+    r = subprocess.run([str(exe)], capture_output=True, text=True, check=True)
+    elapsed = time.perf_counter() - t0
+    # output: realtime_factor on last line
+    lines = r.stdout.strip().splitlines()
+    for line in lines:
+        if line.startswith("cpu_pct_one_instance"):
+            return float(line.split("=")[1])
+    return float("nan")
+
+
+@dataclass
+class Scenario:
+    id: str
+    program: int
+    note: int
+    seconds: float
+    desc: str
+
+
+SCENARIOS = [
+    Scenario("wt_high_darkbell_c7", 3, 96, 1.0, "Bright wavetable high note (alias probe)"),
+    Scenario("wt_high_metallic_c7", 6, 96, 1.0, "Destructive metallic high note"),
+    Scenario("drive_phonk_cowbell", 4, 72, 1.0, "Phonk cowbell drive+circuit"),
+    Scenario("subzero_808", 0, 36, 1.0, "Sub-Zero 808 destructive"),
+    Scenario("pluck_click", 2, 60, 0.25, "Fast pluck onset click probe"),
+    Scenario("darkbell_c5", 3, 72, 1.0, "Golden parity preset3"),
+]
+
+
+def run_suite(tag: str) -> dict:
+    wav_dir = OUT_DIR / f"wav_{tag}"
+    spec_dir = OUT_DIR / f"spectrum_{tag}"
+    wav_dir.mkdir(parents=True, exist_ok=True)
+    spec_dir.mkdir(parents=True, exist_ok=True)
+
+    results: dict = {
+        "sample_rate_hz": SR,
+        "block_size": BLOCK,
+        "tag": tag,
+        "scenarios": {},
+        "cpu_pct_one_instance_16voice": cpu_bench_seconds(),
+        "preset_count": 8,
+    }
+
+    for sc in SCENARIOS:
+        wav_path = wav_dir / f"{sc.id}.wav"
+        render_wav(wav_path, sc.program, sc.note, seconds=sc.seconds)
+        x, sr = read_wav_mono(wav_path)
+        # normalize peak to -0.5 dBFS for fair spectral compare
+        pk = float(np.max(np.abs(x)))
+        if pk > 1e-9:
+            target = 10.0 ** (-0.5 / 20.0)
+            x = x * (target / pk)
+
+        f0 = midi_to_hz(sc.note)
+        alias_db = inharmonic_alias_peak_db(x, sr, f0)
+        hf_alias_db = hf_alias_band_dbfs(x, sr)
+        thd = thd_percent(x, sr, f0)
+        click_db = click_peak_db(x, sr) if sc.id == "pluck_click" else None
+        pk_db = peak_dbfs(x)
+
+        freqs, db = spectrum_db(steady_slice(x, sr), sr)
+        fig, ax = plt.subplots(figsize=(8, 3), dpi=120)
+        ax.plot(freqs, db, linewidth=0.8)
+        ax.set_xlim(0, min(20000, sr * 0.5))
+        ax.set_ylim(-120, max(-20, pk_db + 3))
+        ax.set_xlabel("Hz")
+        ax.set_ylabel("dBFS (rel)")
+        ax.set_title(f"{sc.id} [{tag}]")
+        ax.grid(True, alpha=0.3)
+        spec_path = spec_dir / f"{sc.id}.png"
+        fig.tight_layout()
+        fig.savefig(spec_path)
+        plt.close(fig)
+
+        results["scenarios"][sc.id] = {
+            "desc": sc.desc,
+            "program": sc.program,
+            "midi_note": sc.note,
+            "f0_hz": f0,
+            "peak_dbfs": pk_db,
+            "inharmonic_alias_peak_dbfs": alias_db,
+            "hf_alias_band_peak_dbfs": hf_alias_db,
+            "thd_percent": thd,
+            "click_delta_peak_dbfs": click_db,
+            "wav": str(wav_path.relative_to(OUT_DIR)),
+            "spectrum_png": str(spec_path.relative_to(OUT_DIR)),
+        }
+
+    return results
+
+
+def main() -> int:
+    if not RENDER.is_file():
+        print(f"Missing {RENDER}; build Wave909OfflineRender first", file=sys.stderr)
+        return 1
+    tag = sys.argv[1] if len(sys.argv) > 1 else "run"
+    data = run_suite(tag)
+    out_json = OUT_DIR / f"metrics_{tag}.json"
+    out_json.write_text(json.dumps(data, indent=2) + "\n")
+    print(json.dumps(data, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

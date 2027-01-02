@@ -137,9 +137,11 @@ void Wave909AudioProcessor::prepareToPlay (double sampleRate, int samplesPerBloc
     engine_.prepare (sampleRate, samplesPerBlock);
     smoothedCutoff_.reset (sampleRate, 0.025);
     smoothedWtPosition_.reset (sampleRate, 0.025);
+    smoothedDrive_.reset (sampleRate, 0.020);
     refreshParameters();
     smoothedCutoff_.setCurrentAndTargetValue (liveParams_.filterCutoff);
     smoothedWtPosition_.setCurrentAndTargetValue (liveParams_.wtPosition);
+    smoothedDrive_.setCurrentAndTargetValue (liveParams_.drive);
     pushParamsToEngine();
 }
 
@@ -203,8 +205,10 @@ void Wave909AudioProcessor::applyParameterSmoothing (int numSamples) noexcept
 {
     smoothedCutoff_.setTargetValue (liveParams_.filterCutoff);
     smoothedWtPosition_.setTargetValue (liveParams_.wtPosition);
+    smoothedDrive_.setTargetValue (liveParams_.drive);
     liveParams_.filterCutoff = smoothedCutoff_.skip (numSamples);
     liveParams_.wtPosition = smoothedWtPosition_.skip (numSamples);
+    liveParams_.drive = smoothedDrive_.skip (numSamples);
 }
 
 void Wave909AudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
