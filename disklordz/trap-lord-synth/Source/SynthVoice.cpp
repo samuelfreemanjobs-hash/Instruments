@@ -58,6 +58,16 @@ void TrapVoice::reset()
     ladderZ1 = ladderZ2 = ladderZ3 = ladderZ4 = 0.f;
     for (auto& f : formants)
         f.reset();
+    filterCutoffHeldHz = 7000.f;
+    filterResHeld = 0.55f;
+}
+
+float TrapVoice::glideResonanceToward (float target) noexcept
+{
+    const float tgt = juce::jlimit (0.f, 1.f, target);
+    const float alpha = sampleRate > 0.f ? 1.f - float (std::exp (-1. / (0.0045 * sampleRate))) : 1.f;
+    filterResHeld += alpha * (tgt - filterResHeld);
+    return filterResHeld;
 }
 
 float TrapVoice::pluckOnsetAmount() const noexcept
@@ -181,6 +191,8 @@ void TrapVoice::startNote (int note, float vel, juce::SynthesiserSound*, int whe
         svf.reset();
     }
     morphAaLp = 0.f;
+    filterCutoffHeldHz = pitchTrackedCutoff (patch.cutoff);
+    filterResHeld = patch.resonance;
     pitchWheelMoved (wheel);
     env.noteOn();
 }
@@ -505,9 +517,13 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
     if (! isVoiceActive())
         return;
 
-    const float baseCutoff = pitchTrackedCutoff (patch.cutoff);
-    if (! std::isfinite (baseCutoff))
+    const float blockTargetCutoff = pitchTrackedCutoff (patch.cutoff);
+    if (! std::isfinite (blockTargetCutoff))
         return;
+
+    float logCut = std::log (juce::jmax (20.f, filterCutoffHeldHz));
+    const float logTarget = std::log (juce::jmax (20.f, blockTargetCutoff));
+    const float logStep = n > 0 ? (logTarget - logCut) / float (n) : 0.f;
 
     const double portAlpha = patch.portamentoSec > 0.001f ? std::exp (-1. / (patch.portamentoSec * sampleRate)) : 0.;
 
@@ -538,9 +554,12 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         const double step = juce::jlimit (1e-9, 0.5, baseFreq / sampleRate);
         const float morph = juce::jlimit (0.05f, 0.95f, patch.oscMorph + 0.22f * lfo * patch.swellDepth);
 
+        logCut += logStep;
+        const float glideCutoffHz = std::exp (logCut);
+
         const float swellAmt = patch.swellDepth * (0.15f + 0.85f * modWheel01);
         float dynamicCutoff = juce::jlimit (20.f, float (sampleRate * .45f),
-                                            baseCutoff * juce::jmap (swellAmt, 0.f, 1.f, 0.42f, 1.65f));
+                                            glideCutoffHz * juce::jmap (swellAmt, 0.f, 1.f, 0.42f, 1.65f));
         dynamicCutoff *= 1.f + 0.42f * lfo * (patch.swellDepth + 0.08f);
 
         const int eng = juce::jlimit (0, 23, patch.engine);
@@ -569,7 +588,8 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         phase3 = wrap (phase3 + step * 0.9971);
         noiseSeed += 17.31;
 
-        float filtered = applyFilter (std::isfinite (x) ? x : 0.f, dynamicCutoff, patch.resonance);
+        const float res = glideResonanceToward (patch.resonance);
+        float filtered = applyFilter (std::isfinite (x) ? x : 0.f, dynamicCutoff, res);
         if (filterOnsetSamples > 1 && filterOnsetCounter < filterOnsetSamples)
         {
             const float t = float (filterOnsetCounter) / float (filterOnsetSamples);
@@ -621,6 +641,8 @@ void TrapVoice::renderNextBlock (juce::AudioBuffer<float>& out, int start, int n
         else
             out.addSample (0, start + i, y);
     }
+
+    filterCutoffHeldHz = blockTargetCutoff;
 
     if (! env.isActive())
         clearCurrentNote();

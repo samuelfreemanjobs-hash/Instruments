@@ -122,3 +122,9 @@ add_test(
     COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_wavetable_bandlimit_gate.py"
     WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
 set_tests_properties(TrapLordSynthWavetableBandlimitGate PROPERTIES LABELS "trap-lord")
+
+add_test(
+    NAME TrapLordSynthCutoffSmoothPass6
+    COMMAND python3 "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_cutoff_zipper_pass6.py"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}")
+set_tests_properties(TrapLordSynthCutoffSmoothPass6 PROPERTIES LABELS "trap-lord")
