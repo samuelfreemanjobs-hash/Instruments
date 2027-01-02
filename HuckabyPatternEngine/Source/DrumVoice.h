@@ -281,6 +281,9 @@ private:
 
     float filteredAt(int channel, int sourceIndex) const noexcept
     {
+        if (sourceIndex < 0)
+            return 0.0f;
+
         const auto ringIndex = static_cast<size_t>(sourceIndex & (kFilterRingSize - 1));
         return filteredRing[static_cast<size_t>(channel) * kFilterRingSize + ringIndex];
     }

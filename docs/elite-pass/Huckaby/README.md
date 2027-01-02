@@ -65,6 +65,28 @@ Artifacts: `metrics.json`, `metrics_compare.png`, spectrum PNGs, `demo_trap_hat_
 - Musicality of factory MIDI banks: **inferred** from pattern rules in `MidiPatternLibrary.cpp`; not human A/B judged.
 - DAW manual testing: **not performed** (offline harness only).
 
+## Pass #5 (stacked on Pass #4 / PR #251)
+
+| Metric | Before (PR #251) | After |
+|--------|------------------|-------|
+| Gain zipper HF @ 44.1 kHz host (2nd-deriv peak dBFS) | −33.5 | **−36.0** (~2.5 dB quieter) |
+| Gain zipper HF @ 48 kHz host | −30.3 | **−32.9** (~2.7 dB) |
+| Gain zipper HF @ 96 kHz host | −43.4 | **−47.6** (~4.2 dB) |
+| Repitch alias (rel dBFS @ 48 kHz, 2× harness) | −20.1 | −20.1 (unchanged) |
+| Hat-roll alias @ 48 kHz | −10.3 | −10.3 (unchanged) |
+| Onset vs PR #235 goldens (max abs) | 0 | 0 |
+| CPU median µs/block @ 48 kHz | 3 | 2–3 |
+
+**Weakest area fixed:** master-gain automation zipper when the sequencer slices each DAW buffer (longer linear smoothing + apply gain on each internal 16th-tick sub-block).
+
+**Voice tweak:** `filteredAt(-1)` now returns `0` so Catmull reads do not pull stale ring state at FIR cold start (onset goldens still pass).
+
+```bash
+./build/HuckabyPatternEngine/HuckabyPatternEngine_EliteMeasure docs/elite-pass/Huckaby before-pass5
+./build/HuckabyPatternEngine/HuckabyPatternEngine_EliteMeasure docs/elite-pass/Huckaby post-pass5
+python3 scripts/huckaby_elite_pass_plots.py
+```
+
 ## Pass #4 (stacked on Pass #3 / PR #235) — presets + regression guard
 
 PR #251 originally shipped broken voice changes (FIR ring priming, 4.5 ms attack, invalid rectified hat-roll FFT). Those are **reverted**; playback matches PR **#235** again. This pass keeps **four extra curated phonk/trap/underground factory MIDIs per core track** and adds **onset fidelity** tests (first 5 ms vs PR #235 goldens at mismatched rates).

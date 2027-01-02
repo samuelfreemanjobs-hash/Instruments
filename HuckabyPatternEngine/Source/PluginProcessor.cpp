@@ -213,7 +213,7 @@ void HuckabyAudioProcessor::prepareToPlay(double sampleRate, int)
     samplesPerStep = (hostSampleRate * 60.0) / (currentBpm * 4.0);
     sampleCounter = 0.0;
 
-    masterGainLinear.reset(hostSampleRate, 0.025);
+    masterGainLinear.reset(hostSampleRate, 0.085);
     masterGainLinear.setCurrentAndTargetValue(1.0f);
 
     for (auto& voice : voices)
@@ -681,6 +681,7 @@ void HuckabyAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
         const int chunk = juce::jmin(numSamples - processed, samplesToNext);
 
         renderVoices(buffer, processed, chunk);
+        applyMasterGain(processed, chunk);
 
         sampleCounter += static_cast<double>(chunk);
         processed += chunk;
@@ -691,8 +692,6 @@ void HuckabyAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, juce:
             onSequencerTick();
         }
     }
-
-    applyMasterGain(0, numSamples);
 }
 
 juce::AudioProcessorEditor* HuckabyAudioProcessor::createEditor()

@@ -3,7 +3,7 @@
   "sample_rate_hz": 48000.0,
   "block_size": 512,
   "bpm": 120.0,
-  "weakest_area_fixed": "trap/phonk factory MIDI depth (voice matches PR #235)",
+  "weakest_area_fixed": "master-gain automation zipper (smoother + per-tick gain apply)",
   "before": {
     "timing": {
       "host_phase_error_samples_max": 0.0,
@@ -14,14 +14,23 @@
     "audio": {
       "trigger_click_peak_dbfs": -15.890958786010742,
       "gain_zipper_hf_peak_dbfs": -30.271690368652344,
+      "gain_zipper_hf_peak_dbfs_host_44100": -33.478973388671875,
+      "gain_zipper_hf_peak_dbfs_host_48000": -30.271690368652344,
+      "gain_zipper_hf_peak_dbfs_host_96000": -43.393714904785156,
       "alias_peak_dbfs_relative": -20.063182830810547,
+      "alias_peak_dbfs_relative_host_44100": -16.696895599365234,
+      "alias_peak_dbfs_relative_host_48000": -20.063182830810547,
+      "alias_peak_dbfs_relative_host_96000": -120.0,
       "hat_roll_onset_alias_dbfs_relative": -10.34315013885498,
+      "hat_roll_onset_alias_dbfs_relative_host_44100": -10.632892608642578,
+      "hat_roll_onset_alias_dbfs_relative_host_48000": -10.34315013885498,
+      "hat_roll_onset_alias_dbfs_relative_host_96000": -120.0,
       "voice_steal_click_peak_dbfs": -37.13501739501953,
       "attack_peak_dbfs_at_1ms_host_44100": -67.49137115478516,
       "attack_peak_dbfs_at_1ms_host_48000": -0.717999219894409,
       "attack_peak_dbfs_at_1ms_host_96000": -0.717999219894409
     },
-    "cpu_microseconds_per_block_median": 5.0
+    "cpu_microseconds_per_block_median": 3.0
   },
   "after": {
     "timing": {
@@ -32,15 +41,24 @@
     },
     "audio": {
       "trigger_click_peak_dbfs": -15.890958786010742,
-      "gain_zipper_hf_peak_dbfs": -30.271690368652344,
+      "gain_zipper_hf_peak_dbfs": -32.93735122680664,
+      "gain_zipper_hf_peak_dbfs_host_44100": -35.994903564453125,
+      "gain_zipper_hf_peak_dbfs_host_48000": -32.93735122680664,
+      "gain_zipper_hf_peak_dbfs_host_96000": -47.603736877441406,
       "alias_peak_dbfs_relative": -20.063182830810547,
+      "alias_peak_dbfs_relative_host_44100": -16.696895599365234,
+      "alias_peak_dbfs_relative_host_48000": -20.063182830810547,
+      "alias_peak_dbfs_relative_host_96000": -120.0,
       "hat_roll_onset_alias_dbfs_relative": -10.34315013885498,
+      "hat_roll_onset_alias_dbfs_relative_host_44100": -10.632892608642578,
+      "hat_roll_onset_alias_dbfs_relative_host_48000": -10.34315013885498,
+      "hat_roll_onset_alias_dbfs_relative_host_96000": -120.0,
       "voice_steal_click_peak_dbfs": -37.13501739501953,
       "attack_peak_dbfs_at_1ms_host_44100": -67.49137115478516,
       "attack_peak_dbfs_at_1ms_host_48000": -0.717999219894409,
       "attack_peak_dbfs_at_1ms_host_96000": -0.717999219894409
     },
-    "cpu_microseconds_per_block_median": 5.0
+    "cpu_microseconds_per_block_median": 2.0
   },
   "evidence": "measured"
 }
