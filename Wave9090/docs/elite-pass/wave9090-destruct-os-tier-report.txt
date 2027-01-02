@@ -1,0 +1,8 @@
+# WAVE-9090 elite pass 9 — destructive OS tier automation (control-rate vs hysteresis on smoothed macros)
+automation_block_samples=64 tier_hysteresis=on analysis_window_ms=400-1800
+sr_hz=44100 maxJump_vs_sustain_dB_BEFORE=-4.463870 AFTER=-14.375748 JUMP_IMPROVE=9.911878 diff_IMPROVE=2.835010
+sr_hz=48000 maxJump_vs_sustain_dB_BEFORE=-4.459862 AFTER=-14.550720 JUMP_IMPROVE=10.090858 diff_IMPROVE=2.880730
+sr_hz=96000 maxJump_vs_sustain_dB_BEFORE=-8.269590 AFTER=-23.487900 JUMP_IMPROVE=15.218310 diff_IMPROVE=3.686520
+pass9_cpu_method=VoiceManager_16voice_3s_warmup20_iters51_median_paired_AB
+pass9_cpu_paired_delta_percent_44.1k=1.067630
+pass9_cpu_paired_delta_percent_96k=0.246125

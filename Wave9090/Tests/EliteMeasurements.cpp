@@ -19,6 +19,7 @@
 #include "DSP/ZdfMultimodePass5.h"
 #include "EliteFilterResRender.h"
 #include "EliteParamSmoothRender.h"
+#include "EliteDestructOsTierRender.h"
 
 #include <array>
 #include <chrono>
@@ -48,6 +49,8 @@ float midiToHz (int n)
 constexpr double kPass5EngineBaselineUsPerSample = 7.40824;
 /** Frozen pass 6 engine median (`Wave9090EliteMeasurements` on pass 6 branch). */
 constexpr double kPass6EngineBaselineUsPerSample = 7.314494;
+/** Frozen pass 7 engine median (pass 7 param-smooth report). */
+constexpr double kPass7EngineBaselineUsPerSample = 7.327238;
 constexpr int kCpuBenchWarmupRuns = 20;
 constexpr int kCpuBenchMeasureRuns = 51;
 
@@ -1306,6 +1309,108 @@ int main()
     if (pass7EngineDeltaVsPass6Pct > 4.0)
     {
         std::cerr << "Pass 7 CPU regression vs pass6=" << pass7EngineDeltaVsPass6Pct << "%\n";
+        return EXIT_FAILURE;
+    }
+
+    const std::array<double, 3> pass9Rates = { 44100.0, 48000.0, 96000.0 };
+    std::array<double, 3> tierJumpBefore {};
+    std::array<double, 3> tierJumpAfter {};
+    std::array<double, 3> tierDiffBefore {};
+    std::array<double, 3> tierDiffAfter {};
+    for (std::size_t ri = 0; ri < pass9Rates.size(); ++ri)
+    {
+        const double rsr = pass9Rates[ri];
+        const auto b =
+            wave9090::test::measureDestructOsTierAutomation<wave9090::test::Pass7ControlRateTierVoiceManager> (rsr);
+        const auto a = wave9090::test::measureDestructOsTierAutomation<wave9090::engine::VoiceManager> (rsr);
+        tierJumpBefore[ri] = b.maxJumpVsSustainRmsDb;
+        tierJumpAfter[ri] = a.maxJumpVsSustainRmsDb;
+        tierDiffBefore[ri] = b.diffRmsVsSignalRmsDb;
+        tierDiffAfter[ri] = a.diffRmsVsSignalRmsDb;
+    }
+
+    constexpr int kPass9DemoSamples = static_cast<int> (sr * 2.0);
+    auto tierDemoBefore =
+        wave9090::test::renderDestructOsTierDemo<wave9090::test::Pass7ControlRateTierVoiceManager> (sr, kPass9DemoSamples);
+    auto tierDemoAfter = wave9090::test::renderDestructOsTierDemo<wave9090::engine::VoiceManager> (sr, kPass9DemoSamples);
+    normalizePeak (tierDemoBefore, -0.5f);
+    normalizePeak (tierDemoAfter, -0.5f);
+    writeWavMono16 (repoEvidenceDir + "/audio/destruct-os-tier-before.wav", tierDemoBefore, static_cast<int> (sr));
+    writeWavMono16 (repoEvidenceDir + "/audio/destruct-os-tier-after.wav", tierDemoAfter, static_cast<int> (sr));
+
+    wave9090::test::Pass7ControlRateTierVoiceManager pass9CpuBefore44;
+    wave9090::engine::VoiceManager pass9CpuAfter44;
+    const double pass9CpuBefore44Us = medianUsPerSampleBench (pass9CpuBefore44, 44100.0, benchSamples);
+    const double pass9EngineMedian44 = medianUsPerSampleBench (pass9CpuAfter44, 44100.0, benchSamples);
+    wave9090::test::Pass7ControlRateTierVoiceManager pass9CpuBefore96;
+    wave9090::engine::VoiceManager pass9CpuAfter96;
+    const double pass9CpuBefore96Us = medianUsPerSampleBench (pass9CpuBefore96, 96000.0, benchSamples);
+    const double pass9EngineMedian96 = medianUsPerSampleBench (pass9CpuAfter96, 96000.0, benchSamples);
+    const double pass9PairedDelta44Pct = (pass9EngineMedian44 - pass9CpuBefore44Us) / pass9CpuBefore44Us * 100.0;
+    const double pass9PairedDelta96Pct = (pass9EngineMedian96 - pass9CpuBefore96Us) / pass9CpuBefore96Us * 100.0;
+
+    std::ofstream p9Audit (repoEvidenceDir + "/wave9090-pass9-audit.txt");
+    p9Audit << "# WAVE-9090 elite continuous-improvement audit (pass 9)\n\n";
+    p9Audit << "Weakest measurable area: destructive OS tier block automation zipper (drive/crush cross thresholds).\n";
+    p9Audit << "Fix: per-sample tier eval + ~1.1 ms output slew on tier transitions; control-rate tier frozen for A/B.\n";
+
+    std::ofstream p9Out (outDir + "/wave9090-destruct-os-tier-report.txt");
+    std::ofstream p9Repo (repoEvidenceDir + "/wave9090-destruct-os-tier-report.txt");
+    auto p9Line = [&] (const std::string& line)
+    {
+        p9Out << line;
+        p9Repo << line;
+        std::cout << line;
+    };
+    p9Line ("# WAVE-9090 elite pass 9 — destructive OS tier automation (control-rate vs per-sample+slew)\n");
+    p9Line ("automation_block_samples=64 tier_slew_ms=1.1 analysis_window_ms=400-1800\n");
+    for (std::size_t ri = 0; ri < pass9Rates.size(); ++ri)
+    {
+        const double jumpImprove = tierJumpBefore[ri] - tierJumpAfter[ri];
+        const double diffImprove = tierDiffBefore[ri] - tierDiffAfter[ri];
+        p9Line ("sr_hz=" + std::to_string (pass9Rates[ri]) + " maxJump_vs_sustain_dB_BEFORE="
+                + std::to_string (tierJumpBefore[ri]) + " AFTER=" + std::to_string (tierJumpAfter[ri]) + " JUMP_IMPROVE="
+                + std::to_string (jumpImprove) + " diff_IMPROVE=" + std::to_string (diffImprove) + '\n');
+    }
+    p9Line ("pass9_cpu_method=VoiceManager_16voice_3s_warmup20_iters51_median\n");
+    p9Line ("pass7_engine_baseline_us_per_sample_44.1k=" + std::to_string (kPass7EngineBaselineUsPerSample) + '\n');
+    p9Line ("pass9_engine_median_us_per_sample_44.1k=" + std::to_string (pass9EngineMedian44) + '\n');
+    p9Line ("pass9_engine_median_us_per_sample_96k=" + std::to_string (pass9EngineMedian96) + '\n');
+    p9Line ("pass9_cpu_paired_before_us_per_sample_44.1k=" + std::to_string (pass9CpuBefore44Us) + '\n');
+    p9Line ("pass9_cpu_paired_before_us_per_sample_96k=" + std::to_string (pass9CpuBefore96Us) + '\n');
+    p9Line ("pass9_cpu_paired_delta_percent_44.1k=" + std::to_string (pass9PairedDelta44Pct) + '\n');
+    p9Line ("pass9_cpu_paired_delta_percent_96k=" + std::to_string (pass9PairedDelta96Pct) + '\n');
+
+    const auto writePass9Json = [&] (std::ofstream& j)
+    {
+        j << "{\n  \"pass\": 9,\n  \"focus\": \"destructive_os_tier_crossfade\",\n";
+        j << "  \"rates_hz\": [44100, 48000, 96000],\n";
+        j << "  \"maxJump_vs_sustain_dB_before\": [" << tierJumpBefore[0] << ", " << tierJumpBefore[1] << ", "
+          << tierJumpBefore[2] << "],\n";
+        j << "  \"maxJump_vs_sustain_dB_after\": [" << tierJumpAfter[0] << ", " << tierJumpAfter[1] << ", "
+          << tierJumpAfter[2] << "],\n";
+        j << "  \"pass7_engine_baseline_us_per_sample\": " << kPass7EngineBaselineUsPerSample << ",\n";
+        j << "  \"pass9_engine_median_us_per_sample_44.1k\": " << pass9EngineMedian44 << ",\n";
+        j << "  \"pass9_engine_median_us_per_sample_96k\": " << pass9EngineMedian96 << ",\n";
+        j << "  \"pass9_cpu_paired_delta_percent_44.1k\": " << pass9PairedDelta44Pct << ",\n";
+        j << "  \"pass9_cpu_paired_delta_percent_96k\": " << pass9PairedDelta96Pct << "\n}\n";
+    };
+    std::ofstream pass9Json (outDir + "/wave9090-pass9-metrics.json");
+    std::ofstream pass9JsonRepo (repoEvidenceDir + "/wave9090-pass9-metrics.json");
+    writePass9Json (pass9Json);
+    writePass9Json (pass9JsonRepo);
+
+    bool pass9Gate = true;
+    for (std::size_t ri = 0; ri < pass9Rates.size(); ++ri)
+    {
+        if (tierJumpBefore[ri] - tierJumpAfter[ri] < 1.0)
+            pass9Gate = false;
+    }
+    if (pass9PairedDelta44Pct > 4.0 || pass9PairedDelta96Pct > 4.0)
+        pass9Gate = false;
+    if (! pass9Gate)
+    {
+        std::cerr << "Pass 9 destructive OS tier gate failed\n";
         return EXIT_FAILURE;
     }
 

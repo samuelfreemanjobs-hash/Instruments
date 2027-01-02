@@ -1,0 +1,12 @@
+# WAVE-9090 elite continuous-improvement audit (pass 9)
+
+| Area | Status after passes 1–8 | Pass 9 action |
+|------|-------------------------|---------------|
+| Oscillator aliasing | Strong | No change |
+| Filter / resonance | Pass 6 soft-limit; pass 7 sub smooth | No change |
+| Resonance slew alignment (#261) | Rejected | Not repeated |
+| **Destruct OS tier automation** | **Control-rate tier flags → block zipper on phonk drive/crush** | **Per-sample hysteresis on smoothed drive/crush** |
+| Voice steal | Moderate (poly mix masks steal) | Deferred |
+| CPU | Pass 7 ~7.33 µs/sample frozen baseline | Paired A/B ≤4% at 44.1 & 96 kHz |
+
+Weakest measurable area picked (pass 9 audit on branch): **destructive oversampling tier block automation** when drive/crush cross OS thresholds at 64-sample host blocks. Baseline max-jump vs sustain was about −4.5 dB (44.1/48 kHz) and −8.3 dB (96 kHz) on the phonk drive/crush square-wave harness.

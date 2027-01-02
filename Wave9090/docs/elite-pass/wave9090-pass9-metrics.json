@@ -1,0 +1,9 @@
+{
+  "pass": 9,
+  "focus": "destructive_os_tier_hysteresis",
+  "rates_hz": [44100, 48000, 96000],
+  "maxJump_vs_sustain_dB_before": [-4.46387, -4.45986, -8.26959],
+  "maxJump_vs_sustain_dB_after": [-14.3757, -14.5507, -23.4879],
+  "pass9_cpu_paired_delta_percent_44.1k": 1.07,
+  "pass9_cpu_paired_delta_percent_96k": 0.25
+}
