@@ -1,0 +1,9 @@
+# WAVE-9090 elite pass 9 CPU (paired A/B vs control-rate tier bench voice)
+method=VoiceManager_16voice_3s_warmup20_iters51_median
+warmup_runs=20 measure_runs=51
+pass9_cpu_paired_before_us_per_sample_44.1k=7.69906
+pass9_cpu_paired_after_us_per_sample_44.1k=7.78125
+pass9_cpu_paired_delta_percent_44.1k=1.06763
+pass9_cpu_paired_before_us_per_sample_96k=7.00173
+pass9_cpu_paired_after_us_per_sample_96k=7.01896
+pass9_cpu_paired_delta_percent_96k=0.246125

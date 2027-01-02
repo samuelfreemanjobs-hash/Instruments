@@ -4,6 +4,8 @@ Pass 1 (PR #172): **oscillator aliasing** (FFT mips). Pass 2 (stacked PR): **cli
 
 Pass 7 (stacked on pass 6): **sub level parameter smoothing** — 18 ms per-voice smoother so 64-sample host automation no longer steps the phonk 808 sine layer. Gates ≥1.4 dB `diffRMS/signal` and ≥3 dB max-jump vs sustain improvement on block sub sweeps, plus ≤4% CPU vs frozen pass 6 engine median.
 
+Pass 9 (stacked on pass 7 / PR #252): **destructive OS tier hysteresis** — phonk drive/crush automation across heavy/quad/oct oversampling tiers no longer flips OS paths on 64-sample block edges (uses smoothed drive/crush with separate enter/exit thresholds). Gates ≥1 dB max-jump vs sustain improvement @ 44.1 / 48 / 96 kHz on the drive/crush square-wave harness, plus paired A/B CPU delta ≤4% @ 44.1 & 96 kHz vs control-rate tier bench voice.
+
 Spectrum PNG plots the same harmonic-masked alias residual (not raw FFT).
 
 See also `wave9090-pluginval-investigation.txt` and `wave9090-filter-quality-report.txt`.
@@ -22,6 +24,8 @@ python3 Wave9090/Tests/plot_filter_resonance.py
 ctest --test-dir build -R Wave9090FilterResonance
 ctest --test-dir build -R Wave9090ParamSmooth
 python3 Wave9090/Tests/plot_param_smooth.py
+ctest --test-dir build -R Wave9090DestructOsTier
+python3 Wave9090/Tests/plot_destruct_os_tier.py
 ```
 
 ## Artifacts in this folder
@@ -62,6 +66,13 @@ python3 Wave9090/Tests/plot_param_smooth.py
 | `wave9090-param-smooth-waveform.png` | Phonk sub automation \|Δsample\| before vs after (plot script uses sub demo) |
 | `audio/phonk-sub-automation-before.wav` | Phonk 808 + block sub sweep (pass 6 macro), peak −0.5 dBFS |
 | `audio/phonk-sub-automation-after.wav` | Same with pass 7 sub smoother, peak −0.5 dBFS |
+| `wave9090-pass9-audit.txt` | Pass 9 weakest-area audit (destruct OS tier automation) |
+| `wave9090-destruct-os-tier-report.txt` | Pass 9 drive/crush tier block-edge metrics |
+| `wave9090-pass9-metrics.json` | Pass 9 before/after JSON (jump + paired CPU) |
+| `wave9090-pass9-cpu-bench.txt` | Pass 9 paired A/B CPU (control-rate tier vs production) |
+| `wave9090-destruct-os-tier-waveform.png` | Phonk drive/crush automation \|Δsample\| before vs after |
+| `audio/destruct-os-tier-before.wav` | Destruct preset + block drive/crush (control-rate tier), peak −0.5 dBFS |
+| `audio/destruct-os-tier-after.wav` | Same with pass 9 tier hysteresis, peak −0.5 dBFS |
 
 ## Ported from stale PR #157 (not merged)
 

@@ -59,3 +59,5 @@ Output gain + soft limiter
 **Parameter smoothing (elite pass 7):** Per-voice ~18 ms one-pole smoother on sub level (808 sine layer) in addition to cutoff/drive/crush/wt position.
 
 **Why:** Pass 6 audit left `subLevel` unsmoothed; 64-sample host block automation produced audible steps on phonk 808 sub sweeps (harness max-jump vs sustain improves >3 dB). Filter resonance remains on SVF coefficient slew (tanh drive vs raw `filterRes` deferred).
+
+**Destructive OS tier hysteresis (elite pass 9):** When phonk `drive` / `crush` cross the destructive oversampling tier thresholds, tier promotion/demotion uses separate enter/exit levels on the already-smoothed drive/crush values (6 ms macros) so 64-sample host automation does not flip 2×/4×/8× paths on block boundaries. `DestructOsTierTests` + `EliteMeasurements` compare against a control-rate tier bench voice.

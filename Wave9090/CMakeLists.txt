@@ -85,6 +85,16 @@ target_include_directories (Wave9090ParamSmoothTests PRIVATE Source ${CMAKE_CURR
 target_compile_features (Wave9090ParamSmoothTests PRIVATE cxx_std_20)
 add_test (NAME Wave9090ParamSmooth COMMAND Wave9090ParamSmoothTests)
 
+add_executable (Wave9090DestructOsTierTests
+    Tests/DSP/DestructOsTierTests.cpp
+    Source/Presets/FactoryPresets.cpp
+    Source/Presets/ActiveAgentSeeds.cpp
+    Source/DSP/WavetableBank.cpp
+)
+target_include_directories (Wave9090DestructOsTierTests PRIVATE Source ${CMAKE_CURRENT_SOURCE_DIR}/Tests)
+target_compile_features (Wave9090DestructOsTierTests PRIVATE cxx_std_20)
+add_test (NAME Wave9090DestructOsTier COMMAND Wave9090DestructOsTierTests)
+
 target_include_directories (Wave9090Tests PRIVATE Source)
 target_compile_features (Wave9090Tests PRIVATE cxx_std_20)
 

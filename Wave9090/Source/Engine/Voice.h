@@ -114,6 +114,7 @@ public:
         destructOs_.reset();
         destructOs2_.reset();
         destructOs3_.reset();
+        heavyDistort_ = quadDistort_ = octDistort_ = false;
         fadeInTotal_ = static_cast<int> (sampleRate_ * 0.0055);
         fadeInSamples_ = fadeInTotal_;
         ampEnv_.noteOn();
@@ -229,6 +230,11 @@ public:
             cachedDrive_ = driveSmoother_.process();
             cachedCrush_ = crushSmoother_.process();
 
+            if (destructive && controlCountdown_ == kControlInterval - 1)
+                updateDistortTierHysteresis (cachedDrive_, cachedCrush_);
+            else if (! destructive)
+                heavyDistort_ = quadDistort_ = octDistort_ = false;
+
             if (octDistort_)
             {
                 auto quadFn = [&] (float x) { return destructOs2_.process (x, [&] (float y) { return destructOs_.process (y, distortFn); }); };
@@ -286,6 +292,39 @@ public:
     }
 
 private:
+    void updateDistortTierHysteresis (float drive, float crush) noexcept
+    {
+        if (! octDistort_)
+        {
+            if (crush > 0.27f)
+                octDistort_ = true;
+        }
+        else if (crush < 0.21f)
+        {
+            octDistort_ = false;
+        }
+
+        if (! quadDistort_)
+        {
+            if (drive > 0.32f || crush > 0.21f)
+                quadDistort_ = true;
+        }
+        else if (drive < 0.24f && crush < 0.15f)
+        {
+            quadDistort_ = false;
+        }
+
+        if (! heavyDistort_)
+        {
+            if (drive > 0.15f || crush > 0.09f)
+                heavyDistort_ = true;
+        }
+        else if (drive < 0.09f && crush < 0.04f)
+        {
+            heavyDistort_ = false;
+        }
+    }
+
     void glideTowardTarget() noexcept
     {
         if (params_.glideMs <= 0.0f)
@@ -302,11 +341,8 @@ private:
     {
         cachedDrive_ = driveSmoother_.getCurrent();
         cachedCrush_ = crushSmoother_.getCurrent();
-        const bool destructiveCircuit = params_.filterDestructive;
-        heavyDistort_ = destructiveCircuit && (cachedDrive_ > 0.12f || cachedCrush_ > 0.06f);
-        quadDistort_ = destructiveCircuit && (cachedDrive_ > 0.28f || cachedCrush_ > 0.18f);
-        octDistort_ = destructiveCircuit && cachedCrush_ > 0.24f;
-
+        if (params_.filterDestructive)
+            updateDistortTierHysteresis (cachedDrive_, cachedCrush_);
         spreadCents_ = std::abs (params_.detuneCents) * 0.65f + params_.stereoWidth * 24.0f;
         unisonCount_ = spreadCents_ > 0.5f ? kUnisonVoices : 1;
         unisonGain_ = 1.0f / std::sqrt (static_cast<float> (unisonCount_));
