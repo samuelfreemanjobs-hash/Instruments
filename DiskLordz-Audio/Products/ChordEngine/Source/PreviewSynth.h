@@ -52,9 +52,17 @@ private:
     float releaseStepPerSample_ = 0.001f;
     float releaseRampSamples_ = 240.0f;
     static constexpr float kVoiceBaseGain = 0.15f;
+    static constexpr int kRetargetBusXfadeSamples = 1024;
+    static constexpr double kRetargetBusXfadeMs = 6.0;
+
     std::array<Voice, kMaxVoices> voices_{};
+    std::array<float, kRetargetBusXfadeSamples> busHistory_{};
+    int busHistoryWriteIndex_ = 0;
+    int retargetXfadeSamplesTotal_ = 0;
+    int retargetXfadeSamplesRemaining_ = 0;
 
     float renderVoiceSample(Voice& v) noexcept;
+    void beginRetargetBusCrossfade() noexcept;
     float timeConstantToCoeff(double ms) const noexcept;
     int allocateVoice(int midiNote);
     void releaseVoice(int midiNote);

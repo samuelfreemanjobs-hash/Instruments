@@ -79,6 +79,18 @@ void PreviewSynth::reset()
 {
     for (auto& v : voices_)
         v = {};
+    busHistory_.fill(0.0f);
+    busHistoryWriteIndex_ = 0;
+    retargetXfadeSamplesTotal_ = 0;
+    retargetXfadeSamplesRemaining_ = 0;
+}
+
+void PreviewSynth::beginRetargetBusCrossfade() noexcept
+{
+    const int len =
+        static_cast<int>(std::max(1.0, sampleRate_ * kRetargetBusXfadeMs * 0.001));
+    retargetXfadeSamplesTotal_ = std::min(len, kRetargetBusXfadeSamples);
+    retargetXfadeSamplesRemaining_ = retargetXfadeSamplesTotal_;
 }
 
 void PreviewSynth::noteOn(int midiNote, float velocity, bool allowLegatoReuse)
@@ -132,6 +144,7 @@ void PreviewSynth::retargetNotes(const int* midiNotes, int count, float velocity
         }
     }
 
+    bool voiceChange = false;
     for (auto& v : voices_)
     {
         if (!v.active)
@@ -140,10 +153,29 @@ void PreviewSynth::retargetNotes(const int* midiNotes, int count, float velocity
             continue;
         v.releasing = true;
         v.releaseRamp = 0.0f;
+        voiceChange = true;
     }
 
     if (midiNotes == nullptr || count <= 0)
         return;
+
+    for (int i = 0; i < count; ++i)
+    {
+        bool held = false;
+        for (const auto& v : voices_)
+        {
+            if (v.active && !v.releasing && v.note == midiNotes[i])
+            {
+                held = true;
+                break;
+            }
+        }
+        if (!held)
+            voiceChange = true;
+    }
+
+    if (voiceChange)
+        beginRetargetBusCrossfade();
 
     for (int i = 0; i < count; ++i)
         noteOn(midiNotes[i], vel);
@@ -280,8 +312,27 @@ void PreviewSynth::render(juce::AudioBuffer<float>& buffer)
 
         out = applyAuditionCeiling(out);
 
+        int delayedIndex =
+            busHistoryWriteIndex_ - retargetXfadeSamplesTotal_;
+        while (delayedIndex < 0)
+            delayedIndex += kRetargetBusXfadeSamples;
+        const float delayedBus = busHistory_[static_cast<size_t>(delayedIndex)];
+        float blended = out;
+        if (retargetXfadeSamplesRemaining_ > 0 && retargetXfadeSamplesTotal_ > 0)
+        {
+            const float t =
+                static_cast<float>(retargetXfadeSamplesTotal_ - retargetXfadeSamplesRemaining_)
+                / static_cast<float>(retargetXfadeSamplesTotal_);
+            blended = delayedBus * (1.0f - t) + out * t;
+            --retargetXfadeSamplesRemaining_;
+        }
+
+        busHistory_[static_cast<size_t>(busHistoryWriteIndex_)] = out;
+        busHistoryWriteIndex_ =
+            (busHistoryWriteIndex_ + 1) % kRetargetBusXfadeSamples;
+
         for (int ch = 0; ch < numChannels; ++ch)
-            buffer.setSample(ch, sample, out);
+            buffer.setSample(ch, sample, blended);
     }
 }
 

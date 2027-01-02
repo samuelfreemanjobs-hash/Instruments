@@ -60,6 +60,23 @@ if(DISKLOORDZ_AUDIO_BUILD_TESTS)
 
     add_test(NAME ChordEngine_MusicTheoryTests COMMAND ChordEngine_MusicTheoryTests)
     add_test(NAME ChordEngine_PreviewSynthMetrics COMMAND ChordEngine_PreviewSynthMetrics all)
+    add_executable(ChordEngine_PreviewSynthRetargetContractTests
+        Tests/PreviewSynthMetrics/PreviewSynthRetargetContractTests.cpp
+        Products/ChordEngine/Source/PreviewSynth.cpp
+    )
+    target_include_directories(ChordEngine_PreviewSynthRetargetContractTests PRIVATE
+        ${CMAKE_CURRENT_LIST_DIR}
+        ${CMAKE_CURRENT_LIST_DIR}/Products/ChordEngine/Source
+    )
+    target_link_libraries(ChordEngine_PreviewSynthRetargetContractTests PRIVATE
+        juce::juce_audio_basics
+    )
+    target_compile_definitions(ChordEngine_PreviewSynthRetargetContractTests PRIVATE
+        JUCE_WEB_BROWSER=0
+        JUCE_USE_CURL=0
+    )
+    add_test(NAME ChordEngine_PreviewSynthRetargetContractTests
+             COMMAND ChordEngine_PreviewSynthRetargetContractTests)
 
     add_executable(ChordEngine_HostMidiTests
         Tests/HostMidiTests/ChordEngineHostMidiTests.cpp

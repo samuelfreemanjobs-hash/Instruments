@@ -14,7 +14,6 @@
 
 namespace
 {
-constexpr double kSampleRate = 48000.0;
 constexpr int kBlockSize = 512;
 
 float measurePeakDbfs(const std::vector<float>& mono)
@@ -31,10 +30,11 @@ void renderNote(disklordz::chordengine::PreviewSynth& synth,
                 int midiNote,
                 float velocity,
                 double seconds,
+                double sampleRate,
                 std::vector<float>& out)
 {
     out.clear();
-    const int totalSamples = static_cast<int>(seconds * kSampleRate);
+    const int totalSamples = static_cast<int>(seconds * sampleRate);
     out.reserve(static_cast<size_t>(totalSamples));
 
     juce::AudioBuffer<float> block(2, kBlockSize);
@@ -58,6 +58,7 @@ void renderChord(disklordz::chordengine::PreviewSynth& synth,
                  int numNotes,
                  float velocity,
                  double seconds,
+                 double sampleRate,
                  std::vector<float>& out)
 {
     out.clear();
@@ -65,7 +66,7 @@ void renderChord(disklordz::chordengine::PreviewSynth& synth,
     for (int i = 0; i < numNotes; ++i)
         synth.noteOn(notes[i], velocity);
 
-    const int totalSamples = static_cast<int>(seconds * kSampleRate);
+    const int totalSamples = static_cast<int>(seconds * sampleRate);
     juce::AudioBuffer<float> block(2, kBlockSize);
     int written = 0;
     while (written < totalSamples)
@@ -207,12 +208,14 @@ float highPassClickEstimate(const std::vector<float>& mono, int start, int lengt
     return peak;
 }
 
-float measureNoteOnClickPeakDbfs(disklordz::chordengine::PreviewSynth& synth, int midiNote)
+float measureNoteOnClickPeakDbfs(disklordz::chordengine::PreviewSynth& synth,
+                                 int midiNote,
+                                 double sampleRate)
 {
     std::vector<float> mono;
-    renderNote(synth, midiNote, 0.9f, 0.05, mono);
+    renderNote(synth, midiNote, 0.9f, 0.05, sampleRate, mono);
     const int clickWindow =
-        std::min(static_cast<int>(mono.size()), static_cast<int>(0.003 * kSampleRate));
+        std::min(static_cast<int>(mono.size()), static_cast<int>(0.003 * sampleRate));
     float peak = highPassClickEstimate(mono, 0, clickWindow);
     if (peak <= 1.0e-12f)
         return -120.0f;
@@ -245,7 +248,8 @@ float measureOnsetTransientExcessDbfs(const std::vector<float>& mono, int onset,
 }
 
 /** Hard swap (pass #3 sequencer): note-off entire chord then attack next. */
-float measureChordStepSwitchClickHardSwap(disklordz::chordengine::PreviewSynth& synth)
+float measureChordStepSwitchClickHardSwap(disklordz::chordengine::PreviewSynth& synth,
+                                          double sampleRate)
 {
     constexpr int chordA[] = { 45, 48, 51, 57 };
     constexpr int chordB[] = { 45, 48, 53, 58 };
@@ -257,13 +261,13 @@ float measureChordStepSwitchClickHardSwap(disklordz::chordengine::PreviewSynth& 
     for (int n : chordA)
         synth.noteOn(n, velocity);
 
-    const int holdSamples = static_cast<int>(1.5 * kSampleRate);
+    const int holdSamples = static_cast<int>(1.5 * sampleRate);
     const int switchAt = holdSamples;
     juce::AudioBuffer<float> block(2, kBlockSize);
     int written = 0;
-    while (written < holdSamples + static_cast<int>(0.02 * kSampleRate))
+    while (written < holdSamples + static_cast<int>(0.02 * sampleRate))
     {
-        const int n = std::min(kBlockSize, holdSamples + static_cast<int>(0.02 * kSampleRate) - written);
+        const int n = std::min(kBlockSize, holdSamples + static_cast<int>(0.02 * sampleRate) - written);
         block.setSize(2, n, false, false, true);
 
         if (written <= switchAt && written + n > switchAt)
@@ -299,7 +303,7 @@ float measureChordStepSwitchClickHardSwap(disklordz::chordengine::PreviewSynth& 
         written += n;
     }
 
-    const int clickWindow = static_cast<int>(0.006 * kSampleRate);
+    const int clickWindow = static_cast<int>(0.006 * sampleRate);
     const float peak = highPassClickEstimate(mono, switchAt, clickWindow);
     if (peak <= 1.0e-12f)
         return -120.0f;
@@ -308,7 +312,8 @@ float measureChordStepSwitchClickHardSwap(disklordz::chordengine::PreviewSynth& 
 
 #if defined(CHORDENGINE_PREVIEW_RETARGET)
 /** Legato retarget (pass #4): sustain shared tones, release/add only diffs. */
-float measureChordStepSwitchClickLegato(disklordz::chordengine::PreviewSynth& synth)
+float measureChordStepSwitchClickLegato(disklordz::chordengine::PreviewSynth& synth,
+                                        double sampleRate)
 {
     constexpr int chordA[] = { 45, 48, 51, 57 };
     constexpr int chordB[] = { 45, 48, 53, 58 };
@@ -319,13 +324,13 @@ float measureChordStepSwitchClickLegato(disklordz::chordengine::PreviewSynth& sy
     for (int n : chordA)
         synth.noteOn(n, velocity);
 
-    const int switchAt = static_cast<int>(1.5 * kSampleRate);
+    const int switchAt = static_cast<int>(1.5 * sampleRate);
     juce::AudioBuffer<float> block(2, kBlockSize);
     int written = 0;
-    while (written < switchAt + static_cast<int>(0.02 * kSampleRate))
+    while (written < switchAt + static_cast<int>(0.02 * sampleRate))
     {
         const int n = std::min(kBlockSize,
-                               switchAt + static_cast<int>(0.02 * kSampleRate) - written);
+                               switchAt + static_cast<int>(0.02 * sampleRate) - written);
         block.setSize(2, n, false, false, true);
 
         if (written <= switchAt && written + n > switchAt)
@@ -358,7 +363,7 @@ float measureChordStepSwitchClickLegato(disklordz::chordengine::PreviewSynth& sy
         written += n;
     }
 
-    const int clickWindow = static_cast<int>(0.006 * kSampleRate);
+    const int clickWindow = static_cast<int>(0.006 * sampleRate);
     const float peak = highPassClickEstimate(mono, switchAt, clickWindow);
     if (peak <= 1.0e-12f)
         return -120.0f;
@@ -366,17 +371,17 @@ float measureChordStepSwitchClickLegato(disklordz::chordengine::PreviewSynth& sy
 }
 #endif
 
-double benchmarkCpuPercentFullChord()
+double benchmarkCpuPercentFullChord(double sampleRate)
 {
     disklordz::chordengine::PreviewSynth synth;
-    synth.prepare(kSampleRate);
+    synth.prepare(sampleRate);
 
     constexpr int chordNotes[] = { 52, 55, 58, 62, 65, 69, 72, 76 };
     for (int note : chordNotes)
         synth.noteOn(note, 0.85f);
 
     juce::AudioBuffer<float> block(2, kBlockSize);
-    constexpr int blocks = static_cast<int>((2.0 * kSampleRate) / kBlockSize);
+    const int blocks = static_cast<int>((2.0 * sampleRate) / kBlockSize);
 
     const auto t0 = std::chrono::steady_clock::now();
     for (int b = 0; b < blocks; ++b)
@@ -384,7 +389,7 @@ double benchmarkCpuPercentFullChord()
     const auto t1 = std::chrono::steady_clock::now();
 
     const double wallSec = std::chrono::duration<double>(t1 - t0).count();
-    const double audioSec = static_cast<double>(blocks * kBlockSize) / kSampleRate;
+    const double audioSec = static_cast<double>(blocks * kBlockSize) / sampleRate;
     return 100.0 * (wallSec / audioSec);
 }
 
@@ -406,34 +411,34 @@ struct Metrics
     double cpu_percent_8_voice = 0.0;
 };
 
-Metrics captureAll()
+Metrics captureAll(double sampleRate)
 {
     Metrics m;
     disklordz::chordengine::PreviewSynth synth;
-    synth.prepare(kSampleRate);
+    synth.prepare(sampleRate);
     std::vector<float> mono;
 
-    renderNote(synth, 84, 0.9f, 1.5, mono);
-    m.hf_energy_ratio_db_midi84 = measureHfExcessDb(mono, kSampleRate);
+    renderNote(synth, 84, 0.9f, 1.5, sampleRate, mono);
+    m.hf_energy_ratio_db_midi84 = measureHfExcessDb(mono, sampleRate);
     m.alias_peak_dbfs_midi84 =
-        measureAliasPeakDbfs(mono, kSampleRate, juce::MidiMessage::getMidiNoteInHertz(84));
+        measureAliasPeakDbfs(mono, sampleRate, juce::MidiMessage::getMidiNoteInHertz(84));
 
     synth.reset();
-    renderNote(synth, 72, 0.9f, 1.5, mono);
+    renderNote(synth, 72, 0.9f, 1.5, sampleRate, mono);
     m.alias_peak_dbfs_midi72 =
-        measureAliasPeakDbfs(mono, kSampleRate, juce::MidiMessage::getMidiNoteInHertz(72));
+        measureAliasPeakDbfs(mono, sampleRate, juce::MidiMessage::getMidiNoteInHertz(72));
 
     synth.reset();
-    m.note_on_click_dbfs_midi60 = measureNoteOnClickPeakDbfs(synth, 60);
+    m.note_on_click_dbfs_midi60 = measureNoteOnClickPeakDbfs(synth, 60, sampleRate);
     synth.reset();
     mono.clear();
-    renderNote(synth, 60, 0.9f, 0.08, mono);
+    renderNote(synth, 60, 0.9f, 0.08, sampleRate, mono);
     m.note_on_transient_excess_dbfs_midi60 =
-        measureOnsetTransientExcessDbfs(mono, 0, static_cast<int>(0.004 * kSampleRate));
+        measureOnsetTransientExcessDbfs(mono, 0, static_cast<int>(0.004 * sampleRate));
 
     synth.reset();
     mono.clear();
-    renderNote(synth, 60, 0.9f, 0.5, mono);
+    renderNote(synth, 60, 0.9f, 0.5, sampleRate, mono);
     const size_t mid = mono.size() / 2;
     synth.noteOff(60);
     juce::AudioBuffer<float> block(2, kBlockSize);
@@ -443,13 +448,13 @@ Metrics captureAll()
         for (int s = 0; s < kBlockSize; ++s)
             mono.push_back(block.getSample(0, s));
     }
-    const int offWindow = static_cast<int>(0.008 * kSampleRate);
+    const int offWindow = static_cast<int>(0.008 * sampleRate);
     const float offClick = highPassClickEstimate(mono, static_cast<int>(mid), offWindow);
     m.note_off_click_dbfs_midi60 =
         offClick > 1.0e-12f
             ? 20.0f * static_cast<float>(std::log10(static_cast<double>(offClick)))
             : -120.0f;
-    const int preWindow = static_cast<int>(0.008 * kSampleRate);
+    const int preWindow = static_cast<int>(0.008 * sampleRate);
     const float stepBefore =
         measureMaxStepDbfs(mono, static_cast<int>(mid) - preWindow, preWindow);
     const float stepAfter =
@@ -463,34 +468,35 @@ Metrics captureAll()
     constexpr double kPeakRenderSec = 0.8;
     synth.reset();
     constexpr int single[] = { 60 };
-    renderChord(synth, single, 1, 0.9f, kPeakRenderSec, mono);
+    renderChord(synth, single, 1, 0.9f, kPeakRenderSec, sampleRate, mono);
     m.output_peak_dbfs_1voice = measurePeakDbfs(mono);
 
     synth.reset();
     constexpr int chord[] = { 48, 52, 55, 60 };
-    renderChord(synth, chord, 4, 0.9f, kPeakRenderSec, mono);
+    renderChord(synth, chord, 4, 0.9f, kPeakRenderSec, sampleRate, mono);
     m.output_peak_dbfs_chord = measurePeakDbfs(mono);
 
     synth.reset();
     constexpr int denseChord[] = { 52, 55, 58, 62, 65, 69, 72, 76 };
-    renderChord(synth, denseChord, 8, 0.9f, kPeakRenderSec, mono);
+    renderChord(synth, denseChord, 8, 0.9f, kPeakRenderSec, sampleRate, mono);
     m.output_peak_dbfs_8voice = measurePeakDbfs(mono);
 
     synth.reset();
     constexpr int trapChord[] = { 45, 48, 51, 57 };
-    renderChord(synth, trapChord, 4, 0.9f, 6.0, mono);
-    m.hf_energy_ratio_db_trap_chord = measureHfExcessDb(mono, kSampleRate);
+    renderChord(synth, trapChord, 4, 0.9f, 6.0, sampleRate, mono);
+    m.hf_energy_ratio_db_trap_chord = measureHfExcessDb(mono, sampleRate);
 
     synth.reset();
-    m.chord_step_switch_click_dbfs_hard = measureChordStepSwitchClickHardSwap(synth);
+    m.chord_step_switch_click_dbfs_hard = measureChordStepSwitchClickHardSwap(synth, sampleRate);
     synth.reset();
 #if defined(CHORDENGINE_PREVIEW_RETARGET)
-    m.chord_step_switch_click_dbfs = measureChordStepSwitchClickLegato(synth);
+    m.chord_step_switch_click_dbfs = measureChordStepSwitchClickLegato(synth, sampleRate);
 #else
     m.chord_step_switch_click_dbfs = m.chord_step_switch_click_dbfs_hard;
 #endif // CHORDENGINE_PREVIEW_RETARGET
 
-    m.cpu_percent_8_voice = benchmarkCpuPercentFullChord();
+    if (std::abs(sampleRate - 48000.0) < 1.0)
+        m.cpu_percent_8_voice = benchmarkCpuPercentFullChord(sampleRate);
     return m;
 }
 
@@ -529,92 +535,67 @@ void attenuateToCeilingOnly(std::vector<float>& mono, float ceilingDbfs)
     }
 }
 
-void exportRawPeakWavs()
+void exportRawPeakWavs(double sampleRate)
 {
     disklordz::chordengine::PreviewSynth synth;
-    synth.prepare(kSampleRate);
+    synth.prepare(sampleRate);
     std::vector<float> mono;
     constexpr double seconds = 0.8;
     constexpr float velocity = 0.9f;
 
     constexpr int single[] = { 60 };
-    renderChord(synth, single, 1, velocity, seconds, mono);
+    renderChord(synth, single, 1, velocity, seconds, sampleRate, mono);
     writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("raw_1voice.wav"), mono,
-                 kSampleRate);
+                 sampleRate);
 
     synth.reset();
     constexpr int chord4[] = { 48, 52, 55, 60 };
-    renderChord(synth, chord4, 4, velocity, seconds, mono);
+    renderChord(synth, chord4, 4, velocity, seconds, sampleRate, mono);
     writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("raw_4voice.wav"), mono,
-                 kSampleRate);
+                 sampleRate);
 
     synth.reset();
     constexpr int chord8[] = { 52, 55, 58, 62, 65, 69, 72, 76 };
-    renderChord(synth, chord8, 8, velocity, seconds, mono);
+    renderChord(synth, chord8, 8, velocity, seconds, sampleRate, mono);
     writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("raw_8voice.wav"), mono,
-                 kSampleRate);
+                 sampleRate);
 }
 
-void exportDemoWavs()
+void exportDemoWavs(double sampleRate)
 {
     disklordz::chordengine::PreviewSynth synth;
-    synth.prepare(kSampleRate);
+    synth.prepare(sampleRate);
     std::vector<float> mono;
 
-    renderNote(synth, 84, 0.9f, 3.0, mono);
+    renderNote(synth, 84, 0.9f, 3.0, sampleRate, mono);
     attenuateToCeilingOnly(mono, -0.5f);
     writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("demo_single_c6.wav"), mono,
-                 kSampleRate);
+                 sampleRate);
 
     synth.reset();
-    renderNote(synth, 60, 0.9f, 3.0, mono);
+    renderNote(synth, 60, 0.9f, 3.0, sampleRate, mono);
     attenuateToCeilingOnly(mono, -0.5f);
     writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("demo_single_a3.wav"), mono,
-                 kSampleRate);
+                 sampleRate);
 
     synth.reset();
     constexpr int trapChord[] = { 45, 48, 51, 57 };
-    renderChord(synth, trapChord, 4, 0.9f, 6.0, mono);
+    renderChord(synth, trapChord, 4, 0.9f, 6.0, sampleRate, mono);
     attenuateToCeilingOnly(mono, -0.5f);
     writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("demo_trap_chord.wav"), mono,
-                 kSampleRate);
+                 sampleRate);
 
     synth.reset();
     constexpr int denseChord[] = { 52, 55, 58, 62, 65, 69, 72, 76 };
-    renderChord(synth, denseChord, 8, 0.9f, 4.0, mono);
+    renderChord(synth, denseChord, 8, 0.9f, 4.0, sampleRate, mono);
     attenuateToCeilingOnly(mono, -0.5f);
     writeMonoWav(juce::File::getCurrentWorkingDirectory().getChildFile("demo_dense_8voice.wav"),
-                 mono, kSampleRate);
+                 mono, sampleRate);
 }
 
-int main(int argc, char** argv)
+void printMetrics(const Metrics& m, double sampleRate)
 {
-    if (argc < 2)
-    {
-        std::fprintf(stderr, "Usage: %s all|export-wavs|export-raw\n", argv[0]);
-        return 1;
-    }
-
-    if (std::strcmp(argv[1], "export-raw") == 0)
-    {
-        exportRawPeakWavs();
-        std::printf("wrote raw_1voice.wav raw_4voice.wav raw_8voice.wav\n");
-        return 0;
-    }
-
-    if (std::strcmp(argv[1], "export-wavs") == 0)
-    {
-        exportDemoWavs();
-        std::printf("wrote demo_single_c6.wav demo_single_a3.wav demo_trap_chord.wav demo_dense_8voice.wav\n");
-        return 0;
-    }
-
-    if (std::strcmp(argv[1], "all") != 0)
-        return 1;
-
-    const Metrics m = captureAll();
-
-    std::printf("sample_rate=%.0f buffer=%d\n", kSampleRate, kBlockSize);
+    std::printf("sample_rate=%.0f buffer=%d\n", sampleRate, kBlockSize);
     std::printf("alias_peak_dbfs_midi84=%.3f\n", m.alias_peak_dbfs_midi84);
     std::printf("alias_peak_dbfs_midi72=%.3f\n", m.alias_peak_dbfs_midi72);
     std::printf("note_on_click_dbfs_midi60=%.3f\n", m.note_on_click_dbfs_midi60);
@@ -630,5 +611,57 @@ int main(int argc, char** argv)
     std::printf("chord_step_switch_click_dbfs=%.3f\n", m.chord_step_switch_click_dbfs);
     std::printf("chord_step_switch_click_dbfs_hard=%.3f\n", m.chord_step_switch_click_dbfs_hard);
     std::printf("cpu_percent_8_voice=%.4f\n", m.cpu_percent_8_voice);
+}
+
+int main(int argc, char** argv)
+{
+    if (argc < 2)
+    {
+        std::fprintf(stderr,
+                     "Usage: %s all [sr]|all-multi-sr|export-wavs [sr]|export-raw [sr]\n",
+                     argv[0]);
+        return 1;
+    }
+
+    const auto parseSr = [&](int idx) -> double {
+        if (argc > idx)
+            return std::atof(argv[idx]);
+        return 48000.0;
+    };
+
+    if (std::strcmp(argv[1], "export-raw") == 0)
+    {
+        const double sr = parseSr(2);
+        exportRawPeakWavs(sr);
+        std::printf("wrote raw_1voice.wav raw_4voice.wav raw_8voice.wav @ %.0f Hz\n", sr);
+        return 0;
+    }
+
+    if (std::strcmp(argv[1], "export-wavs") == 0)
+    {
+        const double sr = parseSr(2);
+        exportDemoWavs(sr);
+        std::printf(
+            "wrote demo_single_c6.wav demo_single_a3.wav demo_trap_chord.wav demo_dense_8voice.wav @ %.0f Hz\n",
+            sr);
+        return 0;
+    }
+
+    if (std::strcmp(argv[1], "all-multi-sr") == 0)
+    {
+        constexpr double rates[] = { 44100.0, 48000.0, 96000.0 };
+        for (double sr : rates)
+        {
+            std::printf("--- sample_rate_block ---\n");
+            printMetrics(captureAll(sr), sr);
+        }
+        return 0;
+    }
+
+    if (std::strcmp(argv[1], "all") != 0)
+        return 1;
+
+    const double sr = parseSr(2);
+    printMetrics(captureAll(sr), sr);
     return 0;
 }
