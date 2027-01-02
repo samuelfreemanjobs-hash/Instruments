@@ -13,8 +13,10 @@ namespace
 
 void printUsage()
 {
-    std::cerr << "Usage: Wave909OfflineRender <output.wav> [program] [midiNote] [velocity] [seconds] [sampleRate]\n"
-              << "  Defaults: program=0 note=60 velocity=100 seconds=2.0 sampleRate=44100\n";
+    std::cerr << "Usage: Wave909OfflineRender <output.wav> [program] [midiNote] [velocity] [seconds] [sampleRate] [mode]\n"
+              << "  Defaults: program=0 note=60 velocity=100 seconds=2.0 sampleRate=44100\n"
+              << "  mode poly17: 17 simultaneous note-ons at C1..(C1+16)\n"
+              << "  mode poly17hold: 16-voice chord ~85ms then 17th note (sustained steal probe)\n";
 }
 
 } // namespace
@@ -35,6 +37,9 @@ int main (int argc, char** argv)
     const int velocity = argc > 4 ? std::atoi (argv[4]) : 100;
     const double seconds = argc > 5 ? std::atof (argv[5]) : 2.0;
     const double sampleRate = argc > 6 ? std::atof (argv[6]) : 44100.0;
+    const juce::String mode = argc > 7 ? juce::String (argv[7]).trim() : juce::String();
+    const bool polyStealMode = mode == "poly17";
+    const bool polyHoldStealMode = mode == "poly17hold";
 
     if (seconds <= 0.0 || sampleRate <= 0.0)
     {
@@ -70,7 +75,30 @@ int main (int argc, char** argv)
         midi.clear();
 
         if (offset == 0)
-            midi.addEvent (juce::MidiMessage::noteOn (1, midiNote, static_cast<juce::uint8> (velocity)), 0);
+        {
+            if (polyStealMode)
+            {
+                for (int i = 0; i < 17; ++i)
+                    midi.addEvent (juce::MidiMessage::noteOn (1, 36 + i, static_cast<juce::uint8> (velocity)), 0);
+            }
+            else if (polyHoldStealMode)
+            {
+                for (int i = 0; i < 16; ++i)
+                    midi.addEvent (juce::MidiMessage::noteOn (1, 36 + i, static_cast<juce::uint8> (velocity)), 0);
+            }
+            else
+            {
+                midi.addEvent (juce::MidiMessage::noteOn (1, midiNote, static_cast<juce::uint8> (velocity)), 0);
+            }
+        }
+
+        if (polyHoldStealMode)
+        {
+            const int stealSample = static_cast<int> (0.085 * sampleRate);
+            if (offset <= stealSample && stealSample < offset + numThisBlock)
+                midi.addEvent (juce::MidiMessage::noteOn (1, 52, static_cast<juce::uint8> (velocity)),
+                               stealSample - offset);
+        }
         if (offset <= noteOffSample && noteOffSample < offset + numThisBlock)
             midi.addEvent (juce::MidiMessage::noteOff (1, midiNote), noteOffSample - offset);
 

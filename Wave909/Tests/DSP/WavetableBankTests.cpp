@@ -93,8 +93,41 @@ int main()
         return EXIT_FAILURE;
     }
 
+    // Voice steal: hold 16 voices, then trigger the 17th; measure onset discontinuity only.
+    voices.reset();
+    voices.setParams (p);
+    std::vector<float> holdL (4096, 0.0f);
+    std::vector<float> holdR (4096, 0.0f);
+    for (int i = 0; i < 16; ++i)
+        voices.noteOn (36 + i, 1.0f);
+    voices.render (holdL.data(), holdR.data(), static_cast<int> (holdL.size()));
+
+    const float prevMono = 0.5f * (holdL.back() + holdR.back());
+
+    std::vector<float> stealL (256, 0.0f);
+    std::vector<float> stealR (256, 0.0f);
+    voices.noteOn (52, 1.0f);
+    voices.render (stealL.data(), stealR.data(), static_cast<int> (stealL.size()));
+
+    float maxDiff = 0.0f;
+    float prev = prevMono;
+    for (std::size_t i = 0; i < stealL.size(); ++i)
+    {
+        const float mono = 0.5f * (stealL[i] + stealR[i]);
+        maxDiff = std::max (maxDiff, std::abs (mono - prev));
+        prev = mono;
+    }
+
+    const float clickDb = maxDiff > 1.0e-9f ? 20.0f * std::log10 (maxDiff) : -120.0f;
+    if (! std::isfinite (clickDb) || clickDb > 14.0f)
+    {
+        std::cerr << "voice steal click too hot: " << clickDb << " dBFS\n";
+        return EXIT_FAILURE;
+    }
+
     std::cout << "Wave909Tests OK peak0=" << peak0 << " peak63=" << peak63
-              << " renderPeak=" << renderPeak << " lpPeak=" << lpPeak << '\n';
+              << " renderPeak=" << renderPeak << " lpPeak=" << lpPeak
+              << " stealClickDb=" << clickDb << '\n';
 #endif
     return EXIT_SUCCESS;
 }
