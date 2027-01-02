@@ -1,6 +1,8 @@
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
 
+#include <algorithm>
+
 namespace
 {
 int choiceParamIndex(const juce::AudioProcessorValueTreeState& apvts, const char* paramId)
@@ -27,11 +29,13 @@ ChordEngineAudioProcessor::ChordEngineAudioProcessor()
     : juce::AudioProcessor(BusesProperties().withOutput("Output", juce::AudioChannelSet::stereo(), true))
     , apvts_(*this, nullptr, "ChordEngine", createParameterLayout())
 {
+    sendHostMidiPrev_ = apvts_.getRawParameterValue(kSendHostMidi)->load() > 0.5f;
 }
 
 ChordEngineAudioProcessor::~ChordEngineAudioProcessor()
 {
     juce::MidiBuffer dummy;
+    flushHostMidiNotes(0, dummy);
     stopHeldNotes(0, dummy);
     previewSynth_.allNotesOff();
 }
@@ -84,6 +88,7 @@ void ChordEngineAudioProcessor::prepareToPlay(double sampleRate, int)
 void ChordEngineAudioProcessor::releaseResources()
 {
     juce::MidiBuffer dummy;
+    flushHostMidiNotes(0, dummy);
     stopHeldNotes(0, dummy);
     previewSynth_.allNotesOff();
 }
@@ -126,36 +131,80 @@ std::vector<int> ChordEngineAudioProcessor::notesForStep(int stepIndex) const
         rootPc, scale, slot.degree1Based, slot.quality, inversion, spread, 52);
 }
 
+void ChordEngineAudioProcessor::flushHostMidiNotes(int sampleOffset, juce::MidiBuffer& midi)
+{
+    for (int note : hostMidiHeldNotes_)
+        midi.addEvent(juce::MidiMessage::noteOff(1, note), sampleOffset);
+    hostMidiHeldNotes_.clear();
+}
+
+void ChordEngineAudioProcessor::retargetHostMidi(const std::vector<int>& notes,
+                                                 int sampleOffset,
+                                                 juce::MidiBuffer& midi,
+                                                 float velocity)
+{
+    for (auto it = hostMidiHeldNotes_.begin(); it != hostMidiHeldNotes_.end();)
+    {
+        if (std::find(notes.begin(), notes.end(), *it) == notes.end())
+        {
+            midi.addEvent(juce::MidiMessage::noteOff(1, *it), sampleOffset);
+            it = hostMidiHeldNotes_.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
+
+    for (int note : notes)
+    {
+        if (std::find(hostMidiHeldNotes_.begin(), hostMidiHeldNotes_.end(), note)
+            == hostMidiHeldNotes_.end())
+        {
+            midi.addEvent(juce::MidiMessage::noteOn(1, note, velocity), sampleOffset);
+            hostMidiHeldNotes_.push_back(note);
+        }
+    }
+}
+
+void ChordEngineAudioProcessor::syncHostMidiFromSendToggle(bool sendHostMidi,
+                                                            int sampleOffset,
+                                                            juce::MidiBuffer& midi)
+{
+    if (!sendHostMidi && sendHostMidiPrev_)
+        flushHostMidiNotes(sampleOffset, midi);
+    else if (sendHostMidi && !sendHostMidiPrev_ && !heldNotes_.empty())
+        retargetHostMidi(heldNotes_, sampleOffset, midi, 0.9f);
+
+    sendHostMidiPrev_ = sendHostMidi;
+}
+
 void ChordEngineAudioProcessor::stopHeldNotes(int sampleOffset, juce::MidiBuffer& midi)
 {
+    juce::ignoreUnused(midi);
     for (int note : heldNotes_)
-    {
         previewSynth_.noteOff(note);
-        if (apvts_.getRawParameterValue(kSendHostMidi)->load() > 0.5f)
-            midi.addEvent(juce::MidiMessage::noteOff(1, note), sampleOffset);
-    }
     heldNotes_.clear();
     activeStep_ = -1;
 }
 
 void ChordEngineAudioProcessor::startChord(int stepIndex, int sampleOffset, juce::MidiBuffer& midi)
 {
-    stopHeldNotes(sampleOffset, midi);
-
     const auto notes = notesForStep(stepIndex);
     if (notes.empty())
-        return;
-
-    activeStep_ = stepIndex;
-    constexpr float velocity = 0.9f;
-
-    for (int note : notes)
     {
-        previewSynth_.noteOn(note, velocity);
-        if (apvts_.getRawParameterValue(kSendHostMidi)->load() > 0.5f)
-            midi.addEvent(juce::MidiMessage::noteOn(1, note, velocity), sampleOffset);
-        heldNotes_.push_back(note);
+        flushHostMidiNotes(sampleOffset, midi);
+        stopHeldNotes(sampleOffset, midi);
+        return;
     }
+
+    constexpr float velocity = 0.9f;
+    if (apvts_.getRawParameterValue(kSendHostMidi)->load() > 0.5f)
+        retargetHostMidi(notes, sampleOffset, midi, velocity);
+
+    previewSynth_.retargetNotes(notes.data(), static_cast<int>(notes.size()), velocity);
+    heldNotes_ = notes;
+    activeStep_ = stepIndex;
 }
 
 void ChordEngineAudioProcessor::advanceSequencer(double ppqPosition,
@@ -186,11 +235,15 @@ void ChordEngineAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
         const auto msg = metadata.getMessage();
         if (msg.isAllNotesOff() || msg.isAllSoundOff())
         {
+            flushHostMidiNotes(0, midi);
             stopHeldNotes(0, midi);
             previewSynth_.allNotesOff();
         }
     }
     midi.clear();
+
+    const bool sendHostMidi = apvts_.getRawParameterValue(kSendHostMidi)->load() > 0.5f;
+    syncHostMidiFromSendToggle(sendHostMidi, 0, midi);
 
     double bpm = kDefaultBpm;
     double ppqPosition = 0.0;
@@ -223,6 +276,7 @@ void ChordEngineAudioProcessor::processBlock(juce::AudioBuffer<float>& buffer, j
     }
     else if (lastTriggeredStep_ != -1)
     {
+        flushHostMidiNotes(0, midi);
         stopHeldNotes(0, midi);
         lastTriggeredStep_ = -1;
     }

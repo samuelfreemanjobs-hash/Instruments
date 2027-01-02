@@ -1,0 +1,75 @@
+{
+  "plugin": "CHORD ENGINE",
+  "pass": "elite-continuous-improvement-4",
+  "date_utc": "2026-12-21",
+  "base_branch": "cursor/chord-engine-elite-pass3-tone-5f9b",
+  "stack_parent_pr": 216,
+  "conditions": {
+    "sample_rate_hz": 48000,
+    "buffer_samples": 512,
+    "harness": "ChordEngine_PreviewSynthMetrics all",
+    "chord_switch": "voice-leading A={45,48,51,57} B={45,48,53,58}; hard path uses forced retrigger; 6 ms HP window",
+    "legato": "retargetNotes + processor startChord diff (pass #4)"
+  },
+  "weakest_area": {
+    "subsystem": "Click-free chord switching / progression audition",
+    "diagnosis": "[measured] Full stop+retrigger on every sequencer step; pass #3 also regressed single note-off click",
+    "fix": "Legato retargetNotes: sustain common tones; release/attack only diffs; matching host MIDI diffs"
+  },
+  "before_parent_branch": {
+    "alias_peak_dbfs_midi84": -74.547,
+    "alias_peak_dbfs_midi72": -69.211,
+    "note_on_click_dbfs_midi60": -42.037,
+    "note_off_click_dbfs_midi60": -21.985,
+    "note_on_transient_excess_dbfs_midi60": -120.0,
+    "note_off_transient_excess_dbfs_midi60": -120.0,
+    "output_peak_dbfs_1voice": -21.559,
+    "output_peak_dbfs_chord": -12.014,
+    "output_peak_dbfs_8voice": -10.026,
+    "hf_energy_ratio_db_trap_chord": -15.526,
+    "hf_energy_ratio_db_midi84": -6.835,
+    "chord_step_switch_click_dbfs": -13.068,
+    "chord_step_switch_click_dbfs_hard": -13.068,
+    "cpu_percent_8_voice": 0.7095
+  },
+  "after_this_pr": {
+    "alias_peak_dbfs_midi84": -74.547,
+    "alias_peak_dbfs_midi72": -69.211,
+    "note_on_click_dbfs_midi60": -42.037,
+    "note_off_click_dbfs_midi60": -21.985,
+    "note_on_transient_excess_dbfs_midi60": -120.0,
+    "note_off_transient_excess_dbfs_midi60": -120.0,
+    "output_peak_dbfs_1voice": -21.559,
+    "output_peak_dbfs_chord": -12.014,
+    "output_peak_dbfs_8voice": -10.026,
+    "hf_energy_ratio_db_trap_chord": -15.526,
+    "hf_energy_ratio_db_midi84": -6.835,
+    "chord_step_switch_click_dbfs": -15.126,
+    "chord_step_switch_click_dbfs_hard": -13.068,
+    "cpu_percent_8_voice": 0.7015
+  },
+  "delta": {
+    "alias_peak_dbfs_midi72": 0.0,
+    "alias_peak_dbfs_midi84": 0.0,
+    "chord_step_switch_click_dbfs": -2.058,
+    "chord_step_switch_click_dbfs_hard": 0.0,
+    "cpu_percent_8_voice": -0.008,
+    "hf_energy_ratio_db_midi84": 0.0,
+    "hf_energy_ratio_db_trap_chord": 0.0,
+    "note_off_click_dbfs_midi60": 0.0,
+    "note_off_transient_excess_dbfs_midi60": 0.0,
+    "note_on_click_dbfs_midi60": 0.0,
+    "note_on_transient_excess_dbfs_midi60": 0.0,
+    "output_peak_dbfs_1voice": 0.0,
+    "output_peak_dbfs_8voice": 0.0,
+    "output_peak_dbfs_chord": 0.0
+  },
+  "claims": {
+    "progression_switch": "[measured] Quieter HP click on legato step vs hard swap (chord_step_switch_click_dbfs)",
+    "hard_swap_regression": "[measured] chord_step_switch_click_dbfs_hard unchanged vs parent hard path",
+    "tone_pass3": "[measured] HF/alias metrics tracked; not primary target this pass",
+    "cpu": "[measured] 8-voice CPU benchmark in harness",
+    "daw": "[not tested] Offline harness + ctest + pluginval strictness 5 Linux",
+    "preset_bank": "[unchanged] Six starter progressions; voicing/sequencer behavior only"
+  }
+}
