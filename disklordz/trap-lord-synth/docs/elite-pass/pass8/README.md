@@ -12,7 +12,7 @@ Stacked on PR `#250` / branch `cursor/trap-lord-elite-pass-6-1654`. Offline head
 
 | Change | Effect |
 |--------|--------|
-| **Fundamental Hz guard** (`step × sampleRate ≥ 360 Hz`) instead of `step > 0.032` | Restores polyBLEP + OS at 48 / 96 kHz for the same MIDI stimulus |
+| **Fundamental Hz guards** (legacy `0.031/0.032/0.034` step @ 44.1 kHz → Hz) instead of raw `step` compares | Restores polyBLEP + OS at 48 / 96 kHz without retuning mid-register factory morphs |
 | **Engine 7:** 2× half-rate + 8–12× sub-step morph integration on alias-heavy notes | Cleaner square/saw morph at **MIDI 90** probe |
 | **Engine 7 drive:** 2× tanh when `drive ≥ 2.05` on high wavetable notes | Less HF fold from pre-crush saturation |
 | **Lead engines:** skip inharmonic `1.3×` voice drift when band-limiting is active | Residual metric reflects aliasing, not intentional detune sidebands |

@@ -1,6 +1,6 @@
 {
   "tag": "after",
-  "cpu_ms_per_block_16voice": 3.37299,
+  "cpu_ms_per_block_16voice": 3.3419,
   "cpu_note": "Wall-clock mean ms for 4000\u00d7512-sample RT processBlock calls @ 44.1 kHz, 16-note chord held.",
   "scenarios": [
     {
@@ -16,10 +16,10 @@
       "name": "alias_wavetable",
       "midi_note": 90,
       "fund_hz": 1479.9776908465376,
-      "alias_residual_db": -30.487529756180052,
-      "alias_above_nyq_db": -27.83813865061255,
-      "click_onset_db": -23.45229802080203,
-      "peak_dbfs": -2.5029450997872784
+      "alias_residual_db": -30.329259993065655,
+      "alias_above_nyq_db": -27.83879258885865,
+      "click_onset_db": -23.288360209406285,
+      "peak_dbfs": -2.507667488959605
     },
     {
       "name": "phonk_dist_808",
@@ -58,31 +58,31 @@
       "peak_dbfs": -4.27765833717063
     }
   ],
-  "mean_alias_residual_db": -21.477910938263424,
-  "mean_alias_lead_probes_db": -31.67494912461906,
+  "mean_alias_residual_db": -21.425154350558625,
+  "mean_alias_lead_probes_db": -31.595814243061863,
   "mean_alias_note": "Lead probes exclude phonk_dist_808 where macro-dirt counts as wideband residual.",
   "area_values": {
-    "mean_alias_residual_db": -21.477910938263424,
-    "worst_click_onset_db": -23.45229802080203,
+    "mean_alias_residual_db": -21.425154350558625,
+    "worst_click_onset_db": -23.288360209406285,
     "filter_runaway_peak_dbfs": -1.7474486395935374,
     "drift_sideband_db": -41.03259142917885,
     "cutoff_zipper_db": -50.23802358864454,
-    "cpu_ms_per_block_16voice": 3.37299,
+    "cpu_ms_per_block_16voice": 3.3419,
     "trap_phonk_depth_score": 81.55000000000001
   },
   "areas": {
     "oscillator_aliasing": {
       "metric": "mean_alias_residual_db",
-      "value": -21.477910938263424,
+      "value": -21.425154350558625,
       "goal": -32.0,
-      "defect_db_or_units": 10.522089061736576,
+      "defect_db_or_units": 10.574845649441375,
       "higher_is_better": false
     },
     "envelope_voice_clicks": {
       "metric": "worst_click_onset_db",
-      "value": -23.45229802080203,
+      "value": -23.288360209406285,
       "goal": -28.0,
-      "defect_db_or_units": 4.547701979197971,
+      "defect_db_or_units": 4.711639790593715,
       "higher_is_better": false
     },
     "filter_stability": {
@@ -108,7 +108,7 @@
     },
     "cpu": {
       "metric": "cpu_ms_per_block_16voice",
-      "value": 3.37299,
+      "value": 3.3419,
       "goal": 4.5,
       "defect_db_or_units": 0.0,
       "higher_is_better": false
@@ -122,6 +122,6 @@
     }
   },
   "weakest_area": "oscillator_aliasing",
-  "weakest_defect": 10.522089061736576,
+  "weakest_defect": 10.574845649441375,
   "phonk_alias_residual_db": -1.0838345655521482
 }

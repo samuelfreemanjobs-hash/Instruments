@@ -2,7 +2,10 @@
 
 namespace
 {
-constexpr double kAliasHeavyFundHz = 360.;
+/** Legacy morph gates at 44.1 kHz were step > 0.031 / 0.032 / 0.034; express in Hz so 48/96 kHz hosts match. */
+constexpr double kWavetableBlepFundHz = 0.031 * 44100.;
+constexpr double kMorphBandlimitFundHz = 0.032 * 44100.;
+constexpr double kSupersawOs2FundHz = 0.034 * 44100.;
 
 float hashNoise (double& seed)
 {
@@ -278,13 +281,13 @@ float TrapVoice::blepTriangle (double ph, double dt)
 
 bool TrapVoice::fundamentalsNeedBandlimit (double step) const noexcept
 {
-    return step * sampleRate >= kAliasHeavyFundHz;
+    return step * sampleRate >= kMorphBandlimitFundHz;
 }
 
 float TrapVoice::wavetableMorph (double ph, double dt, float morph, double rateStep)
 {
     const double fundStep = rateStep > 0. ? rateStep : dt;
-    if (fundStep * sampleRate < kAliasHeavyFundHz)
+    if (fundStep * sampleRate < kWavetableBlepFundHz)
         return naiveWavetableMorph (ph, morph);
     const float m = juce::jlimit (0.f, 1.f, morph);
     const float sine = std::sin (float (tau * ph));
@@ -339,7 +342,7 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
     {
         case 0: // supersaw
         {
-            const bool os2 = step * sampleRate >= 1400.;
+            const bool os2 = step * sampleRate >= kSupersawOs2FundHz;
             const double dStep = os2 ? step * 0.5 : step;
             float sum = 0.f;
             const int voices = juce::jmax (1, patch.unisonVoices);
@@ -404,7 +407,7 @@ float TrapVoice::synthesizeEngine (int engine, double basePhase, double step, fl
             };
 
             const double half = step * 0.5;
-            const int slices = step * sampleRate >= 1300. ? 12 : 8;
+            const int slices = step * sampleRate >= (kMorphBandlimitFundHz * 1.05) ? 12 : 8;
             return 0.5f * (integrateMorph (ph, half, slices) + integrateMorph (wrap (ph + half), half, slices));
         }
         case 8:
